@@ -1,0 +1,161 @@
+"""Hair mask tool: drag & drop a photo, get a same-size PNG hair mask."""
+import json
+import os
+import socket
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+import webbrowser
+
+import cv2
+import numpy as np
+from flask import Flask, Response, request, send_file
+
+from segment import config, face_landmarks, hair_mask, load_rgb, preload, skin_mask
+
+PORT = int(os.environ.get("HAIRMASK_PORT", 5077))
+APP_ID = "HairMask"
+app = Flask(__name__)
+
+STATIC = Path(__file__).parent / "static"
+
+
+@app.get("/")
+def index():
+    return send_file(STATIC / "index.html", max_age=0)
+
+
+@app.get("/id")
+def ident():
+    return {"app": APP_ID, "pid": os.getpid()}
+
+
+@app.post("/quit")
+def quit_app():
+    """Called by a newer HairMask that takes over the port."""
+    # The custom header forces a CORS preflight, so web pages cannot close the app.
+    if request.headers.get("X-HairMask") != "1" or request.remote_addr != "127.0.0.1":
+        return "", 403
+    threading.Timer(0.3, lambda: os._exit(0)).start()
+    return "", 204
+
+
+@app.get("/info")
+def info():
+    return config()
+
+
+@app.post("/mask")
+def mask():
+    try:
+        rgb = load_rgb(request.get_data())
+    except ValueError as e:
+        return str(e), 400
+    m = hair_mask(rgb, precise=request.args.get("precise", "1") == "1")
+    ok, png = cv2.imencode(".png", m)
+    h, w = m.shape[:2]
+    return Response(png.tobytes(), mimetype="image/png", headers={"X-Size": f"{w} x {h}"})
+
+
+@app.post("/skin")
+def skin():
+    try:
+        rgb = load_rgb(request.get_data())
+    except ValueError as e:
+        return str(e), 400
+    ok, png = cv2.imencode(".png", skin_mask(rgb))
+    return Response(png.tobytes(), mimetype="image/png")
+
+
+@app.post("/face")
+def face():
+    try:
+        rgb = load_rgb(request.get_data())
+    except ValueError as e:
+        return str(e), 400
+    pts = face_landmarks(rgb)
+    if pts is None:
+        return "Nessun viso trovato.", 404
+    h, w = rgb.shape[:2]
+    return {"w": w, "h": h, "points": pts}
+
+
+@app.post("/gray")
+def gray():
+    """Raw 8-bit alpha bytes (w*h) from the editor -> grayscale PNG."""
+    w, h = int(request.args["w"]), int(request.args["h"])
+    data = np.frombuffer(request.get_data(), np.uint8)
+    if data.size != w * h:
+        return "Dati maschera incompleti: riprova a salvare.", 400
+    ok, png = cv2.imencode(".png", data.reshape(h, w))
+    return Response(png.tobytes(), mimetype="image/png")
+
+
+def _get(path, timeout):
+    return urllib.request.urlopen(f"http://127.0.0.1:{PORT}{path}", timeout=timeout)
+
+
+def _port_busy():
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", PORT)) == 0
+
+
+def take_over_port():
+    """Close an older HairMask on PORT, so the newest copy always runs. Exit if another program holds it."""
+    if not _port_busy():
+        return
+    try:
+        ok = json.load(_get("/id", 3)).get("app") == APP_ID
+    except urllib.error.HTTPError as e:
+        # HairMask versions without /id: recognise them by /info.
+        ok = False
+        if e.code == 404:
+            try:
+                ok = {"device", "model", "size"} <= json.load(_get("/info", 60)).keys()
+            except Exception:
+                pass
+        if ok:
+            sys.exit("HairMask e' gia' aperto in una versione precedente: chiudi la sua finestra e rilancia HairMask.bat.")
+    except Exception:
+        ok = False
+    if not ok:
+        sys.exit(f"La porta {PORT} e' occupata da un altro programma: chiudilo e rilancia HairMask.bat.")
+    print("Chiudo la copia di HairMask gia' aperta...")
+    req = urllib.request.Request(f"http://127.0.0.1:{PORT}/quit", method="POST", headers={"X-HairMask": "1"})
+    try:
+        urllib.request.urlopen(req, timeout=5)
+    except Exception:
+        pass
+    for _ in range(50):
+        if not _port_busy():
+            return
+        time.sleep(0.2)
+    sys.exit("La copia di HairMask gia' aperta non si chiude: chiudi la sua finestra e rilancia HairMask.bat.")
+
+
+def _exclusive_port():
+    """Werkzeug sets SO_REUSEADDR, which on Windows lets two servers share a port. Bind exclusively instead."""
+    from werkzeug.serving import BaseWSGIServer
+
+    BaseWSGIServer.allow_reuse_address = False
+    if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+        bind = BaseWSGIServer.server_bind
+
+        def server_bind(self):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            bind(self)
+
+        BaseWSGIServer.server_bind = server_bind
+
+
+if __name__ == "__main__":
+    take_over_port()
+    _exclusive_port()
+    threading.Thread(target=preload, daemon=True).start()
+    if not os.environ.get("HAIRMASK_NO_BROWSER"):
+        threading.Timer(1.0, lambda: webbrowser.open(f"http://127.0.0.1:{PORT}")).start()
+    app.run(host="127.0.0.1", port=PORT, threaded=True)

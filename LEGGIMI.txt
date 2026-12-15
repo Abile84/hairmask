@@ -1,0 +1,38 @@
+HairMask - installazione su un altro PC
+=======================================
+
+1. Copia la cartella "hair" sul PC (es. sul Desktop).
+2. Se manca Python, installa Python 3.14 o 3.15 da https://www.python.org/downloads/
+   (durante l'installazione spunta "Add python.exe to PATH").
+3. Con GPU NVIDIA: aggiorna il driver NVIDIA all'ultima versione.
+4. Doppio clic su setup.bat (serve internet, circa 3 GB da scaricare, 5-15 minuti).
+   Alla fine scrive il dispositivo trovato, es.:
+     Dispositivo: NVIDIA GeForce RTX 3060 12 GB | ViTMatte base | 1536 px
+   Se scrive "CPU" con una GPU NVIDIA installata: aggiorna il driver e rilancia setup.bat.
+5. Avvio: doppio clic su HairMask.bat.
+   In basso a destra compare il nome della GPU in verde (o "CPU").
+   Se HairMask e' gia' aperto, la nuova copia chiude la vecchia e prende il suo posto:
+   per usare una versione aggiornata basta rilanciare HairMask.bat.
+
+Modelli (cartella "models")
+  hair_segmenter.tflite, selfie_multiclass.tflite   capelli, pelle, persona
+  face_landmarker.task                               viso e iridi (setup.bat lo scarica se manca)
+  vitmatte-base, vitmatte-small                      bordi dei capelli (base facoltativo)
+Dopo setup.bat non serve internet.
+
+Problemi
+  "La porta 5077 e' occupata da un altro programma": chiudi quel programma
+  oppure imposta un'altra porta (HAIRMASK_PORT, vedi sotto).
+  "HairMask e' gia' aperto in una versione precedente": chiudi la finestra nera
+  della vecchia copia e rilancia HairMask.bat (succede una volta sola, con le
+  copie avviate prima di questo aggiornamento).
+
+Regolazioni (variabili d'ambiente, facoltative)
+  HAIRMASK_MATTE_SIZE   risoluzione ViTMatte in px (default secondo la memoria GPU:
+                        <6 GB 1024, 6-10 GB 1280, 10-20 GB 1536, >=20 GB 2048)
+  HAIRMASK_MATTE_MODEL  small | base   (default: base con GPU, small con CPU)
+  HAIRMASK_DEVICE       cpu | cuda
+  HAIRMASK_PORT         porta del server (default 5077)
+Esempio, in HairMask.bat prima della riga con app.py:
+  set HAIRMASK_MATTE_SIZE=2048
+Se la memoria GPU non basta, il tool riduce da solo la risoluzione.

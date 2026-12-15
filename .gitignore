@@ -1,0 +1,14 @@
+# Ambiente e cache
+.venv/
+__pycache__/
+*.pyc
+
+# Modelli (grandi, si copiano a mano)
+models/
+
+# Foto personali e file di prova
+test/
+original.png
+mask.png
+*_mask.png
+*_edit.png

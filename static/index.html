@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>Hair Mask</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#141414;color:#ddd;font:13px system-ui,sans-serif;overflow:hidden;user-select:none}
+  #cv{position:fixed;left:0;top:0;right:0;bottom:52px;width:100%;height:calc(100% - 52px);display:block;touch-action:none}
+  #cv.brush{cursor:none}
+  #cv.pan{cursor:grab}
+  #drop{position:fixed;inset:16px 16px 68px;border:2px dashed #444;border-radius:12px;display:flex;
+        align-items:center;justify-content:center;cursor:pointer;transition:.15s}
+  #drop.over{border-color:#8ab4f8;background:#8ab4f810}
+  #drop svg{width:56px;height:56px;stroke:#666}
+  #drop.hidden{display:none}
+  body.dragging #cv{outline:2px dashed #8ab4f8;outline-offset:-8px}
+  #bar{position:fixed;left:0;right:0;bottom:0;height:52px;display:flex;align-items:center;gap:6px;padding:0 10px;
+       background:#1c1c1c;border-top:1px solid #2c2c2c}
+  .sep{width:1px;height:26px;background:#333;margin:0 6px}
+  button{background:#2a2a2a;color:#eee;border:1px solid #3c3c3c;border-radius:7px;height:32px;padding:0 12px;font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+  #bar button{white-space:nowrap;flex-shrink:0}
+  #bar label{flex-shrink:0}
+  #info{overflow:hidden;text-overflow:ellipsis;min-width:0}
+  button.ic{width:34px;padding:0}
+  button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  button.on{background:#8ab4f8;color:#111;border-color:#8ab4f8}
+  button.primary{background:#8ab4f8;color:#111;border-color:#8ab4f8;font-weight:600}
+  button:disabled{opacity:.4;cursor:default}
+  .seg{display:inline-flex}
+  .seg button{border-radius:0}
+  .seg button:first-child{border-radius:7px 0 0 7px}
+  .seg button:last-child{border-radius:0 7px 7px 0;margin-left:-1px}
+  .seg button.sel{background:#444;color:#fff}
+  label{display:inline-flex;align-items:center;gap:6px;color:#999}
+  input[type=range]{width:90px;accent-color:#8ab4f8}
+  .val{color:#ddd;font-variant-numeric:tabular-nums;min-width:52px}
+  #dev{color:#888;white-space:nowrap;padding:0 4px}
+  #dev.gpu{color:#81c995}
+  #info{color:#888;font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
+  #err{color:#f28b82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30vw}
+  #spin{position:fixed;left:50%;top:calc(50% - 26px);width:36px;height:36px;margin:-18px;border:3px solid #444;
+        border-top-color:#8ab4f8;border-radius:50%;animation:s .8s linear infinite;display:none;pointer-events:none}
+  #spin.on{display:block}
+  @keyframes s{to{transform:rotate(360deg)}}
+  #help{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center}
+  #help.on{display:flex}
+  #help table{background:#1e1e1e;border:1px solid #333;border-radius:10px;padding:14px 18px;border-spacing:14px 5px}
+  #help td:first-child{color:#8ab4f8;text-align:right;white-space:nowrap}
+  #cpanel{position:fixed;left:10px;bottom:62px;display:none;flex-direction:column;gap:6px;padding:8px 12px;
+          background:#1c1c1ce8;border:1px solid #2c2c2c;border-radius:9px}
+  #cpanel.on{display:flex}
+  #cpanel .frow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  #cpanel .seg button{padding:0 9px}
+  #chair{display:flex;align-items:center;gap:14px}
+  #cskin{display:flex;flex-direction:column;gap:6px;width:400px}
+  .hide{display:none!important}
+  #fpanel{position:fixed;left:10px;bottom:62px;display:none;flex-direction:column;gap:6px;padding:10px 12px;width:400px;
+          background:#1c1c1ce8;border:1px solid #2c2c2c;border-radius:9px}
+  #fpanel.on{display:flex}
+  #fpanel .frow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+  #fpanel .seg button{padding:0 9px}
+  .fctl{display:grid;grid-template-columns:104px 1fr 46px;gap:8px}
+  .fctl input[type=range]{width:100%}
+  .fctl .val{min-width:0;text-align:right}
+  .ferr{color:#f28b82;padding:4px 0}
+  .mini{display:inline-block;width:16px;height:16px;border:2px solid #444;border-top-color:#8ab4f8;border-radius:50%;animation:s .8s linear infinite}
+  #ihue{height:14px;-webkit-appearance:none;appearance:none;border-radius:7px;outline:none;
+        background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+  #ihue::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff;box-shadow:0 0 0 1px #0008}
+  #hue{width:180px;height:14px;-webkit-appearance:none;appearance:none;border-radius:7px;outline:none;
+       background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+  #hue::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff;box-shadow:0 0 0 1px #0008}
+  #hue::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div id="drop" title="Apri immagine (Ctrl+O)">
+  <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+</div>
+<div id="spin"></div>
+<input id="file" type="file" accept="image/*" hidden>
+
+<div id="bar">
+  <button class="ic" id="open" title="Apri (Ctrl+O)"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
+  <span class="seg">
+    <button data-p="0" title="MediaPipe">Veloce</button><button data-p="1" class="sel" title="MediaPipe + ViTMatte">Precisa</button>
+  </span>
+  <div class="sep"></div>
+  <button class="ic on" id="mAdd" title="Aggiungi (B)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg></button>
+  <button class="ic" id="mSub" title="Rimuovi (E) — Alt o tasto destro: inverti"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 12h8"/></svg></button>
+  <label title="Dimensione (Maiusc+rotellina, [ ])">Dim <input type="range" id="size" min="0" max="1000"><span class="val" id="sizeV"></span></label>
+  <label title="Durezza (Ctrl+rotellina, Maiusc+[ ])">Durezza <input type="range" id="hard" min="0" max="100"><span class="val" id="hardV"></span></label>
+  <div class="sep"></div>
+  <span class="seg">
+    <button class="ic sel" id="vOver" title="Sovrapposta (M)"><svg viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></svg></button><button class="ic" id="vMask" title="Maschera (M)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg></button><button class="ic" id="vColor" title="Colore (C)"><svg viewBox="0 0 24 24"><path d="M12 3.5s6 6.4 6 10.5a6 6 0 01-12 0c0-4.1 6-10.5 6-10.5z"/></svg></button><button class="ic" id="vFace" title="Viso (V)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9 10h.01M15 10h.01M8.5 14.5c1.9 2 5.1 2 7 0"/></svg></button>
+  </span>
+  <label title="Opacità sovrapposizione (1–9, 0)">Opacità <input type="range" id="opac" min="0" max="100"><span class="val" id="opacV"></span></label>
+  <div class="sep"></div>
+  <button class="ic" id="undo" title="Annulla (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
+  <button class="ic" id="zOut" title="Zoom indietro (−, rotellina)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6"/></svg></button>
+  <button class="ic" id="zIn" title="Zoom avanti (+, rotellina)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6M10.5 7.5v6"/></svg></button>
+  <button class="ic" id="z100" title="100% (Ctrl+1)"><svg viewBox="0 0 24 24"><path d="M6 8l2-1.5V17M11 12h.01M11 15h.01M15 8l2-1.5V17"/></svg></button>
+  <button class="ic" id="fit" title="Adatta (F) — Spazio+trascina o tasto centrale: sposta"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button class="ic" id="helpB" title="Scorciatoie (F1)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 0c0 1.7-2.5 2-2.5 4M12 17h.01"/></svg></button>
+  <span id="err"></span>
+  <span id="info"></span>
+  <span id="dev"></span>
+  <button id="save" class="primary" disabled title="Ctrl+S">Salva maschera</button>
+  <button id="saveC" class="primary" disabled title="Colore e viso (Ctrl+Maiusc+S)">Salva immagine</button>
+</div>
+
+<div id="fpanel"></div>
+<div id="cpanel">
+  <div class="frow"><span class="seg"><button data-ctab="hair" class="sel">Capelli</button><button data-ctab="skin">Pelle</button></span>
+    <button class="ic hide" id="skinShow" title="Mostra area (A)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+  <div id="chair">
+  <label>Tonalità <input type="range" id="hue" min="0" max="359"><span class="val" id="hueV"></span></label>
+  <label>Intensità <input type="range" id="amt" min="0" max="100"><span class="val" id="amtV"></span></label>
+  <label>Schiarisci <input type="range" id="lift" min="0" max="100"><span class="val" id="liftV"></span></label>
+  </div>
+  <div id="cskin" class="hide"></div>
+</div>
+
+<div id="help"><table>
+  <tr><td>Clic sinistro</td><td>Pennello</td></tr>
+  <tr><td>Clic destro / Alt</td><td>Pennello inverso</td></tr>
+  <tr><td>B / E / X</td><td>Aggiungi / Rimuovi / Scambia</td></tr>
+  <tr><td>Rotellina, + / −</td><td>Zoom</td></tr>
+  <tr><td>Maiusc + rotellina, [ ]</td><td>Dimensione</td></tr>
+  <tr><td>Ctrl + rotellina, Maiusc + [ ]</td><td>Durezza</td></tr>
+  <tr><td>Ctrl+1</td><td>Zoom 100%</td></tr>
+  <tr><td>Spazio + trascina, tasto centrale</td><td>Sposta</td></tr>
+  <tr><td>F</td><td>Adatta</td></tr>
+  <tr><td>M</td><td>Sovrapposta / Maschera</td></tr>
+  <tr><td>C / V</td><td>Colore / Viso</td></tr>
+  <tr><td>A</td><td>Pelle: mostra area</td></tr>
+  <tr><td>Doppio clic su un cursore</td><td>Azzera</td></tr>
+  <tr><td>Iridi: maniglie blu / bianche</td><td>Bordo iride / pupilla</td></tr>
+  <tr><td>Trascina dentro iride / pupilla</td><td>Sposta</td></tr>
+  <tr><td>Maiusc + maniglia</td><td>Ellisse proporzionale</td></tr>
+  <tr><td>H</td><td>Mostra / nascondi maniglie</td></tr>
+  <tr><td>Doppio clic dentro l'iride</td><td>Iride automatica</td></tr>
+  <tr><td>1–9, 0</td><td>Opacità 10–90%, 100%</td></tr>
+  <tr><td>Ctrl+Z</td><td>Annulla</td></tr>
+  <tr><td>Ctrl+O / Ctrl+S</td><td>Apri / Salva maschera</td></tr>
+  <tr><td>Ctrl+Maiusc+S</td><td>Salva immagine</td></tr>
+</table></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const cv=$('cv'), ctx=cv.getContext('2d');
+const tmp=document.createElement('canvas'), tctx=tmp.getContext('2d');
+const COLOR='rgb(255,40,90)';
+const UNDO_BYTES=600e6;
+
+let file=null, baseName='mask', img=null, W=0, H=0;
+let maskC=null, mctx=null, maskA=null;   // maskA: copy of the mask alpha (stroke base, undo, save)
+let strokeC=null, sctx=null;             // current stroke coverage, grayscale, max of the dabs
+let hue=330, amt=0, lift=0;
+let s=1, ox=0, oy=0, dpr=1;
+let size=80, hard=60, mode='add', opac=0.5, view='over', precise=1;
+let busy=false, dirty=false, undo=[], undoBytes=0, job=0, tModel=null;
+let ptr=null, stroke=null, pan=null, spaceDown=false;
+
+/* ---------- view ---------- */
+function resize(){
+  dpr=devicePixelRatio||1;
+  const r=cv.getBoundingClientRect();
+  cv.width=tmp.width=Math.round(r.width*dpr);
+  cv.height=tmp.height=Math.round(r.height*dpr);
+  draw();
+}
+new ResizeObserver(resize).observe(cv);
+function cssSize(){const r=cv.getBoundingClientRect(); return [r.width,r.height];}
+function fit(){
+  if(!img) return;
+  zoomAnim++;
+  const [cw,ch]=cssSize();
+  s=Math.min(cw/W,ch/H)*0.96; ox=(cw-W*s)/2; oy=(ch-H*s)/2; draw();
+}
+/* frame the face (landmarks + margin) in the free area right of the face panel, animated */
+let zoomAnim=0, preFaceView=null;
+function fitFace(){
+  if(!img || !face) return;
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const [x,y] of face){ x0=Math.min(x0,x); y0=Math.min(y0,y); x1=Math.max(x1,x); y1=Math.max(y1,y); }
+  const mx=(x1-x0)*0.3, my=(y1-y0)*0.25; x0-=mx; x1+=mx; y0-=my*1.3; y1+=my;
+  const [cw,ch]=cssSize(), pr=$('fpanel').getBoundingClientRect(), cr=cv.getBoundingClientRect();
+  const left=$('fpanel').classList.contains('on') ? Math.min(cw*0.5,pr.right-cr.left+12) : 0;
+  const aw=cw-left, ns=Math.min(32,Math.min(aw/(x1-x0),ch/(y1-y0)));
+  animateView(ns,left+aw/2-(x0+x1)/2*ns,ch/2-(y0+y1)/2*ns);
+}
+function animateView(ns,tx,ty){
+  const s0=s, ox0=ox, oy0=oy, t0=performance.now(), id=++zoomAnim;
+  const step=now=>{
+    if(id!==zoomAnim) return;
+    const t=Math.min(1,(now-t0)/220), k=t*t*(3-2*t);
+    // interpolate the scale geometrically, the offsets through the same image point
+    s=s0*Math.pow(ns/s0,k); ox=ox0+(tx-ox0)*k; oy=oy0+(ty-oy0)*k; draw();
+    if(t<1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function zoomAt(px,py,f){
+  zoomAnim++;
+  const ns=Math.min(32,Math.max(0.02,s*f));
+  ox=px-(px-ox)*ns/s; oy=py-(py-oy)*ns/s; s=ns; draw();
+}
+let raf=0;
+function draw(){ if(!raf) raf=requestAnimationFrame(render); }
+function render(){
+  raf=0;
+  ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#141414'; ctx.fillRect(0,0,cv.width,cv.height);
+  if(!img){ updInfo(); return; }
+  const smooth=s<2;
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.imageSmoothingEnabled=smooth;
+  if(view==='over'){
+    ctx.drawImage(img,ox,oy,W*s,H*s);
+    if(maskC && opac>0){
+      tctx.setTransform(1,0,0,1,0,0); tctx.globalCompositeOperation='source-over';
+      tctx.clearRect(0,0,tmp.width,tmp.height);
+      tctx.setTransform(dpr,0,0,dpr,0,0); tctx.imageSmoothingEnabled=smooth;
+      tctx.drawImage(maskC,ox,oy,W*s,H*s);
+      tctx.globalCompositeOperation='source-in'; tctx.fillStyle=COLOR; tctx.fillRect(ox,oy,W*s,H*s);
+      tctx.globalCompositeOperation='source-over';
+      ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=opac; ctx.drawImage(tmp,0,0); ctx.globalAlpha=1;
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+  }else if(view==='color'||view==='face'){
+    ctx.drawImage(renderColor()?glC:img,ox,oy,W*s,H*s);
+  }else{
+    ctx.fillStyle='#000'; ctx.fillRect(ox,oy,W*s,H*s);
+    if(maskC) ctx.drawImage(maskC,ox,oy,W*s,H*s);
+  }
+  if(showIrisEdit()) drawIrisEdit();
+  if(ptr && !pan && !spaceDown && maskC && !busy && view!=='face'){
+    const r=Math.max(1,size/2*s), sub=(stroke?stroke.mode:curMode(ptr.alt))==='sub';
+    ctx.lineWidth=3; ctx.strokeStyle='#000a';
+    ctx.beginPath(); ctx.arc(ptr.x,ptr.y,r,0,7); ctx.stroke();
+    ctx.lineWidth=1.2; ctx.strokeStyle='#fff';
+    ctx.beginPath(); ctx.arc(ptr.x,ptr.y,r,0,7); ctx.stroke();
+    if(hard>0 && hard<100 && r>6){
+      ctx.setLineDash([3,3]); ctx.strokeStyle='#fffa';
+      ctx.beginPath(); ctx.arc(ptr.x,ptr.y,r*hard/100,0,7); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.beginPath();
+    ctx.moveTo(ptr.x-4,ptr.y); ctx.lineTo(ptr.x+4,ptr.y);
+    if(!sub){ ctx.moveTo(ptr.x,ptr.y-4); ctx.lineTo(ptr.x,ptr.y+4); }
+    ctx.stroke();
+  }
+  updInfo();
+}
+function updInfo(){
+  if(!img){ $('info').textContent=''; return; }
+  let t=`${W} × ${H} px · ${Math.round(s*100)}%`;
+  if(tModel!=null) t+=` · ${tModel.toFixed(1)} s`;
+  $('info').textContent=t;
+}
+
+/* ---------- hair color, iris color, face liquify (WebGL, full resolution) ----------
+   Pass 1 (color): dye model in linear light. The hair keeps only its luminance (bleached
+   base with all the strand texture), lifted on request, multiplied by the dye transmission
+   like a pigment absorbing light; bright highlights stay partly white. Irises: same model
+   with a fixed lift, inside a ring mask clipped to the eyelids (pupil kept).
+   Pass 2 (warp): forward displacement D(p) = sum of local affine warps with smooth falloff,
+   inverted per pixel by fixed-point iteration q = p - D(q), so large moves stay sharp. */
+const DYE=`
+vec3 toLin(vec3 c){ return mix(c/12.92, pow((c+0.055)/1.055, vec3(2.4)), step(0.04045, c)); }
+vec3 toSrgb(vec3 c){ c=clamp(c,0.0,1.0); return mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c)); }
+vec3 dye(vec3 x, vec3 T, float amt, float lift){
+  float L=dot(x, vec3(0.2126,0.7152,0.0722));
+  float Ll=pow(L, 1.0/(1.0+1.5*lift));
+  vec3 orig=clamp(x*(Ll/max(L,1e-4)), 0.0, 1.0);
+  vec3 d=(0.85*vec3(Ll)+0.15*orig)*T;
+  float h=clamp((Ll-0.45)/0.55, 0.0, 1.0); h*=h;
+  d=mix(d, vec3(Ll), 0.35*h);
+  return mix(orig, d, amt);
+}`;
+/* Skin: in Oklab (perceptual lightness L, colour a/b), so the texture (L detail) stays and only
+   the tone moves. Redness pulls down only the a (red) above the skin mean, Even pulls a/b
+   towards the mean, then chroma scale and a/b shift; lightness by a power curve (keeps 0 and 1). */
+const FS_COLOR=`precision highp float;
+uniform sampler2D uImg, uMask, uIris, uSkin; uniform vec3 uT, uIT; uniform float uAmt, uLift, uIAmt;
+uniform float uSkOn, uSkL, uSkC, uSkR, uSkU, uShow; uniform vec2 uSkAB, uSkMean;
+varying vec2 vUv;`+DYE+`
+float cbrt(float v){ return sign(v)*pow(abs(v), 1.0/3.0); }
+vec3 toLab(vec3 c){
+  float l=cbrt(0.4122214708*c.r+0.5363325363*c.g+0.0514459929*c.b);
+  float m=cbrt(0.2119034982*c.r+0.6806995451*c.g+0.1073969566*c.b);
+  float s=cbrt(0.0883024619*c.r+0.2817188376*c.g+0.6299787005*c.b);
+  return vec3(0.2104542553*l+0.7936177850*m-0.0040720468*s, 1.9779984951*l-2.4285922050*m+0.4505937099*s, 0.0259040371*l+0.7827717662*m-0.8086757660*s);
+}
+vec3 fromLab(vec3 o){
+  float l=o.x+0.3963377774*o.y+0.2158037573*o.z, m=o.x-0.1055613458*o.y-0.0638541728*o.z, s=o.x-0.0894841775*o.y-1.2914855480*o.z;
+  l=l*l*l; m=m*m*m; s=s*s*s;
+  return vec3(4.0767416621*l-3.3077115913*m+0.2309699292*s, -1.2684380046*l+2.6097574011*m-0.3413193965*s, -0.0041960863*l-0.7034186147*m+1.7076147010*s);
+}
+void main(){
+  vec3 x=toLin(texture2D(uImg,vUv).rgb);
+  float ha=texture2D(uMask,vUv).a, sk=texture2D(uSkin,vUv).a*(1.0-ha);
+  vec3 r=x;
+  if(uSkOn>0.5 && sk>0.0){
+    vec3 o=toLab(x); vec2 ab=o.yz;
+    ab.x-=uSkR*max(0.0, ab.x-uSkMean.x);
+    ab=mix(ab, uSkMean, uSkU);
+    ab=ab*uSkC+uSkAB;
+    r=mix(x, clamp(fromLab(vec3(pow(max(o.x,0.0),uSkL), ab)),0.0,1.0), sk);
+  }
+  r=mix(r, dye(r,uT,uAmt,uLift), ha);
+  if(uIAmt>0.0) r=mix(r, dye(r,uIT,1.0,0.8), texture2D(uIris,vUv).a*uIAmt);
+  if(uShow>0.5) r=mix(r, vec3(0.0,0.9,0.15), 0.5*sk);
+  gl_FragColor=vec4(toSrgb(r), 1.0);
+}`;
+const NW=64;
+const FS_WARP=`precision highp float;
+uniform sampler2D uSrc; uniform vec2 uSize; uniform vec4 uBox; uniform int uN;
+uniform vec4 uC[${NW}]; uniform vec4 uA[${NW}]; uniform vec2 uTr[${NW}];
+varying vec2 vUv;
+vec2 disp(vec2 q){
+  vec2 d=vec2(0.0);
+  for(int i=0;i<${NW};i++){
+    if(i>=uN) break;
+    vec2 e=q-uC[i].xy; float t=dot(e,e)*uC[i].z;   // z = 1/r^2
+    if(t<1.0){ float w=1.0-t; w*=w; d+=w*(mat2(uA[i].x,uA[i].z,uA[i].y,uA[i].w)*e+uTr[i]); }
+  }
+  return d;
+}
+void main(){
+  vec2 p=vUv*uSize, q=p;
+  if(uN>0 && p.x>uBox.x && p.y>uBox.y && p.x<uBox.z && p.y<uBox.w){
+    for(int k=0;k<8;k++) q=p-disp(q);
+  }
+  gl_FragColor=texture2D(uSrc, q/uSize);
+}`;
+const VS=`attribute vec2 p; varying vec2 vUv; void main(){ vUv=vec2(p.x+1.0, 1.0-p.y)*0.5; gl_Position=vec4(p,0.0,1.0); }`;
+const VS_FBO=`attribute vec2 p; varying vec2 vUv; void main(){ vUv=vec2(p.x+1.0, p.y+1.0)*0.5; gl_Position=vec4(p,0.0,1.0); }`;
+let gl=null, glC=null, pColor=null, pWarp=null, texImg=null, texMask=null, texIris=null, texSkin=null, skinTexDirty=true, texMid=null, fbo=null;
+let colorDirty=true, maskTexDirty=true, irisTexDirty=true, colorErr='';
+function initColor(){
+  colorErr=''; colorDirty=maskTexDirty=irisTexDirty=skinTexDirty=true;
+  if(!glC){
+    glC=document.createElement('canvas');
+    gl=glC.getContext('webgl',{preserveDrawingBuffer:true,antialias:false,premultipliedAlpha:false});
+    if(!gl){ colorErr='WebGL non disponibile: aggiorna il browser o il driver video.'; return; }
+    const sh=(t,src)=>{ const o=gl.createShader(t); gl.shaderSource(o,src); gl.compileShader(o); if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+    const prog=(vs,fs,names)=>{ const pr=gl.createProgram();
+      gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(pr);
+      if(!gl.getProgramParameter(pr,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+      const u={pr}; for(const n of names) u[n]=gl.getUniformLocation(pr,n); u.loc=gl.getAttribLocation(pr,'p'); return u; };
+    pColor=prog(VS_FBO,FS_COLOR,['uImg','uMask','uIris','uSkin','uT','uIT','uAmt','uLift','uIAmt','uSkOn','uSkL','uSkC','uSkR','uSkU','uShow','uSkAB','uSkMean']);
+    pWarp=prog(VS,FS_WARP,['uSrc','uSize','uBox','uN','uC','uA','uTr']);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+    const tex=filter=>{ const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t);
+      for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,filter],[gl.TEXTURE_MAG_FILTER,filter],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v);
+      return t; };
+    texImg=tex(gl.NEAREST); texMask=tex(gl.NEAREST); texIris=tex(gl.NEAREST); texSkin=tex(gl.NEAREST); texMid=tex(gl.LINEAR);
+    fbo=gl.createFramebuffer();
+  }
+  const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  if(W>max || H>max){ colorErr=`Immagine oltre ${max} px per lato: colore e viso non sono disponibili.`; return; }
+  glC.width=W; glC.height=H;
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,texImg);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,texMid);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texMid,0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+}
+function maskChanged(){ maskTexDirty=colorDirty=true; }
+function hsv(h,s){ const f=n=>{ const k=(n+h/60)%6; return 1-s*Math.max(0,Math.min(k,4-k,1)); }; return [f(5),f(3),f(1)]; }
+function dyeColor(h,k){  // dye transmission (linear), brightest channel = 1
+  const lin=c=>c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);
+  const dens=0.4+1.2*k, t=hsv(h,0.9).map(c=>Math.pow(Math.max(lin(c),0.02),dens)), m=Math.max(...t);
+  return t.map(c=>c/m);
+}
+function upload(unit,t,src){
+  gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,t);
+  if(src) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
+  else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+}
+function bindQuad(u){ gl.useProgram(u.pr); gl.enableVertexAttribArray(u.loc); gl.vertexAttribPointer(u.loc,2,gl.FLOAT,false,0,0); }
+let warpOn=false;   // liquify shown (face view and export)
+function renderColor(){
+  if(!gl || colorErr) return false;
+  if(maskTexDirty){ upload(1,texMask,maskC); maskTexDirty=false; }
+  if(irisTexDirty){ upload(2,texIris,irisC); irisTexDirty=false; }
+  if(skinTexDirty){ upload(4,texSkin,skinC); skinTexDirty=false; }
+  if(colorDirty){
+    gl.viewport(0,0,W,H);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+    bindQuad(pColor);
+    gl.uniform1i(pColor.uImg,0); gl.uniform1i(pColor.uMask,1); gl.uniform1i(pColor.uIris,2);
+    gl.uniform3fv(pColor.uT,dyeColor(hue,amt)); gl.uniform1f(pColor.uAmt,Math.min(1,1.6*amt)); gl.uniform1f(pColor.uLift,lift);
+    gl.uniform1i(pColor.uSkin,4); skinUniforms();
+    gl.uniform3fv(pColor.uIT,dyeColor(fv.irisHue,fv.irisAmt/100)); gl.uniform1f(pColor.uIAmt,irisC?Math.min(1,1.6*fv.irisAmt/100):0);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    bindQuad(pWarp);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,texMid);
+    gl.uniform1i(pWarp.uSrc,3); gl.uniform2f(pWarp.uSize,W,H);
+    const w=warpOn&&face ? warpPrims() : null;
+    if(w && w.n){
+      gl.uniform1i(pWarp.uN,w.n); gl.uniform4fv(pWarp.uC,w.C); gl.uniform4fv(pWarp.uA,w.A); gl.uniform2fv(pWarp.uTr,w.T); gl.uniform4fv(pWarp.uBox,w.box);
+    }else gl.uniform1i(pWarp.uN,0);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    colorDirty=false;
+  }
+  return true;
+}
+async function saveColor(){
+  if(!maskC && !face) return;
+  setErr('');
+  const prev=warpOn; warpOn=true; colorDirty=true;
+  if(!renderColor()){ warpOn=prev; setErr(colorErr); return; }
+  setBusy(true);
+  try{
+    const blob=await new Promise(r=>glC.toBlob(r,'image/png'));
+    if(!blob) throw new Error('Esportazione non riuscita: riprova.');
+    const url=URL.createObjectURL(blob);
+    const l=document.createElement('a'); l.href=url; l.download=baseName+'_edit.png'; l.click();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+  }catch(e){ setErr(e.message||'Errore'); }
+  finally{ warpOn=prev; colorDirty=true; setBusy(false); }
+}
+
+/* ---------- face ----------
+   Landmarks from /face (MediaPipe Face Landmarker, 478 points). Every control becomes local
+   affine warps in the face frame: u = right-eye -> left-eye axis, v = u turned 90° (down),
+   d = distance between the iris centers. Side s = -1 image-left eye, +1 image-right. */
+let face=null, faceErr='', irisC=null;
+const FACE_DEF={
+  eyes:{label:'Occhi',side:true,ctl:[['eyeSize','Dimensione'],['eyeOpen','Apertura'],['eyeWidth','Larghezza'],['eyeTilt','Inclinazione'],['eyeY','Altezza'],['eyeDist','Distanza'],['browY','Sopracciglia'],['browTilt','Arco sopracc.']]},
+  iris:{label:'Iridi',ctl:[['irisSize','Dimensione'],['irisHue','Tonalità',0,359],['irisAmt','Intensità',0,100]]},
+  nose:{label:'Naso',ctl:[['noseSize','Dimensione'],['noseWidth','Larghezza'],['noseY','Altezza'],['noseLen','Lunghezza'],['noseTip','Punta'],['noseBridge','Dorso'],['nostril','Narici']]},
+  mouth:{label:'Bocca',ctl:[['smile','Sorriso'],['mouthSize','Dimensione'],['mouthWidth','Larghezza'],['mouthH','Altezza labbra'],['lipUp','Labbro sup.'],['lipLow','Labbro inf.'],['mouthY','Posizione'],['philtrum','Filtro']]},
+  shape:{label:'Struttura',ctl:[['faceWidth','Larghezza viso'],['jaw','Mascella'],['cheekbone','Zigomi'],['cheekY','Zigomi altezza'],['cheeks','Guance'],['chinY','Mento altezza'],['chinW','Mento larghezza'],['forehead','Fronte'],['faceSize','Viso intero']]},
+};
+const SIDED=new Set(FACE_DEF.eyes.ctl.map(c=>c[0]));
+let fv={}, fTab='eyes', fSide='both';
+function resetFace(){ fv={irisHue:200,irisAmt:0}; for(const g of Object.values(FACE_DEF)) for(const [k,,lo] of g.ctl) if(lo===undefined){ if(SIDED.has(k)){ fv[k+'L']=0; fv[k+'R']=0; } else fv[k]=0; } }
+resetFace();
+const EYE={ R:{c:[33,133],up:159,lo:145,iris:468,ring:[33,7,163,144,145,153,154,155,133,173,157,158,159,160,161,246],brow:[70,63,105,66,107]},
+            L:{c:[263,362],up:386,lo:374,iris:473,ring:[362,382,381,380,374,373,390,249,263,466,388,387,386,385,384,398],brow:[300,293,334,296,336]} };
+function warpPrims(){
+  const P=face, pt=i=>P[i], mid=(...ix)=>{ let x=0,y=0; for(const i of ix){ x+=P[i][0]; y+=P[i][1]; } return [x/ix.length,y/ix.length]; };
+  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const eR=pt(468), eL=pt(473), d=dist(eR,eL), u=[(eL[0]-eR[0])/d,(eL[1]-eR[1])/d], v=[-u[1],u[0]];
+  const C=[], A=[], T=[];
+  let bx0=1e9, by0=1e9, bx1=-1e9, by1=-1e9;
+  const add=(c,r,m,t)=>{ if(C.length/4>=NW) return;
+    C.push(c[0],c[1],1/(r*r),0); A.push(m[0],m[1],m[2],m[3]); T.push(t[0],t[1]);
+    bx0=Math.min(bx0,c[0]-r); by0=Math.min(by0,c[1]-r); bx1=Math.max(bx1,c[0]+r); by1=Math.max(by1,c[1]+r); };
+  // local frame helpers: scale (su, sv) along u/v, rotation, translation (du, dv) in units of d
+  const scale=(c,r,su,sv)=>{ if(su===1&&sv===1) return; const a=su-1, b=sv-1;
+    add(c,r,[a*u[0]*u[0]+b*v[0]*v[0], a*u[0]*u[1]+b*v[0]*v[1], a*u[1]*u[0]+b*v[1]*v[0], a*u[1]*u[1]+b*v[1]*v[1]],[0,0]); };
+  const rot=(c,r,th)=>{ if(!th) return; const cs=Math.cos(th)-1, sn=Math.sin(th); add(c,r,[cs,-sn,sn,cs],[0,0]); };
+  const move=(c,r,du,dv)=>{ if(!du&&!dv) return; add(c,r,[0,0,0,0],[(du*u[0]+dv*v[0])*d,(du*u[1]+dv*v[1])*d]); };
+  const x=k=>(fv[k]||0)/100;
+  for(const [S,s] of [['R',-1],['L',1]]){
+    const E=EYE[S], ec=mid(...E.c,E.up,E.lo), ew=dist(pt(E.c[0]),pt(E.c[1])), k=n=>x(n+S);
+    scale(ec,1.5*ew,1+0.8*k('eyeSize'),1+0.8*k('eyeSize'));
+    scale(ec,1.4*ew,1,1+1.0*k('eyeOpen'));
+    scale(ec,1.5*ew,1+0.7*k('eyeWidth'),1);
+    rot(ec,1.4*ew,-s*0.6*k('eyeTilt'));
+    move(ec,1.8*ew,0,-0.22*k('eyeY'));
+    move(ec,1.8*ew,s*0.22*k('eyeDist'),0);
+    const bc=mid(...E.brow), bw=dist(pt(E.brow[0]),pt(E.brow[4]));
+    move(bc,1.1*bw,0,-0.25*k('browY'));
+    move(pt(E.brow[0]),0.6*bw,0,-0.25*k('browTilt'));
+    const ir=P[E.iris], rr=dist(ir,P[E.iris+1]);
+    scale(ir,2.2*rr,1+0.6*x('irisSize'),1+0.6*x('irisSize'));
+  }
+  // nose
+  const nw=dist(pt(129),pt(358)), nb=mid(129,358), nc=mid(6,2), nl=dist(pt(6),pt(2));
+  scale(nc,1.2*nl,1+0.6*x('noseSize'),1+0.6*x('noseSize'));
+  scale(nb,1.1*nw,1+0.8*x('noseWidth'),1);
+  move(nc,1.1*nl,0,-0.18*x('noseY'));
+  move(mid(1,2),0.8*nw,0,0.16*x('noseLen'));
+  scale(pt(1),0.55*nw,1+0.8*x('noseTip'),1+0.8*x('noseTip'));
+  scale(mid(6,197),0.45*d,1+1.0*x('noseBridge'),1);
+  scale(pt(98),0.35*nw,1+0.9*x('nostril'),1+0.9*x('nostril'));
+  scale(pt(327),0.35*nw,1+0.9*x('nostril'),1+0.9*x('nostril'));
+  // mouth
+  const mw=dist(pt(61),pt(291)), mc=mid(13,14);
+  move(pt(61),0.5*mw,-0.05*x('smile'),-0.16*x('smile'));
+  move(pt(291),0.5*mw,0.05*x('smile'),-0.16*x('smile'));
+  scale(mc,1.0*mw,1+0.6*x('mouthSize'),1+0.6*x('mouthSize'));
+  scale(mc,1.0*mw,1+0.6*x('mouthWidth'),1);
+  scale(mc,0.9*mw,1,1+0.9*x('mouthH'));
+  move(pt(0),0.45*mw,0,-0.09*x('lipUp'));
+  move(pt(17),0.45*mw,0,0.09*x('lipLow'));
+  move(mc,1.0*mw,0,-0.15*x('mouthY'));
+  move(pt(164),0.3*d,0,0.08*x('philtrum'));
+  // structure
+  for(const [s,side,jaw,cb,ck] of [[-1,132,172,116,205],[1,361,397,345,425]]){
+    move(pt(side),0.85*d,s*0.22*x('faceWidth'),0);
+    move(pt(jaw),0.6*d,s*0.2*x('jaw'),0);
+    move(pt(cb),0.55*d,s*0.16*x('cheekbone'),0);
+    move(pt(cb),0.55*d,0,-0.14*x('cheekY'));
+    scale(pt(ck),0.5*d,1+0.5*x('cheeks'),1+0.5*x('cheeks'));
+  }
+  move(pt(152),0.75*d,0,0.25*x('chinY'));
+  scale(pt(152),0.6*d,1+0.8*x('chinW'),1);
+  move(pt(10),0.9*d,0,-0.25*x('forehead'));
+  const fc=mid(10,152,234,454), fsz=dist(pt(10),pt(152));
+  scale(fc,1.1*fsz,1+0.35*x('faceSize'),1+0.35*x('faceSize'));
+  const n=C.length/4;
+  const pad=0.15*d;
+  return {n, C:new Float32Array(C), A:new Float32Array(A), T:new Float32Array(T),
+          box:new Float32Array([bx0-pad,by0-pad,bx1+pad,by1+pad])};
+}
+/* The landmark iris circle is only a start: it is often 10-20% too large and a little off
+   centre, which on small irises spills the color onto the white of the eye. Measure the real
+   limbus on the photo: along rays to the left and right (top and bottom are usually under the
+   eyelids) take the strongest dark -> bright step, then use the median radius and the
+   left/right asymmetry to correct centre. */
+function measureIris(c,r0,ux){
+  const R=Math.ceil(r0*2), x0=Math.max(0,Math.floor(c[0]-R)), y0=Math.max(0,Math.floor(c[1]-R));
+  const w=Math.min(W,Math.ceil(c[0]+R))-x0, h=Math.min(H,Math.ceil(c[1]+R))-y0;
+  if(w<4||h<4) return {c,r:r0*0.9};
+  const t=document.createElement('canvas'); t.width=w; t.height=h;
+  const g=t.getContext('2d',{willReadFrequently:true}); g.drawImage(img,x0,y0,w,h,0,0,w,h);
+  const d=g.getImageData(0,0,w,h).data, L=new Float32Array(w*h);
+  for(let i=0;i<w*h;i++) L[i]=0.299*d[4*i]+0.587*d[4*i+1]+0.114*d[4*i+2];
+  const at=(x,y)=>{ x-=x0; y-=y0; if(x<0||y<0||x>=w-1||y>=h-1) return NaN;
+    const ix=x|0, iy=y|0, fx=x-ix, fy=y-iy, i=iy*w+ix;
+    return (L[i]*(1-fx)+L[i+1]*fx)*(1-fy)+(L[i+w]*(1-fx)+L[i+w+1]*fx)*fy; };
+  const step=Math.max(0.2,r0/60), win=Math.max(1,0.12*r0);
+  const radii={l:[],r:[]};
+  for(const [side,base] of [['r',0],['l',Math.PI]]){
+    for(let a=-50;a<=50;a+=5){
+      const th=base+a*Math.PI/180+ux, dx=Math.cos(th), dy=Math.sin(th);
+      let best=0, br=0;
+      for(let rr=0.6*r0; rr<=1.35*r0; rr+=step){
+        let inn=0, out=0, n=0;
+        for(let k=0;k<=win;k+=step){ inn+=at(c[0]+dx*(rr-k),c[1]+dy*(rr-k)); out+=at(c[0]+dx*(rr+k),c[1]+dy*(rr+k)); n++; }
+        const e=(out-inn)/n;
+        if(e>best){ best=e; br=rr; }
+      }
+      if(best>12) radii[side].push(br);   // a real iris -> sclera step, not noise
+    }
+  }
+  const med=a=>{ const s=[...a].sort((x,y)=>x-y); return s[s.length>>1]; };
+  const all=[...radii.l,...radii.r];
+  if(all.length<5) return {c,r:r0*0.9};
+  let r=Math.min(1.2*r0,Math.max(0.65*r0,med(all)));
+  let cc=c;
+  if(radii.l.length>=3 && radii.r.length>=3){
+    const sh=Math.max(-0.25*r0,Math.min(0.25*r0,(med(radii.r)-med(radii.l))/2));
+    cc=[c[0]+Math.cos(ux)*sh, c[1]+Math.sin(ux)*sh];
+    r=Math.min(1.2*r0,Math.max(0.65*r0,(med(radii.r)+med(radii.l))/2));
+  }
+  return {c:cc,r};
+}
+/* Iris geometry per eye: ellipse (centre c, radii rx along the eye axis, ry across it) and
+   pupil ratio pr; measured automatically, then editable with handles on the canvas.
+   The pixels and the eyelid opening are read once per eye (irisData); the mask is repainted
+   from the geometry: inside the ellipse and the eyelids; near the rim the pixels clearly
+   brighter than the iris (white of the eye) are left out; the pupil ellipse is left out. */
+let irisData=null, irisGeom=null, irisAng=0;
+const ssf=(e0,e1,x)=>{ const t=Math.max(0,Math.min(1,(x-e0)/(e1-e0))); return t*t*(3-2*t); };
+function readEye(E,c,r){
+  const R=Math.ceil(r*2.6)+2, x0=Math.max(0,Math.floor(c[0]-R)), y0=Math.max(0,Math.floor(c[1]-R));
+  const w=Math.min(W,Math.ceil(c[0]+R))-x0, h=Math.min(H,Math.ceil(c[1]+R))-y0;
+  if(w<2||h<2) return null;
+  const t=document.createElement('canvas'); t.width=w; t.height=h;
+  const tg=t.getContext('2d',{willReadFrequently:true});
+  tg.drawImage(img,x0,y0,w,h,0,0,w,h);
+  const px=tg.getImageData(0,0,w,h).data;
+  tg.clearRect(0,0,w,h); tg.fillStyle=tg.strokeStyle='#fff'; tg.beginPath();
+  E.ring.forEach((i,j)=>{ const x=face[i][0]-x0, y=face[i][1]-y0; j?tg.lineTo(x,y):tg.moveTo(x,y); }); tg.closePath(); tg.fill();
+  tg.lineJoin='round'; tg.lineWidth=Math.max(1.5,0.4*r); tg.stroke();   // landmark lids sit a bit inside
+  const ld=tg.getImageData(0,0,w,h).data, n=w*h, L=new Float32Array(n), lid=new Float32Array(n);
+  for(let i=0;i<n;i++){ L[i]=0.299*px[4*i]+0.587*px[4*i+1]+0.114*px[4*i+2]; lid[i]=ld[4*i+3]/255; }
+  return {x0,y0,w,h,L,lid};
+}
+const quant=(a,f)=>{ if(!a.length) return NaN; a.sort((x,y)=>x-y); return a[Math.min(a.length-1,Math.floor(a.length*f))]; };
+function eyeDist(D,c,rx,ry){  // normalized elliptical distance of every pixel of the eye region
+  const {x0,y0,w,h}=D, n=w*h, out=new Float32Array(n), cs=Math.cos(irisAng), sn=Math.sin(irisAng);
+  for(let i=0;i<n;i++){
+    const x=i%w+x0+0.5-c[0], y=(i/w|0)+y0+0.5-c[1];
+    out[i]=Math.hypot((x*cs+y*sn)/rx,(-x*sn+y*cs)/ry);
+  }
+  return out;
+}
+function autoPupil(D,G,d){  // where luminance climbs halfway from the darkest to the iris level
+  const iris=[], dark=[];
+  for(let i=0;i<d.length;i++){ if(D.lid[i]<0.5) continue; if(d[i]>0.45&&d[i]<0.8) iris.push(D.L[i]); else if(d[i]<0.2) dark.push(D.L[i]); }
+  const li=quant(iris,0.5), lp=quant(dark,0.3);
+  if(!(li-lp>25)) return 0;
+  const thr=lp+0.5*(li-lp), rs=[], r=Math.min(G.rx,G.ry);
+  for(let a=0;a<360;a+=15){
+    const dx=Math.cos(a*Math.PI/180), dy=Math.sin(a*Math.PI/180);
+    for(let rr=0;rr<0.75*r;rr+=0.25){
+      const X=Math.round(G.c[0]+dx*rr)-D.x0, Y=Math.round(G.c[1]+dy*rr)-D.y0;
+      if(X<0||Y<0||X>=D.w||Y>=D.h) break;
+      if(D.L[Y*D.w+X]>thr){ rs.push(rr); break; }
+    }
+  }
+  return rs.length>8 ? quant(rs,0.5)/r : 0;
+}
+function paintIris(){
+  const g=irisC.getContext('2d',{willReadFrequently:true});
+  g.clearRect(0,0,W,H);
+  for(const S of ['R','L']){
+    const D=irisData[S], G=irisGeom[S]; if(!D) continue;
+    const d=eyeDist(D,G.c,G.rx,G.ry), n=d.length, iris=[], scl=[];
+    const hasP=G.prx>=1 && G.pry>=1, dp=hasP ? eyeDist(D,G.pc,G.prx,G.pry) : null;
+    for(let i=0;i<n;i++){ if(D.lid[i]<0.5) continue; if(d[i]>0.45&&d[i]<0.8&&!(dp&&dp[i]<1.2)) iris.push(D.L[i]); else if(d[i]>1.15&&d[i]<2) scl.push(D.L[i]); }
+    const li=quant(iris,0.5), ls=quant(scl,0.75), useScl=ls-li>15, lo=li+0.45*(ls-li), hi=li+0.8*(ls-li);
+    const e=Math.max(1,0.1*Math.min(G.rx,G.ry))/Math.min(G.rx,G.ry);
+    const ep=hasP ? Math.max(0.7,0.12*Math.min(G.prx,G.pry))/Math.min(G.prx,G.pry) : 0;
+    const im=g.createImageData(D.w,D.h), o=im.data;
+    for(let i=0;i<n;i++){
+      const di=d[i]; if(di>1+e) continue;
+      let m=D.lid[i]*(1-ssf(1-e,1+0.5*e,di));
+      if(useScl && di>0.82) m*=1-ssf(lo,hi,D.L[i])*ssf(0.82,0.95,di);
+      if(hasP) m*=ssf(1-ep,1+ep,dp[i]);
+      o[4*i]=o[4*i+1]=o[4*i+2]=255; o[4*i+3]=Math.round(m*255);
+    }
+    const t=document.createElement('canvas'); t.width=D.w; t.height=D.h; t.getContext('2d').putImageData(im,0,0);
+    g.drawImage(t,D.x0,D.y0);   // drawImage, not putImageData: the two eye regions may overlap
+  }
+  irisTexDirty=colorDirty=true;
+}
+function buildIris(){
+  irisC=document.createElement('canvas'); irisC.width=W; irisC.height=H;
+  irisAng=Math.atan2(face[473][1]-face[468][1],face[473][0]-face[468][0]);
+  irisData={}; irisGeom={};
+  for(const [S,E] of Object.entries(EYE)){
+    const c0=face[E.iris];
+    let r0=0; for(let i=1;i<=4;i++) r0+=Math.hypot(face[E.iris+i][0]-c0[0],face[E.iris+i][1]-c0[1]); r0/=4;
+    const {c,r}=measureIris(c0,r0,irisAng);
+    const D=readEye(E,c,r); irisData[S]=D;
+    const pr=D ? autoPupil(D,{c,rx:r,ry:r},eyeDist(D,c,r,r)) : 0;
+    const G={c,rx:r,ry:r,pc:[...c],prx:pr*r,pry:pr*r};
+    irisGeom[S]={...G,auto:{...G,c:[...c],pc:[...c]}};
+  }
+  paintIris();
+}
+function resetIrisGeom(S){
+  for(const k of S?[S]:['R','L']){ const a=irisGeom[k].auto; Object.assign(irisGeom[k],{c:[...a.c],rx:a.rx,ry:a.ry,pc:[...a.pc],prx:a.prx,pry:a.pry}); }
+  paintIris();
+}
+
+/* handles: drawn and grabbed on the liquified image, so map with the same warp */
+function warpFns(){
+  const w=warpOn&&face ? warpPrims() : null;
+  if(!w || !w.n) return {fwd:p=>p, inv:p=>p};
+  const disp=q=>{ let dx=0, dy=0;
+    for(let i=0;i<w.n;i++){ const ex=q[0]-w.C[4*i], ey=q[1]-w.C[4*i+1], t=(ex*ex+ey*ey)*w.C[4*i+2];
+      if(t<1){ const f=(1-t)*(1-t); dx+=f*(w.A[4*i]*ex+w.A[4*i+1]*ey+w.T[2*i]); dy+=f*(w.A[4*i+2]*ex+w.A[4*i+3]*ey+w.T[2*i+1]); } }
+    return [dx,dy]; };
+  return { fwd:p=>{ const d=disp(p); return [p[0]+d[0],p[1]+d[1]]; },
+           inv:p=>{ let q=p; for(let k=0;k<8;k++){ const d=disp(q); q=[p[0]-d[0],p[1]-d[1]]; } return q; } };
+}
+/* Iris: blue handles on its rim set width/height, dragging inside the ring moves it (and the pupil).
+   Pupil: white handles on its rim, dragging inside it moves only the pupil. */
+function irisHandles(){  // [{S,kind,p}] in original image coordinates
+  const out=[], cs=Math.cos(irisAng), sn=Math.sin(irisAng), U=[cs,sn], V=[-sn,cs];
+  for(const S of ['R','L']){
+    const G=irisGeom[S], at=(c,a,b)=>[c[0]+U[0]*a+V[0]*b, c[1]+U[1]*a+V[1]*b];
+    for(const sg of [1,-1]) out.push({S,kind:'u',p:at(G.c,sg*G.rx,0)},{S,kind:'v',p:at(G.c,0,sg*G.ry)});
+    for(const sg of [1,-1]) out.push({S,kind:'pu',p:at(G.pc,sg*G.prx,0)},{S,kind:'pv',p:at(G.pc,0,sg*G.pry)});
+  }
+  return out;
+}
+function ellD(p,c,rx,ry){ const cs=Math.cos(irisAng), sn=Math.sin(irisAng), x=p[0]-c[0], y=p[1]-c[1];
+  return Math.hypot((x*cs+y*sn)/Math.max(rx,1e-3),(-x*sn+y*cs)/Math.max(ry,1e-3)); }
+let irisHandlesOn=true;
+function showIrisEdit(){ return view==='face' && fTab==='iris' && irisHandlesOn && irisGeom && !busy; }
+function toggleIrisHandles(){ irisHandlesOn=!irisHandlesOn; const b=$('fHandles'); if(b) b.classList.toggle('on',irisHandlesOn); cv.style.cursor=''; draw(); }
+function drawIrisEdit(){
+  const {fwd}=warpFns(), cs=Math.cos(irisAng), sn=Math.sin(irisAng), sc=p=>{ const q=fwd(p); return [ox+q[0]*s, oy+q[1]*s]; };
+  ctx.save();
+  for(const S of ['R','L']){
+    const G=irisGeom[S];
+    for(const [c,rx,ry,dash] of [[G.c,G.rx,G.ry,[]],[G.pc,G.prx,G.pry,[4,3]]]){
+      if(rx<1||ry<1) continue;
+      ctx.beginPath();
+      for(let a=0;a<=64;a++){ const t=a/64*2*Math.PI, x=Math.cos(t)*rx, y=Math.sin(t)*ry;
+        const p=sc([c[0]+x*cs-y*sn, c[1]+x*sn+y*cs]); a?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]); }
+      ctx.setLineDash(dash); ctx.lineWidth=3; ctx.strokeStyle='#000a'; ctx.stroke(); ctx.lineWidth=1.3; ctx.strokeStyle='#fff'; ctx.stroke();
+    }
+  }
+  ctx.setLineDash([]);
+  for(const h of irisHandles()){
+    const [x,y]=sc(h.p), pupil=h.kind[0]==='p'; ctx.beginPath();
+    if(pupil) ctx.rect(x-3.5,y-3.5,7,7); else ctx.arc(x,y,4,0,7);
+    ctx.fillStyle=pupil?'#fff':'#8ab4f8'; ctx.fill(); ctx.lineWidth=1.5; ctx.strokeStyle='#000'; ctx.stroke();
+  }
+  ctx.restore();
+}
+function hitIris(px,py){  // rim handles first, then inside the pupil, then inside the iris
+  if(!showIrisEdit()) return null;
+  const {fwd,inv}=warpFns(); let best=null, bd=10;
+  for(const h of irisHandles()){ const q=fwd(h.p), d=Math.hypot(ox+q[0]*s-px, oy+q[1]*s-py); if(d<bd){ bd=d; best=h; } }
+  if(best) return best;
+  const m=inv([(px-ox)/s,(py-oy)/s]);
+  for(const S of ['R','L']){ const G=irisGeom[S]; if(G.prx*s>=3 && G.pry*s>=3 && ellD(m,G.pc,G.prx,G.pry)<1) return {S,kind:'pmove'}; }
+  for(const S of ['R','L']){ const G=irisGeom[S]; if(ellD(m,G.c,G.rx,G.ry)<1) return {S,kind:'move'}; }
+  return null;
+}
+let irisDrag=null, lastCentre=null;
+function dragIris(px,py,shift){
+  const {inv}=warpFns(), m=inv([(px-ox)/s,(py-oy)/s]), G=irisGeom[irisDrag.S], k=irisDrag.kind;
+  const cs=Math.cos(irisAng), sn=Math.sin(irisAng);
+  const proj=c=>{ const dx=m[0]-c[0], dy=m[1]-c[1]; return [Math.abs(dx*cs+dy*sn), Math.abs(-dx*sn+dy*cs)]; };
+  const dx=m[0]-irisDrag.m0[0], dy=m[1]-irisDrag.m0[1];
+  if(k==='move'){ G.c=[irisDrag.c0[0]+dx,irisDrag.c0[1]+dy]; G.pc=[irisDrag.pc0[0]+dx,irisDrag.pc0[1]+dy]; }
+  else if(k==='pmove') G.pc=[irisDrag.pc0[0]+dx,irisDrag.pc0[1]+dy];
+  else if(k==='u'){ const r=Math.max(2,proj(G.c)[0]); if(shift) G.ry*=r/G.rx; G.rx=r; }
+  else if(k==='v'){ const r=Math.max(2,proj(G.c)[1]); if(shift) G.rx*=r/G.ry; G.ry=r; }
+  else if(k==='pu'){ const r=proj(G.pc)[0]; if(shift&&G.prx>0) G.pry*=r/G.prx; G.prx=r; }
+  else if(k==='pv'){ const r=proj(G.pc)[1]; if(shift&&G.pry>0) G.prx*=r/G.pry; G.pry=r; }
+  paintIris(); draw();
+}
+async function runFace(){
+  const f=file; face=null; irisC=null; irisGeom=null; irisData=null; faceErr=''; irisTexDirty=colorDirty=true; buildFacePanel();
+  try{
+    const r=await fetch('/face',{method:'POST',body:f});
+    if(f!==file) return;
+    if(!r.ok) throw new Error(await r.text());
+    const j=await r.json();
+    if(j.w!==W || j.h!==H) throw new Error('Punti del viso non allineati all\'immagine.');
+    face=j.points; buildIris();
+  }catch(e){ if(f===file) faceErr=e.message||'Errore'; }
+  if(f===file){ buildFacePanel(); buildSkin(); if(view==='face'&&faceErr) setErr(faceErr); if(view==='face'&&face) fitFace(); draw(); updButtons(); }
+}
+function sideKeys(k){ return !SIDED.has(k) ? [k] : fSide==='both' ? [k+'L',k+'R'] : [k+(fSide==='left'?'R':'L')]; }
+function buildFacePanel(){
+  const p=$('fpanel'), g=FACE_DEF[fTab];
+  let h='<div class="frow"><span class="seg">'+Object.entries(FACE_DEF).map(([k,t])=>`<button data-tab="${k}" class="${k===fTab?'sel':''}">${t.label}</button>`).join('')+
+    '</span><button class="ic" id="fReset" title="Azzera tutto"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></div>';
+  if(fTab==='iris') h+=`<div class="frow"><button class="ic${irisHandlesOn?' on':''}" id="fHandles" title="Maniglie (H)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`;
+  if(g.side) h+='<div class="frow"><span class="seg">'+[['both','Entrambi'],['left','Sinistro'],['right','Destro']].map(([k,t])=>`<button data-side="${k}" class="${k===fSide?'sel':''}">${t}</button>`).join('')+'</span></div>';
+  for(const [k,t,lo,hi] of g.ctl){
+    const v=fv[sideKeys(k)[0]];
+    h+=`<label class="fctl" title="Doppio clic: 0">${t}<input type="range" data-k="${k}" min="${lo??-100}" max="${hi??100}" value="${v}"${k==='irisHue'?' id="ihue"':''}><span class="val">${v}${k==='irisHue'?'°':k==='irisAmt'?'%':''}</span></label>`;
+  }
+  if(faceErr) h+=`<div class="ferr">${faceErr}</div>`;
+  else if(!face) h+='<div class="ferr"><span class="mini"></span></div>';
+  p.innerHTML=h;
+  p.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ fTab=b.dataset.tab; buildFacePanel(); draw(); });
+  p.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{ fSide=b.dataset.side; buildFacePanel(); });
+  if($('fHandles')) $('fHandles').onclick=toggleIrisHandles;
+  $('fReset').onclick=()=>{ resetFace(); if(irisGeom) resetIrisGeom(); buildFacePanel(); colorDirty=true; draw(); };
+  p.querySelectorAll('input[data-k]').forEach(el=>{
+    const k=el.dataset.k, sv=el.nextElementSibling, unit=k==='irisHue'?'°':k==='irisAmt'?'%':'';
+    const set=v=>{ for(const key of sideKeys(k)) fv[key]=v; el.value=v; sv.textContent=v+unit; colorDirty=true; draw(); if(k==='irisHue') tintHue(); };
+    el.oninput=()=>set(+el.value);
+    el.ondblclick=()=>{ if(k!=='irisHue') set(k==='irisAmt'?0:0); };
+    el.addEventListener('pointerup',()=>el.blur());
+  });
+  tintHue();
+}
+function tintHue(){ const e=$('ihue'); if(!e) return; const [r,g,b]=hsv(fv.irisHue,0.9).map(c=>Math.round(c*255)); e.style.setProperty('--c',`rgb(${r},${g},${b})`); }
+
+/* ---------- skin ----------
+   Mask from /skin (Selfie Multiclass body + face skin); eyes, brows and lips cut out with the
+   face landmarks; hair taken out in the shader with the edited hair mask. */
+let skinBm=null, skinC=null, skinErr='', skinMean=[0.03,0.03], skinShow=false, cTab='hair';
+const SKIN_DEF=[['lum','Luminosità'],['temp','Temperatura'],['tint','Tinta'],['sat','Saturazione'],['red','Rossori',0,100],['unif','Uniforma',0,100],['tan','Abbronzatura']];
+let sk={}; function resetSkin(){ for(const [k] of SKIN_DEF) sk[k]=0; } resetSkin();
+async function runSkin(){
+  const f=file; skinBm=null; skinC=null; skinErr=''; skinTexDirty=colorDirty=true;
+  try{
+    const r=await fetch('/skin',{method:'POST',body:f});
+    if(f!==file) return;
+    if(!r.ok) throw new Error(await r.text());
+    const bm=await createImageBitmap(await r.blob());
+    if(f!==file) return;
+    if(bm.width!==W || bm.height!==H) throw new Error('Maschera della pelle non allineata all\'immagine.');
+    skinBm=bm; buildSkin();
+  }catch(e){ if(f===file){ skinErr=e.message||'Errore'; if(view==='color'&&cTab==='skin') setErr(skinErr); } }
+}
+function buildSkin(){
+  if(!skinBm) return;
+  const c=document.createElement('canvas'); c.width=W; c.height=H;
+  const g=c.getContext('2d',{willReadFrequently:true});
+  g.drawImage(skinBm,0,0);
+  const d=g.getImageData(0,0,W,H), p=d.data;
+  for(let i=0;i<p.length;i+=4){ p[i+3]=p[i]; p[i]=p[i+1]=p[i+2]=255; }
+  g.putImageData(d,0,0);
+  if(face){   // eyes, brows, lips are not skin
+    const iod=Math.hypot(face[473][0]-face[468][0],face[473][1]-face[468][1]);
+    const polys=[EYE.R.ring,EYE.L.ring,[70,63,105,66,107,55,65,52,53,46],[300,293,334,296,336,285,295,282,283,276],
+                 [61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146]];
+    g.save(); g.globalCompositeOperation='destination-out'; g.filter=`blur(${Math.max(1,0.025*iod)}px)`;
+    g.fillStyle=g.strokeStyle='#000'; g.lineJoin='round'; g.lineWidth=Math.max(2,0.05*iod);
+    for(const P of polys){ g.beginPath(); P.forEach((i,j)=>j?g.lineTo(face[i][0],face[i][1]):g.moveTo(face[i][0],face[i][1])); g.closePath(); g.fill(); g.stroke(); }
+    g.restore();
+  }
+  skinC=c; skinStats(); skinTexDirty=colorDirty=true; draw();
+}
+function lab(r,g,b){  // sRGB 0..255 -> Oklab
+  const L=v=>{ v/=255; return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4); };
+  r=L(r); g=L(g); b=L(b);
+  const l=Math.cbrt(0.4122214708*r+0.5363325363*g+0.0514459929*b), m=Math.cbrt(0.2119034982*r+0.6806995451*g+0.1073969566*b), s=Math.cbrt(0.0883024619*r+0.2817188376*g+0.6299787005*b);
+  return [0.2104542553*l+0.7936177850*m-0.0040720468*s, 1.9779984951*l-2.4285922050*m+0.4505937099*s, 0.0259040371*l+0.7827717662*m-0.8086757660*s];
+}
+function skinStats(){  // mean skin colour (Oklab a, b), hair left out, on a 512 px copy
+  if(!skinC || !img) return;
+  const k=Math.min(1,512/Math.max(W,H)), w=Math.max(1,Math.round(W*k)), h=Math.max(1,Math.round(H*k));
+  const t=document.createElement('canvas'); t.width=w; t.height=h; const g=t.getContext('2d',{willReadFrequently:true});
+  g.drawImage(img,0,0,w,h); const pi=g.getImageData(0,0,w,h).data;
+  g.clearRect(0,0,w,h); g.drawImage(skinC,0,0,w,h); const ps=g.getImageData(0,0,w,h).data;
+  let ph=null; if(maskC){ g.clearRect(0,0,w,h); g.drawImage(maskC,0,0,w,h); ph=g.getImageData(0,0,w,h).data; }
+  let sa=0, sb=0, sw=0;
+  for(let i=0;i<w*h;i++){
+    const wt=ps[4*i+3]/255*(ph?1-ph[4*i+3]/255:1); if(wt<0.5) continue;
+    const o=lab(pi[4*i],pi[4*i+1],pi[4*i+2]); if(o[0]<0.25||o[0]>0.95) continue;   // skip deep shadows and highlights
+    sa+=o[1]*wt; sb+=o[2]*wt; sw+=wt;
+  }
+  if(sw>50) skinMean=[sa/sw, sb/sw];
+  colorDirty=true;
+}
+function skinActive(){ return skinShow || SKIN_DEF.some(([k])=>sk[k]); }
+function skinUniforms(){
+  const x=k=>sk[k]/100, t=x('tan');
+  gl.uniform1f(pColor.uSkOn, skinC && skinActive() ? 1 : 0);
+  gl.uniform1f(pColor.uShow, skinC && skinShow && view==='color' ? 1 : 0);
+  gl.uniform1f(pColor.uSkL, Math.exp(-0.35*x('lum')+0.3*t));
+  gl.uniform1f(pColor.uSkC, (1+0.45*x('sat'))*(1+0.15*t));
+  gl.uniform1f(pColor.uSkR, 0.85*x('red'));
+  gl.uniform1f(pColor.uSkU, 0.8*x('unif'));
+  gl.uniform2f(pColor.uSkAB, 0.014*x('tint')+0.003*x('temp')+0.006*t, 0.017*x('temp')+0.014*t);
+  gl.uniform2f(pColor.uSkMean, skinMean[0], skinMean[1]);
+}
+function toggleSkinShow(){ skinShow=!skinShow; $('skinShow').classList.toggle('on',skinShow); colorDirty=true; draw(); }
+function setCTab(t){
+  cTab=t; document.querySelectorAll('[data-ctab]').forEach(b=>b.classList.toggle('sel',b.dataset.ctab===t));
+  $('chair').classList.toggle('hide',t!=='hair'); $('cskin').classList.toggle('hide',t!=='skin'); $('skinShow').classList.toggle('hide',t!=='skin');
+  setErr(t==='skin'&&skinErr?skinErr:''); colorDirty=true; draw();
+}
+function buildSkinPanel(){
+  const p=$('cskin');
+  p.innerHTML=SKIN_DEF.map(([k,t,lo,hi])=>`<label class="fctl" title="Doppio clic: 0">${t}<input type="range" data-sk="${k}" min="${lo??-100}" max="${hi??100}" value="${sk[k]}"><span class="val">${sk[k]}</span></label>`).join('')
+    +'<div class="frow" style="justify-content:flex-end"><button class="ic" id="skReset" title="Azzera"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></div>';
+  p.querySelectorAll('input[data-sk]').forEach(el=>{
+    const k=el.dataset.sk, v=el.nextElementSibling;
+    const set=n=>{ sk[k]=n; el.value=n; v.textContent=n; colorDirty=true; draw(); };
+    el.oninput=()=>set(+el.value); el.ondblclick=()=>set(0); el.addEventListener('pointerup',()=>el.blur());
+  });
+  $('skReset').onclick=()=>{ resetSkin(); buildSkinPanel(); colorDirty=true; draw(); };
+}
+document.querySelectorAll('[data-ctab]').forEach(b=>b.onclick=()=>setCTab(b.dataset.ctab));
+$('skinShow').onclick=toggleSkinShow;
+
+/* ---------- brush ----------
+   Dabs go into a grayscale stroke buffer with 'lighten' (max), not on top of each other:
+   stacked semi-transparent dabs would add up to a hard edge whatever the hardness. */
+let stamp=null, stampKey='';
+function getStamp(){
+  const key=size+'|'+hard;
+  if(key===stampKey) return stamp;
+  const d=Math.ceil(size)+2, c=document.createElement('canvas'); c.width=c.height=d;
+  const g=c.getContext('2d'), r=size/2, cx=d/2;
+  g.fillStyle='#000'; g.fillRect(0,0,d,d);
+  if(hard>=100 || r<1.5){ g.fillStyle='#fff'; g.beginPath(); g.arc(cx,cx,r,0,7); g.fill(); }
+  else{
+    const h=hard/100, gr=g.createRadialGradient(cx,cx,0,cx,cx,r), v=a=>{const n=Math.round(255*a); return `rgb(${n},${n},${n})`;};
+    gr.addColorStop(0,'#fff');
+    if(h>0) gr.addColorStop(h,'#fff');
+    for(let i=1;i<=8;i++){ const t=i/8; gr.addColorStop(h+(1-h)*t,v(1-t*t*(3-2*t))); }
+    g.fillStyle=gr; g.fillRect(0,0,d,d);
+  }
+  stamp=c; stampKey=key; return c;
+}
+function grow(b,x0,y0,x1,y1){ b.x0=Math.min(b.x0,x0); b.y0=Math.min(b.y0,y0); b.x1=Math.max(b.x1,x1); b.y1=Math.max(b.y1,y1); }
+function dab(x,y){
+  const st=getStamp(), o=st.width/2;
+  sctx.drawImage(st,x-o,y-o);
+  grow(stroke,x-o,y-o,x+o,y+o);
+  if(!stroke.dirty) stroke.dirty={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};
+  grow(stroke.dirty,x-o,y-o,x+o,y+o);
+}
+// mask = stroke-start mask combined with the stroke coverage, over the area touched since the last flush
+function flush(){
+  const b=stroke&&stroke.dirty; if(!b) return;
+  stroke.dirty=null;
+  const x0=Math.max(0,Math.floor(b.x0)), y0=Math.max(0,Math.floor(b.y0));
+  const x1=Math.min(W,Math.ceil(b.x1)), y1=Math.min(H,Math.ceil(b.y1));
+  if(x1<=x0 || y1<=y0) return;
+  const w=x1-x0, h=y1-y0, sd=sctx.getImageData(x0,y0,w,h).data, out=mctx.createImageData(w,h), o=out.data;
+  const add=stroke.mode==='add';
+  for(let j=0,p=0;j<h;j++){
+    for(let i=0,bi=(y0+j)*W+x0;i<w;i++,bi++,p+=4){
+      const sv=sd[p], bv=maskA[bi];
+      o[p]=o[p+1]=o[p+2]=255;
+      o[p+3]=add ? bv+((sv*(255-bv)+127)/255|0) : ((bv*(255-sv)+127)/255|0);
+    }
+  }
+  mctx.putImageData(out,x0,y0);
+  maskChanged();
+}
+function readAlpha(x,y,w,h){  // mask rect -> maskA
+  const d=mctx.getImageData(x,y,w,h).data;
+  for(let j=0,p=3;j<h;j++) for(let i=0,bi=(y+j)*W+x;i<w;i++,bi++,p+=4) maskA[bi]=d[p];
+}
+function alphaImage(x,y,w,h){  // maskA rect -> ImageData (white + alpha)
+  const im=new ImageData(w,h), o=im.data;
+  for(let j=0,p=0;j<h;j++) for(let i=0,bi=(y+j)*W+x;i<w;i++,bi++,p+=4){ o[p]=o[p+1]=o[p+2]=255; o[p+3]=maskA[bi]; }
+  return im;
+}
+function strokeTo(x,y){
+  const st=stroke, dx=x-st.x, dy=y-st.y, dist=Math.hypot(dx,dy), sp=Math.max(0.5,size*0.08);
+  let t=sp-st.rem;
+  while(t<=dist){ dab(st.x+dx*t/dist, st.y+dy*t/dist); t+=sp; }
+  st.rem=dist-(t-sp); st.x=x; st.y=y;
+}
+function curMode(inv){ return inv ? (mode==='add'?'sub':'add') : mode; }
+function toImg(e){ const r=cv.getBoundingClientRect(); const px=e.clientX-r.left, py=e.clientY-r.top; return [px,py,(px-ox)/s,(py-oy)/s]; }
+
+cv.addEventListener('pointerdown',e=>{
+  if(!img) return;
+  const [px,py,ix,iy]=toImg(e);
+  if(e.button===1 || spaceDown){ e.preventDefault(); zoomAnim++; pan={x:px,y:py,ox,oy}; cv.setPointerCapture(e.pointerId); cv.className='pan'; return; }
+  const ih=e.button===0 && hitIris(px,py);
+  if(ih){
+    const {inv}=warpFns(), G=irisGeom[ih.S];
+    irisDrag={S:ih.S,kind:ih.kind,m0:inv([ix,iy]),c0:[...G.c],pc0:[...G.pc],x:px,y:py,moved:false};
+    cv.setPointerCapture(e.pointerId); return;
+  }
+  if(!maskC || busy || view==='face' || (e.button!==0 && e.button!==2)) return;
+  cv.setPointerCapture(e.pointerId);
+  sctx.globalCompositeOperation='source-over'; sctx.fillStyle='#000'; sctx.fillRect(0,0,W,H);
+  sctx.globalCompositeOperation='lighten';
+  stroke={x:ix,y:iy,rem:0,mode:curMode(e.button===2||e.altKey),x0:1e9,y0:1e9,x1:-1e9,y1:-1e9,dirty:null};
+  dab(ix,iy); flush(); draw();
+});
+cv.addEventListener('pointermove',e=>{
+  const [px,py]=toImg(e);
+  ptr={x:px,y:py,alt:e.altKey};
+  if(pan){ ox=pan.ox+px-pan.x; oy=pan.oy+py-pan.y; draw(); return; }
+  if(irisDrag){ if(Math.hypot(px-irisDrag.x,py-irisDrag.y)>3) irisDrag.moved=true; if(irisDrag.moved) dragIris(px,py,e.shiftKey); return; }
+  if(view==='face'){ const h=hitIris(px,py); cv.style.cursor=!h?'':(h.kind==='move'||h.kind==='pmove')?'move':'pointer'; }
+  if(stroke){
+    const evs=e.getCoalescedEvents?.();
+    for(const ev of (evs&&evs.length?evs:[e])){ const [,,ix,iy]=toImg(ev); strokeTo(ix,iy); }
+    flush();
+  }
+  draw();
+});
+function endStroke(){
+  if(pan){ pan=null; setCursor(); }
+  if(irisDrag && !irisDrag.moved && (irisDrag.kind==='move'||irisDrag.kind==='pmove')){
+    // two clicks (no drag) at the same spot inside an iris: back to the automatic iris
+    const now=performance.now(), lc=lastCentre, d=irisDrag;
+    lastCentre={S:d.S,t:now,x:d.x,y:d.y};
+    if(lc && lc.S===d.S && now-lc.t<400 && Math.hypot(lc.x-d.x,lc.y-d.y)<6){ lastCentre=null; resetIrisGeom(d.S); draw(); }
+  }else if(irisDrag) lastCentre=null;
+  irisDrag=null;
+  if(!stroke) return;
+  flush();
+  const b=stroke; stroke=null;
+  const x0=Math.max(0,Math.floor(b.x0)), y0=Math.max(0,Math.floor(b.y0));
+  const x1=Math.min(W,Math.ceil(b.x1)), y1=Math.min(H,Math.ceil(b.y1));
+  if(x1>x0 && y1>y0){
+    const d=alphaImage(x0,y0,x1-x0,y1-y0);
+    readAlpha(x0,y0,x1-x0,y1-y0);
+    undo.push({x:x0,y:y0,d}); undoBytes+=d.data.length;
+    while(undoBytes>UNDO_BYTES && undo.length>1){ undoBytes-=undo.shift().d.data.length; }
+    dirty=true;
+  }
+  updButtons(); draw();
+}
+cv.addEventListener('pointerup',endStroke);
+cv.addEventListener('pointercancel',endStroke);
+cv.addEventListener('pointerleave',()=>{ if(!stroke&&!pan){ ptr=null; draw(); } });
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{
+  e.preventDefault(); if(!img) return;
+  const d=Math.sign(e.deltaY||e.deltaX); if(!d) return;
+  if(e.shiftKey) setSize(d<0?Math.max(size+1,size*1.1):Math.min(size-1,size/1.1));
+  else if(e.ctrlKey) setHard(hard-d*5);
+  else { const [px,py]=toImg(e); zoomAt(px,py,d<0?1.2:1/1.2); }
+},{passive:false});
+
+function doUndo(){
+  const u=undo.pop(); if(!u) return;
+  undoBytes-=u.d.data.length; mctx.putImageData(u.d,u.x,u.y);
+  readAlpha(u.x,u.y,u.d.width,u.d.height); maskChanged();
+  dirty=true; updButtons(); draw();
+}
+
+/* ---------- controls ---------- */
+const SMIN=1, SMAX=1500;
+const s2slider=v=>Math.round(1000*Math.log(v/SMIN)/Math.log(SMAX/SMIN));
+const slider2s=v=>Math.round(SMIN*Math.pow(SMAX/SMIN,v/1000));
+function setSize(v){ size=Math.max(SMIN,Math.min(SMAX,Math.round(v))); $('size').value=s2slider(size); $('sizeV').textContent=size+' px'; draw(); }
+function setHard(v){ hard=Math.max(0,Math.min(100,Math.round(v))); $('hard').value=hard; $('hardV').textContent=hard+'%'; draw(); }
+function setOpac(v){ opac=Math.max(0,Math.min(1,v)); $('opac').value=Math.round(opac*100); $('opacV').textContent=Math.round(opac*100)+'%'; draw(); }
+function setMode(m){ mode=m; $('mAdd').classList.toggle('on',m==='add'); $('mSub').classList.toggle('on',m==='sub'); draw(); }
+function setView(v){
+  view=v; for(const [id,n] of [['vOver','over'],['vMask','mask'],['vColor','color'],['vFace','face']]) $(id).classList.toggle('sel',v===n);
+  $('cpanel').classList.toggle('on',v==='color');
+  if(v==='color' && cTab==='skin' && skinErr) setErr(skinErr);
+  $('fpanel').classList.toggle('on',v==='face');
+  if(v==='face' && !warpOn){ preFaceView={s,ox,oy}; fitFace(); }      // entering: remember the view, frame the face
+  else if(v!=='face' && warpOn && img){   // leaving: back to it (whole image if the photo was opened in this view)
+    let p=preFaceView; preFaceView=null;
+    if(!p){ const [cw,ch]=cssSize(), ns=Math.min(cw/W,ch/H)*0.96; p={s:ns,ox:(cw-W*ns)/2,oy:(ch-H*ns)/2}; }
+    animateView(p.s,p.ox,p.oy);
+  }
+  warpOn=v==='face'; colorDirty=true; setCursor();
+  if((v==='color'||v==='face') && colorErr) setErr(colorErr);
+  else if(v==='face' && faceErr) setErr(faceErr);
+  draw();
+}
+function setHue(v){ hue=((Math.round(v)%360)+360)%360; $('hue').value=hue; $('hueV').textContent=hue+'°';
+  const [r,g,b]=hsv(hue,0.9).map(c=>Math.round(c*255)); $('hue').style.setProperty('--c',`rgb(${r},${g},${b})`); colorDirty=true; draw(); }
+function setAmt(v){ amt=Math.max(0,Math.min(1,v)); $('amt').value=Math.round(amt*100); $('amtV').textContent=Math.round(amt*100)+'%'; colorDirty=true; draw(); }
+function setLift(v){ lift=Math.max(0,Math.min(1,v)); $('lift').value=Math.round(lift*100); $('liftV').textContent=Math.round(lift*100)+'%'; colorDirty=true; draw(); }
+function setCursor(){ cv.className = !img ? '' : (spaceDown||pan) ? 'pan' : view==='face' ? '' : 'brush'; }
+function updButtons(){ $('undo').disabled=!undo.length; $('save').disabled=!maskC||busy; $('saveC').disabled=!(maskC||face)||busy; }
+$('size').oninput=e=>setSize(slider2s(+e.target.value));
+$('hard').oninput=e=>setHard(+e.target.value);
+$('opac').oninput=e=>setOpac(e.target.value/100);
+$('mAdd').onclick=()=>setMode('add');
+$('mSub').onclick=()=>setMode('sub');
+$('vOver').onclick=()=>setView('over');
+$('vMask').onclick=()=>setView('mask');
+$('vColor').onclick=()=>setView('color');
+$('vFace').onclick=()=>setView('face');
+$('hue').oninput=e=>setHue(+e.target.value);
+$('amt').oninput=e=>setAmt(e.target.value/100);
+$('lift').oninput=e=>setLift(e.target.value/100);
+$('saveC').onclick=saveColor;
+$('undo').onclick=doUndo;
+$('fit').onclick=fit;
+function zoomCenter(f){ if(!img) return; const [cw,ch]=cssSize(); zoomAt(cw/2,ch/2,f); }
+function zoomTo(ns){ if(!img) return; const [cw,ch]=cssSize(); zoomAt(cw/2,ch/2,ns/s); }
+$('zIn').onclick=()=>zoomCenter(1.25);
+$('zOut').onclick=()=>zoomCenter(1/1.25);
+$('z100').onclick=()=>zoomTo(1/dpr);
+$('helpB').onclick=()=>$('help').classList.toggle('on');
+$('help').onclick=()=>$('help').classList.remove('on');
+$('open').onclick=()=>$('file').click();
+$('drop').onclick=()=>$('file').click();
+$('save').onclick=save;
+document.querySelectorAll('.seg button[data-p]').forEach(b=>b.onclick=()=>{
+  if(+b.dataset.p===precise && maskC) return;
+  if(!confirmLoss()) return;
+  precise=+b.dataset.p;
+  document.querySelectorAll('.seg button[data-p]').forEach(x=>x.classList.toggle('sel',x===b));
+  runModel();
+});
+// keep keyboard shortcuts working after clicking a control
+document.querySelectorAll('#bar button, #bar input, #cpanel input').forEach(el=>el.addEventListener('pointerup',()=>el.blur()));
+
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(e.key==='F1'){ e.preventDefault(); $('help').classList.toggle('on'); return; }
+  if(e.key==='Escape'){ $('help').classList.remove('on'); return; }
+  if((e.ctrlKey||e.metaKey) && !e.altKey){  // AltGr = Ctrl+Alt: lascia passare [ ] sulla tastiera italiana
+    if(k==='z'){ e.preventDefault(); doUndo(); }
+    else if(k==='s'){ e.preventDefault(); if(e.shiftKey){ if(!$('saveC').disabled) saveColor(); } else if(!$('save').disabled) save(); }
+    else if(k==='o'){ e.preventDefault(); $('file').click(); }
+    else if(e.key==='+'||e.key==='='||e.code==='NumpadAdd'){ e.preventDefault(); zoomCenter(1.25); }
+    else if(e.key==='-'||e.code==='NumpadSubtract'){ e.preventDefault(); zoomCenter(1/1.25); }
+    else if(e.code==='Digit1'||e.code==='Numpad1'){ e.preventDefault(); zoomTo(1/dpr); }
+    else if(e.code==='Digit0'||e.code==='Numpad0'){ e.preventDefault(); fit(); }
+    return;
+  }
+  if(e.key==='Alt'){ e.preventDefault(); if(ptr){ ptr.alt=true; draw(); } return; }
+  if(e.key===' '){ e.preventDefault(); if(!spaceDown){ spaceDown=true; setCursor(); draw(); } return; }
+  if(k==='b') setMode('add');
+  else if(k==='e') setMode('sub');
+  else if(k==='x') setMode(mode==='add'?'sub':'add');
+  else if(k==='f') fit();
+  else if(e.key==='+'||e.code==='NumpadAdd') zoomCenter(1.25);
+  else if(e.key==='-'||e.code==='NumpadSubtract') zoomCenter(1/1.25);
+  else if(k==='m') setView(view==='over'?'mask':'over');
+  else if(k==='c') setView('color');
+  else if(k==='v') setView('face');
+  else if(k==='a' && view==='color' && cTab==='skin') toggleSkinShow();
+  else if(k==='h' && view==='face') toggleIrisHandles();
+  else if(e.code==='BracketLeft'||k==='[') e.shiftKey?setHard(hard-10):setSize(Math.min(size-1,size/1.15));
+  else if(e.code==='BracketRight'||k===']') e.shiftKey?setHard(hard+10):setSize(Math.max(size+1,size*1.15));
+  else if(/^Digit[0-9]$/.test(e.code)){ const n=+e.code[5]; setOpac(n===0?1:n/10); }
+});
+addEventListener('keyup',e=>{
+  if(e.key===' '){ e.preventDefault(); spaceDown=false; setCursor(); draw(); }
+  if(e.key==='Alt'){ e.preventDefault(); if(ptr){ ptr.alt=false; draw(); } }
+});
+addEventListener('blur',()=>{ spaceDown=false; setCursor(); });
+
+/* ---------- files ---------- */
+['dragenter','dragover'].forEach(t=>addEventListener(t,e=>{e.preventDefault(); $('drop').classList.add('over'); document.body.classList.add('dragging');}));
+['dragleave','drop'].forEach(t=>addEventListener(t,e=>{e.preventDefault(); $('drop').classList.remove('over'); document.body.classList.remove('dragging');}));
+addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) openFile(f); });
+$('file').onchange=()=>{ const f=$('file').files[0]; $('file').value=''; if(f) openFile(f); };
+addEventListener('beforeunload',e=>{ if(dirty){ e.preventDefault(); e.returnValue=''; } });
+
+function confirmLoss(){ return !dirty || confirm('Le modifiche alla maschera andranno perse.'); }
+function setErr(t){ $('err').textContent=t||''; $('err').title=t||''; }
+function setBusy(b){ busy=b; $('spin').classList.toggle('on',b); updButtons(); draw(); }
+
+async function openFile(f){
+  if(!confirmLoss()) return;
+  setErr('');
+  let bm;
+  try{ bm=await createImageBitmap(f,{imageOrientation:'from-image'}); }
+  catch{ setErr('Formato non leggibile dal browser: usa JPG, PNG o WebP.'); return; }
+  file=f; baseName=f.name.replace(/\.[^.]+$/,''); preFaceView=null;
+  img=bm; W=bm.width; H=bm.height;
+  maskC=null; mctx=null;
+  strokeC=document.createElement('canvas'); strokeC.width=W; strokeC.height=H; sctx=strokeC.getContext('2d',{willReadFrequently:true});
+  maskA=null; initColor(); runFace(); runSkin();
+  undo=[]; undoBytes=0; dirty=false; tModel=null;
+  $('drop').classList.add('hidden'); setCursor(); fit(); updButtons();
+  runModel();
+}
+
+async function runModel(){
+  if(!file) return;
+  const id=++job, t0=performance.now();
+  setErr(''); setBusy(true);
+  try{
+    const r=await fetch('/mask?precise='+precise,{method:'POST',body:file});
+    if(!r.ok) throw new Error(await r.text());
+    const bm=await createImageBitmap(await r.blob());
+    if(id!==job) return;
+    if(bm.width!==W || bm.height!==H) throw new Error(`Maschera ${bm.width} × ${bm.height} diversa dall'immagine ${W} × ${H}.`);
+    // grayscale -> alpha channel of a white layer
+    const c=document.createElement('canvas'); c.width=W; c.height=H;
+    const g=c.getContext('2d',{willReadFrequently:true});
+    g.drawImage(bm,0,0);
+    const d=g.getImageData(0,0,W,H), p=d.data;
+    for(let i=0;i<p.length;i+=4){ p[i+3]=p[i]; p[i]=p[i+1]=p[i+2]=255; }
+    g.putImageData(d,0,0);
+    maskA=new Uint8Array(W*H);
+    for(let i=0,j=3;i<maskA.length;i++,j+=4) maskA[i]=p[j];
+    maskC=c; mctx=g; maskChanged(); skinStats();
+    undo=[]; undoBytes=0; dirty=false;
+    tModel=(performance.now()-t0)/1000;
+  }catch(e){ if(id===job) setErr(e.message||'Errore'); }
+  finally{ if(id===job) setBusy(false); }
+}
+
+async function save(){
+  if(!maskC) return;
+  setBusy(true); setErr('');
+  try{
+    const r=await fetch(`/gray?w=${W}&h=${H}`,{method:'POST',body:maskA});
+    if(!r.ok) throw new Error(await r.text());
+    const url=URL.createObjectURL(await r.blob());
+    const l=document.createElement('a'); l.href=url; l.download=baseName+'_mask.png'; l.click();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+    dirty=false;
+  }catch(e){ setErr(e.message||'Errore'); }
+  finally{ setBusy(false); }
+}
+
+fetch('/info').then(r=>r.json()).then(c=>{
+  const d=$('dev'); d.textContent=c.device==='cuda'?c.name:'CPU'; d.classList.toggle('gpu',c.device==='cuda');
+  d.title=`ViTMatte ${c.model} · ${c.size} px`;
+}).catch(()=>{});
+buildFacePanel(); buildSkinPanel(); setSize(size); setHard(hard); setOpac(opac); setHue(hue); setAmt(amt); setLift(lift); setMode('add'); setView('over'); updButtons();
+</script></body></html>
