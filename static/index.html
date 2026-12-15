@@ -30,8 +30,8 @@
   .seg button:last-child{border-radius:0 7px 7px 0;margin-left:-1px}
   .seg button.sel{background:#444;color:#fff}
   label{display:inline-flex;align-items:center;gap:6px;color:#999}
-  input[type=range]{width:90px;accent-color:#8ab4f8}
-  .val{color:#ddd;font-variant-numeric:tabular-nums;min-width:52px}
+  input[type=range]{width:72px;accent-color:#8ab4f8}
+  .val{color:#ddd;font-variant-numeric:tabular-nums;min-width:44px}
   #dev{color:#888;white-space:nowrap;padding:0 4px}
   #dev.gpu{color:#81c995}
   #info{color:#888;font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
@@ -75,10 +75,11 @@
   <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
 </div>
 <div id="spin"></div>
-<input id="file" type="file" accept="image/*" hidden>
+<input id="file" type="file" accept="image/*,.hairmask" hidden>
 
 <div id="bar">
   <button class="ic" id="open" title="Apri (Ctrl+O)"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
+  <button class="ic" id="saveP" disabled title="Salva progetto (Ctrl+Alt+S)"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v12a1 1 0 01-1 1H6a1 1 0 01-1-1z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg></button>
   <span class="seg">
     <button data-p="0" title="MediaPipe">Veloce</button><button data-p="1" class="sel" title="MediaPipe + ViTMatte">Precisa</button>
   </span>
@@ -91,6 +92,7 @@
   <span class="seg">
     <button class="ic sel" id="vOver" title="Sovrapposta (M)"><svg viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></svg></button><button class="ic" id="vMask" title="Maschera (M)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg></button><button class="ic" id="vColor" title="Colore (C)"><svg viewBox="0 0 24 24"><path d="M12 3.5s6 6.4 6 10.5a6 6 0 01-12 0c0-4.1 6-10.5 6-10.5z"/></svg></button><button class="ic" id="vFace" title="Viso (V)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9 10h.01M15 10h.01M8.5 14.5c1.9 2 5.1 2 7 0"/></svg></button>
   </span>
+  <button class="ic" id="vSplit" title="Prima / dopo (Y) · tieni premuto \: originale"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M12 3v18"/><path d="M3.5 19L12 10.5V19z" fill="currentColor" stroke="none"/></svg></button>
   <label title="Opacità sovrapposizione (1–9, 0)">Opacità <input type="range" id="opac" min="0" max="100"><span class="val" id="opacV"></span></label>
   <div class="sep"></div>
   <button class="ic" id="undo" title="Annulla (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
@@ -131,6 +133,8 @@
   <tr><td>M</td><td>Sovrapposta / Maschera</td></tr>
   <tr><td>C / V</td><td>Colore / Viso</td></tr>
   <tr><td>A</td><td>Pelle: mostra area</td></tr>
+  <tr><td>Y</td><td>Prima / dopo a tendina</td></tr>
+  <tr><td>\ tenuto premuto</td><td>Originale</td></tr>
   <tr><td>Doppio clic su un cursore</td><td>Azzera</td></tr>
   <tr><td>Iridi: maniglie blu / bianche</td><td>Bordo iride / pupilla</td></tr>
   <tr><td>Trascina dentro iride / pupilla</td><td>Sposta</td></tr>
@@ -141,6 +145,7 @@
   <tr><td>Ctrl+Z</td><td>Annulla</td></tr>
   <tr><td>Ctrl+O / Ctrl+S</td><td>Apri / Salva maschera</td></tr>
   <tr><td>Ctrl+Maiusc+S</td><td>Salva immagine</td></tr>
+  <tr><td>Ctrl+Alt+S</td><td>Salva progetto</td></tr>
 </table></div>
 
 <script>
@@ -156,8 +161,10 @@ let strokeC=null, sctx=null;             // current stroke coverage, grayscale, 
 let hue=330, amt=0, lift=0;
 let s=1, ox=0, oy=0, dpr=1;
 let size=80, hard=60, mode='add', opac=0.5, view='over', precise=1;
-let busy=false, dirty=false, undo=[], undoBytes=0, job=0, tModel=null;
+let busy=false, dirty=false, edited=false, undo=[], undoBytes=0, job=0, tModel=null;
 let ptr=null, stroke=null, pan=null, spaceDown=false;
+let split=false, splitX=0.5, splitDrag=false, showOrig=false;   // before/after
+function touch(){ if(img) edited=true; }   // settings changed since the last project save
 
 /* ---------- view ---------- */
 function resize(){
@@ -211,7 +218,9 @@ function render(){
   if(!img){ updInfo(); return; }
   const smooth=s<2;
   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.imageSmoothingEnabled=smooth;
-  if(view==='over'){
+  if(showOrig){
+    ctx.drawImage(img,ox,oy,W*s,H*s);
+  }else if(view==='over'){
     ctx.drawImage(img,ox,oy,W*s,H*s);
     if(maskC && opac>0){
       tctx.setTransform(1,0,0,1,0,0); tctx.globalCompositeOperation='source-over';
@@ -225,12 +234,13 @@ function render(){
     }
   }else if(view==='color'||view==='face'){
     ctx.drawImage(renderColor()?glC:img,ox,oy,W*s,H*s);
+    if(splitOn()) drawSplit();
   }else{
     ctx.fillStyle='#000'; ctx.fillRect(ox,oy,W*s,H*s);
     if(maskC) ctx.drawImage(maskC,ox,oy,W*s,H*s);
   }
   if(showIrisEdit()) drawIrisEdit();
-  if(ptr && !pan && !spaceDown && maskC && !busy && view!=='face'){
+  if(ptr && !pan && !spaceDown && maskC && !busy && view!=='face' && !showOrig && !nearSplit(ptr.x)){
     const r=Math.max(1,size/2*s), sub=(stroke?stroke.mode:curMode(ptr.alt))==='sub';
     ctx.lineWidth=3; ctx.strokeStyle='#000a';
     ctx.beginPath(); ctx.arc(ptr.x,ptr.y,r,0,7); ctx.stroke();
@@ -247,11 +257,30 @@ function render(){
   }
   updInfo();
 }
+/* before/after: original left of the divider, result right of it */
+function splitOn(){ return split && !showOrig && (view==='color'||view==='face'); }
+function nearSplit(px){ return splitOn() && Math.abs(px-splitX*cssSize()[0])<8; }
+function drawSplit(){
+  const [cw,ch]=cssSize(), x=Math.round(splitX*cw)+0.5;
+  ctx.save(); ctx.beginPath(); ctx.rect(0,0,x,ch); ctx.clip(); ctx.drawImage(img,ox,oy,W*s,H*s); ctx.restore();
+  ctx.save();
+  ctx.lineWidth=3; ctx.strokeStyle='#000a'; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,ch); ctx.stroke();
+  ctx.lineWidth=1.5; ctx.strokeStyle='#fff'; ctx.stroke();
+  const y=ch/2; ctx.beginPath(); ctx.arc(x,y,13,0,7); ctx.fillStyle='#1c1c1cd0'; ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x-3,y-5); ctx.lineTo(x-8,y); ctx.lineTo(x-3,y+5); ctx.moveTo(x+3,y-5); ctx.lineTo(x+8,y); ctx.lineTo(x+3,y+5); ctx.stroke();
+  ctx.restore();
+}
+function toggleSplit(){
+  split=!split;
+  if(split && img){   // start in the middle of the visible part of the photo
+    const cw=cssSize()[0], x0=Math.max(0,ox), x1=Math.min(cw,ox+W*s);
+    if(x1>x0) splitX=(x0+x1)/2/cw;
+  } $('vSplit').classList.toggle('on',split); cv.style.cursor=''; draw(); }
 function updInfo(){
   if(!img){ $('info').textContent=''; return; }
   let t=`${W} × ${H} px · ${Math.round(s*100)}%`;
   if(tModel!=null) t+=` · ${tModel.toFixed(1)} s`;
-  $('info').textContent=t;
+  $('info').textContent=t; $('info').title=t;
 }
 
 /* ---------- hair color, iris color, face liquify (WebGL, full resolution) ----------
@@ -667,7 +696,7 @@ function irisHandles(){  // [{S,kind,p}] in original image coordinates
 function ellD(p,c,rx,ry){ const cs=Math.cos(irisAng), sn=Math.sin(irisAng), x=p[0]-c[0], y=p[1]-c[1];
   return Math.hypot((x*cs+y*sn)/Math.max(rx,1e-3),(-x*sn+y*cs)/Math.max(ry,1e-3)); }
 let irisHandlesOn=true;
-function showIrisEdit(){ return view==='face' && fTab==='iris' && irisHandlesOn && irisGeom && !busy; }
+function showIrisEdit(){ return view==='face' && fTab==='iris' && irisHandlesOn && irisGeom && !busy && !showOrig; }
 function toggleIrisHandles(){ irisHandlesOn=!irisHandlesOn; const b=$('fHandles'); if(b) b.classList.toggle('on',irisHandlesOn); cv.style.cursor=''; draw(); }
 function drawIrisEdit(){
   const {fwd}=warpFns(), cs=Math.cos(irisAng), sn=Math.sin(irisAng), sc=p=>{ const q=fwd(p); return [ox+q[0]*s, oy+q[1]*s]; };
@@ -712,7 +741,7 @@ function dragIris(px,py,shift){
   else if(k==='v'){ const r=Math.max(2,proj(G.c)[1]); if(shift) G.rx*=r/G.ry; G.ry=r; }
   else if(k==='pu'){ const r=proj(G.pc)[0]; if(shift&&G.prx>0) G.pry*=r/G.prx; G.prx=r; }
   else if(k==='pv'){ const r=proj(G.pc)[1]; if(shift&&G.pry>0) G.prx*=r/G.pry; G.pry=r; }
-  paintIris(); draw();
+  touch(); paintIris(); draw();
 }
 async function runFace(){
   const f=file; face=null; irisC=null; irisGeom=null; irisData=null; faceErr=''; irisTexDirty=colorDirty=true; buildFacePanel();
@@ -743,10 +772,10 @@ function buildFacePanel(){
   p.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ fTab=b.dataset.tab; buildFacePanel(); draw(); });
   p.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{ fSide=b.dataset.side; buildFacePanel(); });
   if($('fHandles')) $('fHandles').onclick=toggleIrisHandles;
-  $('fReset').onclick=()=>{ resetFace(); if(irisGeom) resetIrisGeom(); buildFacePanel(); colorDirty=true; draw(); };
+  $('fReset').onclick=()=>{ resetFace(); if(irisGeom) resetIrisGeom(); buildFacePanel(); touch(); colorDirty=true; draw(); };
   p.querySelectorAll('input[data-k]').forEach(el=>{
     const k=el.dataset.k, sv=el.nextElementSibling, unit=k==='irisHue'?'°':k==='irisAmt'?'%':'';
-    const set=v=>{ for(const key of sideKeys(k)) fv[key]=v; el.value=v; sv.textContent=v+unit; colorDirty=true; draw(); if(k==='irisHue') tintHue(); };
+    const set=v=>{ for(const key of sideKeys(k)) fv[key]=v; el.value=v; sv.textContent=v+unit; touch(); colorDirty=true; draw(); if(k==='irisHue') tintHue(); };
     el.oninput=()=>set(+el.value);
     el.ondblclick=()=>{ if(k!=='irisHue') set(k==='irisAmt'?0:0); };
     el.addEventListener('pointerup',()=>el.blur());
@@ -838,10 +867,10 @@ function buildSkinPanel(){
     +'<div class="frow" style="justify-content:flex-end"><button class="ic" id="skReset" title="Azzera"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></div>';
   p.querySelectorAll('input[data-sk]').forEach(el=>{
     const k=el.dataset.sk, v=el.nextElementSibling;
-    const set=n=>{ sk[k]=n; el.value=n; v.textContent=n; colorDirty=true; draw(); };
+    const set=n=>{ sk[k]=n; el.value=n; v.textContent=n; touch(); colorDirty=true; draw(); };
     el.oninput=()=>set(+el.value); el.ondblclick=()=>set(0); el.addEventListener('pointerup',()=>el.blur());
   });
-  $('skReset').onclick=()=>{ resetSkin(); buildSkinPanel(); colorDirty=true; draw(); };
+  $('skReset').onclick=()=>{ resetSkin(); buildSkinPanel(); touch(); colorDirty=true; draw(); };
 }
 document.querySelectorAll('[data-ctab]').forEach(b=>b.onclick=()=>setCTab(b.dataset.ctab));
 $('skinShow').onclick=toggleSkinShow;
@@ -915,6 +944,7 @@ cv.addEventListener('pointerdown',e=>{
   if(!img) return;
   const [px,py,ix,iy]=toImg(e);
   if(e.button===1 || spaceDown){ e.preventDefault(); zoomAnim++; pan={x:px,y:py,ox,oy}; cv.setPointerCapture(e.pointerId); cv.className='pan'; return; }
+  if(e.button===0 && nearSplit(px)){ splitDrag=true; cv.setPointerCapture(e.pointerId); return; }
   const ih=e.button===0 && hitIris(px,py);
   if(ih){
     const {inv}=warpFns(), G=irisGeom[ih.S];
@@ -932,8 +962,12 @@ cv.addEventListener('pointermove',e=>{
   const [px,py]=toImg(e);
   ptr={x:px,y:py,alt:e.altKey};
   if(pan){ ox=pan.ox+px-pan.x; oy=pan.oy+py-pan.y; draw(); return; }
+  if(splitDrag){ splitX=Math.max(0,Math.min(1,px/cssSize()[0])); draw(); return; }
   if(irisDrag){ if(Math.hypot(px-irisDrag.x,py-irisDrag.y)>3) irisDrag.moved=true; if(irisDrag.moved) dragIris(px,py,e.shiftKey); return; }
-  if(view==='face'){ const h=hitIris(px,py); cv.style.cursor=!h?'':(h.kind==='move'||h.kind==='pmove')?'move':'pointer'; }
+  if(view==='face'||view==='color'){
+    const h=nearSplit(px)?{kind:'split'}:view==='face'?hitIris(px,py):null;
+    cv.style.cursor=!h?'':h.kind==='split'?'ew-resize':(h.kind==='move'||h.kind==='pmove')?'move':'pointer';
+  }
   if(stroke){
     const evs=e.getCoalescedEvents?.();
     for(const ev of (evs&&evs.length?evs:[e])){ const [,,ix,iy]=toImg(ev); strokeTo(ix,iy); }
@@ -943,11 +977,12 @@ cv.addEventListener('pointermove',e=>{
 });
 function endStroke(){
   if(pan){ pan=null; setCursor(); }
+  splitDrag=false;
   if(irisDrag && !irisDrag.moved && (irisDrag.kind==='move'||irisDrag.kind==='pmove')){
     // two clicks (no drag) at the same spot inside an iris: back to the automatic iris
     const now=performance.now(), lc=lastCentre, d=irisDrag;
     lastCentre={S:d.S,t:now,x:d.x,y:d.y};
-    if(lc && lc.S===d.S && now-lc.t<400 && Math.hypot(lc.x-d.x,lc.y-d.y)<6){ lastCentre=null; resetIrisGeom(d.S); draw(); }
+    if(lc && lc.S===d.S && now-lc.t<400 && Math.hypot(lc.x-d.x,lc.y-d.y)<6){ lastCentre=null; resetIrisGeom(d.S); touch(); draw(); }
   }else if(irisDrag) lastCentre=null;
   irisDrag=null;
   if(!stroke) return;
@@ -960,7 +995,7 @@ function endStroke(){
     readAlpha(x0,y0,x1-x0,y1-y0);
     undo.push({x:x0,y:y0,d}); undoBytes+=d.data.length;
     while(undoBytes>UNDO_BYTES && undo.length>1){ undoBytes-=undo.shift().d.data.length; }
-    dirty=true;
+    dirty=true; skinStats();
   }
   updButtons(); draw();
 }
@@ -979,7 +1014,7 @@ cv.addEventListener('wheel',e=>{
 function doUndo(){
   const u=undo.pop(); if(!u) return;
   undoBytes-=u.d.data.length; mctx.putImageData(u.d,u.x,u.y);
-  readAlpha(u.x,u.y,u.d.width,u.d.height); maskChanged();
+  readAlpha(u.x,u.y,u.d.width,u.d.height); maskChanged(); skinStats();
   dirty=true; updButtons(); draw();
 }
 
@@ -1012,7 +1047,7 @@ function setHue(v){ hue=((Math.round(v)%360)+360)%360; $('hue').value=hue; $('hu
 function setAmt(v){ amt=Math.max(0,Math.min(1,v)); $('amt').value=Math.round(amt*100); $('amtV').textContent=Math.round(amt*100)+'%'; colorDirty=true; draw(); }
 function setLift(v){ lift=Math.max(0,Math.min(1,v)); $('lift').value=Math.round(lift*100); $('liftV').textContent=Math.round(lift*100)+'%'; colorDirty=true; draw(); }
 function setCursor(){ cv.className = !img ? '' : (spaceDown||pan) ? 'pan' : view==='face' ? '' : 'brush'; }
-function updButtons(){ $('undo').disabled=!undo.length; $('save').disabled=!maskC||busy; $('saveC').disabled=!(maskC||face)||busy; }
+function updButtons(){ $('undo').disabled=!undo.length; $('save').disabled=$('saveP').disabled=!maskC||busy; $('saveC').disabled=!(maskC||face)||busy; }
 $('size').oninput=e=>setSize(slider2s(+e.target.value));
 $('hard').oninput=e=>setHard(+e.target.value);
 $('opac').oninput=e=>setOpac(e.target.value/100);
@@ -1022,9 +1057,11 @@ $('vOver').onclick=()=>setView('over');
 $('vMask').onclick=()=>setView('mask');
 $('vColor').onclick=()=>setView('color');
 $('vFace').onclick=()=>setView('face');
-$('hue').oninput=e=>setHue(+e.target.value);
-$('amt').oninput=e=>setAmt(e.target.value/100);
-$('lift').oninput=e=>setLift(e.target.value/100);
+$('hue').oninput=e=>{ setHue(+e.target.value); touch(); };
+$('amt').oninput=e=>{ setAmt(e.target.value/100); touch(); };
+$('lift').oninput=e=>{ setLift(e.target.value/100); touch(); };
+$('vSplit').onclick=toggleSplit;
+$('saveP').onclick=saveProject;
 $('saveC').onclick=saveColor;
 $('undo').onclick=doUndo;
 $('fit').onclick=fit;
@@ -1040,7 +1077,7 @@ $('drop').onclick=()=>$('file').click();
 $('save').onclick=save;
 document.querySelectorAll('.seg button[data-p]').forEach(b=>b.onclick=()=>{
   if(+b.dataset.p===precise && maskC) return;
-  if(!confirmLoss()) return;
+  if(dirty && !confirm('Le modifiche alla maschera andranno perse.')) return;
   precise=+b.dataset.p;
   document.querySelectorAll('.seg button[data-p]').forEach(x=>x.classList.toggle('sel',x===b));
   runModel();
@@ -1052,6 +1089,8 @@ addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if(e.key==='F1'){ e.preventDefault(); $('help').classList.toggle('on'); return; }
   if(e.key==='Escape'){ $('help').classList.remove('on'); return; }
+  if((e.ctrlKey||e.metaKey) && e.altKey && k==='s'){ e.preventDefault(); if(!$('saveP').disabled) saveProject(); return; }
+  if(e.key==='\\' || e.code==='Backquote'){ e.preventDefault(); if(!showOrig && img){ showOrig=true; colorDirty=true; draw(); } return; }
   if((e.ctrlKey||e.metaKey) && !e.altKey){  // AltGr = Ctrl+Alt: lascia passare [ ] sulla tastiera italiana
     if(k==='z'){ e.preventDefault(); doUndo(); }
     else if(k==='s'){ e.preventDefault(); if(e.shiftKey){ if(!$('saveC').disabled) saveColor(); } else if(!$('save').disabled) save(); }
@@ -1075,6 +1114,7 @@ addEventListener('keydown',e=>{
   else if(k==='v') setView('face');
   else if(k==='a' && view==='color' && cTab==='skin') toggleSkinShow();
   else if(k==='h' && view==='face') toggleIrisHandles();
+  else if(k==='y') toggleSplit();
   else if(e.code==='BracketLeft'||k==='[') e.shiftKey?setHard(hard-10):setSize(Math.min(size-1,size/1.15));
   else if(e.code==='BracketRight'||k===']') e.shiftKey?setHard(hard+10):setSize(Math.max(size+1,size*1.15));
   else if(/^Digit[0-9]$/.test(e.code)){ const n=+e.code[5]; setOpac(n===0?1:n/10); }
@@ -1082,34 +1122,46 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{
   if(e.key===' '){ e.preventDefault(); spaceDown=false; setCursor(); draw(); }
   if(e.key==='Alt'){ e.preventDefault(); if(ptr){ ptr.alt=false; draw(); } }
+  if(e.key==='\\' || e.code==='Backquote'){ showOrig=false; draw(); }
 });
-addEventListener('blur',()=>{ spaceDown=false; setCursor(); });
+addEventListener('blur',()=>{ spaceDown=false; showOrig=false; setCursor(); draw(); });
 
 /* ---------- files ---------- */
 ['dragenter','dragover'].forEach(t=>addEventListener(t,e=>{e.preventDefault(); $('drop').classList.add('over'); document.body.classList.add('dragging');}));
 ['dragleave','drop'].forEach(t=>addEventListener(t,e=>{e.preventDefault(); $('drop').classList.remove('over'); document.body.classList.remove('dragging');}));
-addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) openFile(f); });
-$('file').onchange=()=>{ const f=$('file').files[0]; $('file').value=''; if(f) openFile(f); };
-addEventListener('beforeunload',e=>{ if(dirty){ e.preventDefault(); e.returnValue=''; } });
+addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) openAny(f); });
+$('file').onchange=()=>{ const f=$('file').files[0]; $('file').value=''; if(f) openAny(f); };
+addEventListener('beforeunload',e=>{ if(dirty||edited){ e.preventDefault(); e.returnValue=''; } });
 
-function confirmLoss(){ return !dirty || confirm('Le modifiche alla maschera andranno perse.'); }
+function confirmLoss(){ return !(dirty||edited) || confirm('Le modifiche andranno perse.'); }
+function openAny(f){
+  if(!confirmLoss()) return;
+  if(/\.hairmask$/i.test(f.name)) openProject(f); else openFile(f);
+}
 function setErr(t){ $('err').textContent=t||''; $('err').title=t||''; }
 function setBusy(b){ busy=b; $('spin').classList.toggle('on',b); updButtons(); draw(); }
 
-async function openFile(f){
-  if(!confirmLoss()) return;
+async function openFile(f,proj=null){
   setErr('');
   let bm;
   try{ bm=await createImageBitmap(f,{imageOrientation:'from-image'}); }
-  catch{ setErr('Formato non leggibile dal browser: usa JPG, PNG o WebP.'); return; }
-  file=f; baseName=f.name.replace(/\.[^.]+$/,''); preFaceView=null;
+  catch{ setErr(proj?'Foto del progetto non leggibile.':'Formato non leggibile dal browser: usa JPG, PNG o WebP.'); return; }
+  if(proj && (bm.width!==proj.meta.w || bm.height!==proj.meta.h)){ setErr('Progetto danneggiato: dimensioni della foto diverse.'); return; }
+  file=f; baseName=f.name.replace(/\.[^.]+$/,''); preFaceView=null; projHandle=null;
   img=bm; W=bm.width; H=bm.height;
-  maskC=null; mctx=null;
+  maskC=null; mctx=null; job++;
   strokeC=document.createElement('canvas'); strokeC.width=W; strokeC.height=H; sctx=strokeC.getContext('2d',{willReadFrequently:true});
-  maskA=null; initColor(); runFace(); runSkin();
-  undo=[]; undoBytes=0; dirty=false; tModel=null;
+  maskA=null; initColor();
+  if(proj) applySettings(proj.meta);
+  const pf=proj&&proj.meta.face;
+  if(pf && pf.points) useFace(pf.points,pf.iris); else runFace();
+  runSkin();
+  undo=[]; undoBytes=0; dirty=false; edited=false; tModel=null;
   $('drop').classList.add('hidden'); setCursor(); fit(); updButtons();
-  runModel();
+  if(!proj){ runModel(); return; }
+  try{ applyMask(await createImageBitmap(proj.mask)); }
+  catch(e){ setErr('Maschera del progetto non leggibile.'); }
+  updButtons(); draw();
 }
 
 async function runModel(){
@@ -1121,21 +1173,84 @@ async function runModel(){
     if(!r.ok) throw new Error(await r.text());
     const bm=await createImageBitmap(await r.blob());
     if(id!==job) return;
-    if(bm.width!==W || bm.height!==H) throw new Error(`Maschera ${bm.width} × ${bm.height} diversa dall'immagine ${W} × ${H}.`);
-    // grayscale -> alpha channel of a white layer
-    const c=document.createElement('canvas'); c.width=W; c.height=H;
-    const g=c.getContext('2d',{willReadFrequently:true});
-    g.drawImage(bm,0,0);
-    const d=g.getImageData(0,0,W,H), p=d.data;
-    for(let i=0;i<p.length;i+=4){ p[i+3]=p[i]; p[i]=p[i+1]=p[i+2]=255; }
-    g.putImageData(d,0,0);
-    maskA=new Uint8Array(W*H);
-    for(let i=0,j=3;i<maskA.length;i++,j+=4) maskA[i]=p[j];
-    maskC=c; mctx=g; maskChanged(); skinStats();
-    undo=[]; undoBytes=0; dirty=false;
+    applyMask(bm);
     tModel=(performance.now()-t0)/1000;
   }catch(e){ if(id===job) setErr(e.message||'Errore'); }
   finally{ if(id===job) setBusy(false); }
+}
+
+function applyMask(bm){  // grayscale mask bitmap -> alpha channel of a white layer
+  if(bm.width!==W || bm.height!==H) throw new Error(`Maschera ${bm.width} × ${bm.height} diversa dall'immagine ${W} × ${H}.`);
+  const c=document.createElement('canvas'); c.width=W; c.height=H;
+  const g=c.getContext('2d',{willReadFrequently:true});
+  g.drawImage(bm,0,0);
+  const d=g.getImageData(0,0,W,H), p=d.data;
+  for(let i=0;i<p.length;i+=4){ p[i+3]=p[i]; p[i]=p[i+1]=p[i+2]=255; }
+  g.putImageData(d,0,0);
+  maskA=new Uint8Array(W*H);
+  for(let i=0,j=3;i<maskA.length;i++,j+=4) maskA[i]=p[j];
+  maskC=c; mctx=g; maskChanged(); skinStats();
+  undo=[]; undoBytes=0; dirty=false;
+}
+
+/* ---------- project (.hairmask) ----------
+   One file: "HMPROJ1\n", uint32 LE length of a JSON header, the JSON, then the parts it lists
+   (original photo bytes, edited mask as grayscale PNG). The face points are stored too, so the
+   liquify and the iris ellipses come back exactly even if the face model changes. */
+const PMAGIC='HMPROJ1\n';
+let projHandle=null;   // file chosen at the first save: later saves overwrite it
+function useFace(points,iris){
+  face=points; faceErr=''; buildIris();
+  if(iris) for(const S of ['R','L']) if(iris[S]){ const g=iris[S];
+    Object.assign(irisGeom[S],{c:[...g.c],rx:g.rx,ry:g.ry,pc:[...g.pc],prx:g.prx,pry:g.pry}); }
+  paintIris(); buildFacePanel(); buildSkin(); updButtons(); draw();
+}
+function applySettings(m){
+  precise=m.precise?1:0;
+  document.querySelectorAll('.seg button[data-p]').forEach(x=>x.classList.toggle('sel',+x.dataset.p===precise));
+  setHue(m.hair.hue); setAmt(m.hair.amt); setLift(m.hair.lift);
+  resetSkin(); Object.assign(sk,m.skin); buildSkinPanel();
+  resetFace(); Object.assign(fv,m.face.values); buildFacePanel();
+}
+async function saveProject(){
+  if(!maskC || busy) return;
+  setErr('');
+  let h=projHandle;
+  if(!h && window.showSaveFilePicker){   // ask first: the picker needs the click that started the save
+    try{ h=await showSaveFilePicker({suggestedName:baseName+'.hairmask',types:[{description:'HairMask',accept:{'application/x-hairmask':['.hairmask']}}]}); }
+    catch(e){ if(e.name==='AbortError') return; h=null; }
+  }
+  setBusy(true);
+  try{
+    const r=await fetch(`/gray?w=${W}&h=${H}`,{method:'POST',body:maskA});
+    if(!r.ok) throw new Error(await r.text());
+    const mask=await r.blob(), iris={};
+    if(irisGeom) for(const S of ['R','L']){ const g=irisGeom[S]; iris[S]={c:g.c,rx:g.rx,ry:g.ry,pc:g.pc,prx:g.prx,pry:g.pry}; }
+    const meta={app:'HairMask',v:1,name:file.name,type:file.type,w:W,h:H,precise,
+      hair:{hue,amt,lift},skin:{...sk},face:{values:{...fv},points:face,iris:irisGeom?iris:null},
+      parts:[['image',file.size],['mask',mask.size]]};
+    const js=new TextEncoder().encode(JSON.stringify(meta)), len=new Uint8Array(4);
+    new DataView(len.buffer).setUint32(0,js.length,true);
+    const blob=new Blob([PMAGIC,len,js,file,mask],{type:'application/octet-stream'});
+    if(h){ const w=await h.createWritable(); await w.write(blob); await w.close(); projHandle=h; }
+    else{ const url=URL.createObjectURL(blob), l=document.createElement('a'); l.href=url; l.download=baseName+'.hairmask'; l.click(); setTimeout(()=>URL.revokeObjectURL(url),5000); }
+    dirty=edited=false;
+  }catch(e){ setErr(e.message||'Errore'); }
+  finally{ setBusy(false); }
+}
+async function openProject(f){
+  setErr('');
+  try{
+    const head=await f.slice(0,12).arrayBuffer();
+    if(head.byteLength<12 || new TextDecoder().decode(head.slice(0,8))!==PMAGIC) throw new Error('File di progetto non valido.');
+    const n=new DataView(head).getUint32(8,true);
+    const meta=JSON.parse(new TextDecoder().decode(await f.slice(12,12+n).arrayBuffer()));
+    if(meta.app!=='HairMask' || meta.v!==1) throw new Error('Versione del progetto non supportata.');
+    let o=12+n; const part={};
+    for(const [k,size] of meta.parts){ part[k]=f.slice(o,o+size); o+=size; }
+    if(o>f.size) throw new Error('Progetto incompleto: il file è troncato.');
+    await openFile(new File([part.image],meta.name,{type:meta.type}),{meta,mask:part.mask});
+  }catch(e){ setErr(e.message||'File di progetto non valido.'); }
 }
 
 async function save(){
