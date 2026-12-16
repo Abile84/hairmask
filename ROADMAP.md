@@ -35,7 +35,9 @@ Controllo da fare a fine di ogni punto: la barra non si allarga, nessun pannello
 | 9 | Liquify a pennello libero | grande | |
 | 10 | Più visi nella stessa foto | medio | |
 | 11 | Elaborazione in serie | grande | |
-| 12 | Pulizie tecniche | piccolo | |
+| 12 | Pressione della tavoletta grafica (dimensione e opacità) | medio | priorità bassa |
+| 13 | Splash all'avvio e icona del programma | piccolo | priorità bassa, immagini fornite dall'utente |
+| 14 | Pulizie tecniche | piccolo | |
 
 ---
 
@@ -115,7 +117,7 @@ function randomFace(add){
 }
 ```
 - Le ampiezze sono espresse in unità del cursore **dopo la riduzione del punto 1**: σ = 8 e tetto ±20 equivalgono a pochi punti percentuali di deformazione, cioè "molto lievi". Le tre costanti restano in cima al blocco per tararle in fretta.
-- Con tutti i controlli attivi si usano 49 primitive di warp su 64 (`NW`): c'è margine, ma va ricordato se si aggiungono cursori (vedi punto 12).
+- Con tutti i controlli attivi si usano 49 primitive di warp su 64 (`NW`): c'è margine, ma va ricordato se si aggiungono cursori (vedi punto 14).
 
 **Verifica.** 20 clic di fila su ogni foto di test: nessun risultato deve sembrare deformato; il prima/dopo deve mostrare differenze sottili ma visibili. Maiusc+clic ripetuto deve restare entro ±20 per cursore.
 
@@ -223,7 +225,43 @@ Entrambi i cursori nella scheda Pelle esistente: nessun pannello nuovo.
 
 ---
 
-## 12. Pulizie tecniche
+## 12. Pressione della tavoletta grafica (priorità bassa)
+
+**Perché.** Con la penna, la pressione deve regolare il tratto: premendo di più il pennello diventa più largo e più coprente, premendo di meno più sottile e trasparente.
+
+**Come.**
+- **Lettura della pressione.** Nei Pointer Events `e.pressure` (0…1) arriva a ogni movimento; con `getCoalescedEvents()` (già usato in `pointermove`) ogni campione porta la sua pressione. Va usata solo se `e.pointerType==='pen'`: il mouse dichiara sempre 0,5 e lì il pennello resta com'è ora. Con Wacom, XP-Pen, Huion serve Windows Ink attivo nel driver.
+- **Curva di risposta.** `p' = p^1.5` (da tarare), così i tratti leggeri restano controllabili.
+- **Dimensione.** Il cursore Dim diventa la dimensione massima (pressione piena); al minimo il raggio scende al 10%: `r = size/2 · (0.1 + 0.9·p')`. Il passo tra le impronte (`strokeTo`) segue la dimensione corrente.
+- **Opacità.** L'intensità dell'impronta nel buffer della pennellata scala con `p'`: con il composito `lighten` (massimo) già usato, un tocco leggero dà copertura parziale e ripassando più forte sullo stesso punto la copertura sale, senza accumuli a gradino. Le impronte si disegnano con `globalAlpha=p'` sullo stamp, oppure con stamp in scala di grigi a livelli.
+- **Stamp.** Oggi `getStamp()` ne tiene uno per dimensione e durezza: con la pressione la dimensione cambia di continuo, quindi disegnare uno stamp alla dimensione massima e ridurlo con `drawImage` (scala) invece di rigenerarlo.
+- **Cursore del pennello.** Il cerchio a video resta alla dimensione massima; un secondo cerchio sottile mostra il raggio alla pressione corrente.
+- **Interfaccia (minimale).** Due icone nella barra, accanto a Dim e Durezza: "Pressione → dimensione" e "Pressione → opacità", attivabili separatamente, con tooltip di una riga. Compaiono solo dopo il primo tocco della penna (`pointerType==='pen'`): chi usa il mouse non vede nulla di nuovo. Stato salvato in `localStorage`.
+- Vale per tutti i livelli del pennello (capelli, e pelle e iridi dopo il punto 4) e per il liquify libero (punto 9), dove la pressione regola la forza.
+
+---
+
+## 13. Splash all'avvio e icona del programma (priorità bassa)
+
+**Immagini fornite dall'utente.**
+- Splash: un PNG (consigliato 1200 × 800 px circa, sfondo trasparente o scuro come l'app, `#141414`), da mettere in `static/splash.png`.
+- Icona: un PNG quadrato 512 × 512 px (o un `.ico` già pronto), da mettere in `static/icon.png`. Il `.ico` a più dimensioni (16, 32, 48, 256) si ricava con Pillow, già installato nell'ambiente.
+
+**Splash.**
+- Sovrapposto al centro dell'area di lavoro mentre i modelli si caricano: compare all'apertura della pagina e sparisce con una dissolvenza breve quando risponde `/info` (lo stesso segnale dell'indicatore in basso a destra).
+- Solo l'immagine, nessun testo, nessuna barra di avanzamento a parole; l'indicatore in basso a destra resta.
+- Se i modelli sono già pronti (`/info` risponde in meno di 300 ms) lo splash non compare, per non avere un lampo a ogni avvio.
+- Non blocca: si può già trascinare o aprire una foto, che resta in coda finché i modelli non sono pronti.
+- La finestra nera del server non può mostrare immagini: le si dà solo il titolo `HairMask` (`title HairMask` in `HairMask.bat`).
+
+**Icona.**
+- Favicon della scheda del browser: route `/favicon.ico` in `app.py` (oggi risponde 404, si vede nel log) che serve `static/icon.ico`, più `<link rel="icon">` in `index.html`.
+- Collegamento sul desktop con l'icona: `setup.ps1` crea `HairMask.lnk` che avvia `HairMask.bat`, con `IconLocation` sull'`.ico` (oggetto `WScript.Shell`, `CreateShortcut`). Il `.bat` da solo non può avere un'icona.
+- Facoltativo: aprire l'app in una finestra senza barre del browser (`--app=http://127.0.0.1:5077` di Chrome/Edge), così l'icona compare anche nella barra delle applicazioni.
+
+---
+
+## 14. Pulizie tecniche
 
 - `_fast()` in [segment.py:233-239](segment.py#L233-L239) ripete il codice di `_refine()`: usare `_refine()`.
 - `el.ondblclick` in `buildFacePanel()` contiene `set(k==='irisAmt'?0:0)`: semplificare in `set(0)`.
