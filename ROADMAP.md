@@ -26,8 +26,8 @@ Controllo da fare a fine di ogni punto: la barra non si allarga, nessun pannello
 |---|-------|------|------|
 | 1 | ~~Ridurre l'escursione dei cursori del viso~~ | piccolo | fatto |
 | 2 | ~~Pulsante "volto casuale" con micro variazioni~~ | piccolo | fatto (Ctrl+Z annulla) |
-| 3 | Annulla esteso (cursori, ellissi, casuale) | medio | rende sicuro il 2 |
-| 4 | Pennello per le maschere di pelle e iridi | medio | |
+| 3 | ~~Annulla esteso (cursori, ellissi, casuale)~~ | medio | fatto, un passo per gesto |
+| 4 | ~~Pennello per le maschere di pelle e iridi~~ | medio | fatto, ritocchi salvati nel progetto |
 | 5 | Preset di cursori | piccolo | |
 | 6 | Bocca: labbra e denti | medio | |
 | 7 | Pelle avanzata: levigatura e occhiaie | medio | |
@@ -125,29 +125,19 @@ function randomFace(add){
 
 ## 3. Annulla esteso
 
-**Oggi** Ctrl+Z annulla solo le pennellate della maschera (`undo` contiene rettangoli di alpha, [static/index.html:1014](static/index.html#L1014)). Cursori, ellissi delle iridi e il volto casuale non si possono annullare.
+**Fatto.** Ctrl+Z e il pulsante Annulla seguono l'ordine delle pennellate e delle modifiche a capelli, pelle, viso ed ellissi di iridi e pupille. Un trascinamento, un azzeramento o un volto casuale occupano un passo ciascuno.
 
-**Come.**
-- Le voci della pila diventano tipizzate: `{kind:'mask',x,y,d}` (come ora) oppure `{kind:'state', fv, sk, hair:{hue,amt,lift}, iris}` con una copia leggera dei valori.
-- Si salva uno stato **all'inizio** di ogni gesto: `pointerdown` su un cursore, inizio trascinamento di un'ellisse (`irisDrag`), clic su Azzera / Casuale / doppio clic che azzera. Non a ogni `input`, altrimenti un trascinamento diventa cento passi.
-- `doUndo()` ripristina in base a `kind`: per `state` riassegna i valori, ricostruisce i pannelli (`buildFacePanel`, `buildSkinPanel`, `setHue/setAmt/setLift`), `paintIris()` se cambiano le ellissi, `colorDirty=true`.
-- Il limite `UNDO_BYTES` resta valido: le voci `state` pesano pochi KB.
-- Nessun cambiamento di interfaccia: stesso pulsante e stessa scorciatoia. Ripeti (Ctrl+Y) solo se serve davvero.
+La cronologia condivide il limite `UNDO_BYTES` tra rettangoli della maschera e copie delle regolazioni. Il ricalcolo della maschera elimina solo le pennellate precedenti. L'apertura di una foto o di un progetto svuota la cronologia.
 
 ---
 
 ## 4. Pennello per le maschere di pelle e iridi
 
-**Perché.** Se la selezione automatica sbaglia (vestiti color carne, iride coperta da un ciuffo) oggi non si può correggere.
+**Fatto.** Il pennello segue la vista attiva. In Colore → Pelle ritocca la pelle. In Viso → Iridi, **H** alterna maniglie e pennello. **A** mostra o nasconde l'area della maschera durante i ritocchi. Nelle altre viste modificabili il pennello continua a ritoccare i capelli.
 
-**Come.**
-- Generalizzare il pennello: oggi usa direttamente `maskC / mctx / maskA`. Raccoglierli in un oggetto `Layer {c, ctx, A}` e far lavorare `dab / flush / readAlpha / endStroke / doUndo` sul **livello attivo**.
-- Livello attivo per contesto, senza nuovi selettori: viste Sovrapposta/Maschera → capelli; Colore scheda Pelle → pelle; Viso scheda Iridi con maniglie nascoste (H) → iridi.
-- Pelle: il pennello modifica `skinC` direttamente; dopo ogni pennellata `skinStats()` e `skinTexDirty=true`.
-- Iridi: `paintIris()` ridisegna la maschera dalla geometria e cancellerebbe i ritocchi. Tenere un livello di correzione separato (aggiungi/togli) e combinarlo dopo `paintIris()`.
-- Le voci di annulla portano anche il livello (`layer:'skin'`).
-- Salvare nel progetto anche le maschere di pelle e iridi ritoccate (nuove parti in `meta.parts`).
-- Interfaccia: nessun pulsante nuovo, riusa Aggiungi/Rimuovi, Dim, Durezza della barra. Il cursore del pennello compare anche dove oggi è disattivato.
+Ctrl+Z ripristina il livello della pennellata anche dopo un cambio di scheda. I progetti v2 includono due parti PNG facoltative, `skinMask` per la maschera della pelle e `irisFix` per le correzioni delle iridi. Queste ultime restano in coordinate foto quando si modificano le ellissi.
+
+Test su Windows con Edge e i modelli installati tramite `.venv\Scripts\python.exe tests\brush.py`.
 
 ---
 
@@ -264,7 +254,6 @@ Entrambi i cursori nella scheda Pelle esistente: nessun pannello nuovo.
 ## 14. Pulizie tecniche
 
 - `_fast()` in [segment.py:233-239](segment.py#L233-L239) ripete il codice di `_refine()`: usare `_refine()`.
-- `el.ondblclick` in `buildFacePanel()` contiene `set(k==='irisAmt'?0:0)`: semplificare in `set(0)`.
 - `NW=64` primitive di warp: oggi se ne usano al massimo 49. Prima di aggiungere cursori al liquify contare le primitive o alzare `NW` (ogni primitiva usa 2,5 vettori uniformi; 96 resta sotto i limiti comuni dei driver).
 - Annotare in `LEGGIMI.txt` il formato di progetto `v:2` dopo il punto 1.
 

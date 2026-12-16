@@ -1,0 +1,62 @@
+r"""Run from the repository root with .venv\Scripts\python.exe tests\brush.py."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+
+from flask import request, send_file
+from werkzeug.serving import make_server
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from app import app
+
+done = threading.Event()
+result = []
+
+
+@app.get("/portrait")
+def portrait():
+    return send_file(Path(sys.prefix) / "Lib/site-packages/matplotlib/mpl-data/sample_data/grace_hopper.jpg")
+
+
+@app.post("/result")
+def report():
+    result.append(request.get_data(as_text=True))
+    done.set()
+    return ""
+
+
+@app.get("/brush")
+def test_page():
+    js = Path(__file__).with_suffix(".js").read_text(encoding="utf8")
+    js += "\ntestBrush().catch(e=>e.stack).then(body=>fetch('/result',{method:'POST',body}))"
+    html = (ROOT / "static/index.html").read_text(encoding="utf8")
+    return html.replace("</body>", "<script>" + js + "</script></body>")
+
+
+def main():
+    edge = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft/Edge/Application/msedge.exe"
+    with make_server("127.0.0.1", 0, app, threaded=True) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+            browser = subprocess.Popen([
+                edge, "--headless", "--no-first-run", "--disable-gpu", "--use-angle=swiftshader",
+                "--user-data-dir=" + profile, f"http://127.0.0.1:{server.server_port}/brush"
+            ], stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+            try:
+                if not done.wait(120):
+                    raise TimeoutError("Edge did not report a test result")
+                if result[0] != "PASS":
+                    raise AssertionError(result[0])
+                print("PASS")
+            finally:
+                browser.terminate()
+                browser.wait()
+                server.shutdown()
+
+
+if __name__ == "__main__":
+    main()

@@ -44,13 +44,12 @@
   #help.on{display:flex}
   #help table{background:#1e1e1e;border:1px solid #333;border-radius:10px;padding:14px 18px;border-spacing:14px 5px}
   #help td:first-child{color:#8ab4f8;text-align:right;white-space:nowrap}
-  #cpanel{position:fixed;left:10px;bottom:62px;display:none;flex-direction:column;gap:6px;padding:8px 12px;
+  #cpanel{position:fixed;left:10px;bottom:62px;display:none;flex-direction:column;gap:6px;padding:8px 12px;width:400px;
           background:#1c1c1ce8;border:1px solid #2c2c2c;border-radius:9px}
   #cpanel.on{display:flex}
   #cpanel .frow{display:flex;align-items:center;justify-content:space-between;gap:8px}
   #cpanel .seg button{padding:0 9px}
-  #chair{display:flex;align-items:center;gap:14px}
-  #cskin{display:flex;flex-direction:column;gap:6px;width:400px}
+  #chair,#cskin{display:flex;flex-direction:column;gap:6px}
   .hide{display:none!important}
   #fpanel{position:fixed;left:10px;bottom:62px;display:none;flex-direction:column;gap:6px;padding:10px 12px;width:400px;
           background:#1c1c1ce8;border:1px solid #2c2c2c;border-radius:9px}
@@ -65,7 +64,7 @@
   #ihue{height:14px;-webkit-appearance:none;appearance:none;border-radius:7px;outline:none;
         background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
   #ihue::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff;box-shadow:0 0 0 1px #0008}
-  #hue{width:180px;height:14px;-webkit-appearance:none;appearance:none;border-radius:7px;outline:none;
+  #hue{height:14px;-webkit-appearance:none;appearance:none;border-radius:7px;outline:none;
        background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
   #hue::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff;box-shadow:0 0 0 1px #0008}
   #hue::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff}
@@ -113,9 +112,9 @@
   <div class="frow"><span class="seg"><button data-ctab="hair" class="sel">Capelli</button><button data-ctab="skin">Pelle</button></span>
     <button class="ic hide" id="skinShow" title="Mostra area (A)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <div id="chair">
-  <label>Tonalità <input type="range" id="hue" min="0" max="359"><span class="val" id="hueV"></span></label>
-  <label>Intensità <input type="range" id="amt" min="0" max="100"><span class="val" id="amtV"></span></label>
-  <label>Schiarisci <input type="range" id="lift" min="0" max="100"><span class="val" id="liftV"></span></label>
+  <label class="fctl" title="Doppio clic: 0">Tonalità <input type="range" id="hue" min="0" max="359"><span class="val" id="hueV"></span></label>
+  <label class="fctl" title="Doppio clic: 0">Intensità <input type="range" id="amt" min="0" max="100"><span class="val" id="amtV"></span></label>
+  <label class="fctl" title="Doppio clic: 0">Schiarisci <input type="range" id="lift" min="0" max="100"><span class="val" id="liftV"></span></label>
   </div>
   <div id="cskin" class="hide"></div>
 </div>
@@ -132,14 +131,15 @@
   <tr><td>F</td><td>Adatta</td></tr>
   <tr><td>M</td><td>Sovrapposta / Maschera</td></tr>
   <tr><td>C / V</td><td>Colore / Viso</td></tr>
-  <tr><td>A</td><td>Pelle: mostra area</td></tr>
+  <tr><td>A</td><td>Pelle / pennello iridi: mostra area</td></tr>
   <tr><td>Y</td><td>Prima / dopo a tendina</td></tr>
   <tr><td>\ tenuto premuto</td><td>Originale</td></tr>
   <tr><td>Doppio clic su un cursore</td><td>Azzera</td></tr>
   <tr><td>Iridi: maniglie blu / bianche</td><td>Bordo iride / pupilla</td></tr>
   <tr><td>Trascina dentro iride / pupilla</td><td>Sposta</td></tr>
   <tr><td>Maiusc + maniglia</td><td>Ellisse proporzionale</td></tr>
-  <tr><td>H</td><td>Mostra / nascondi maniglie</td></tr>
+  <tr><td>Colore / Pelle</td><td>Pennello pelle</td></tr>
+  <tr><td>H in Iridi</td><td>Maniglie / pennello iridi</td></tr>
   <tr><td>R / Maiusc+R</td><td>Volto casuale / varia l'attuale</td></tr>
   <tr><td>Doppio clic dentro l'iride</td><td>Iride automatica</td></tr>
   <tr><td>1–9, 0</td><td>Opacità 10–90%, 100%</td></tr>
@@ -157,7 +157,15 @@ const COLOR='rgb(255,40,90)';
 const UNDO_BYTES=600e6;
 
 let file=null, baseName='mask', img=null, W=0, H=0;
-let maskC=null, mctx=null, maskA=null;   // maskA: copy of the mask alpha (stroke base, undo, save)
+let layers={}, irisFix=null;
+function makeLayer(name,c,A=null){
+  return layers[name]={name,c,ctx:c.getContext('2d',{willReadFrequently:true}),A,modified:false};
+}
+function activeLayer(){
+  if(!img || busy || showOrig) return null;
+  if(view==='face') return fTab==='iris' && !irisHandlesOn ? layers.iris : null;
+  return layers[view==='color' && cTab==='skin' ? 'skin' : 'hair'];
+}
 let strokeC=null, sctx=null;             // current stroke coverage, grayscale, max of the dabs
 let hue=330, amt=0, lift=0;
 let s=1, ox=0, oy=0, dpr=1;
@@ -217,17 +225,18 @@ function render(){
   raf=0;
   ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#141414'; ctx.fillRect(0,0,cv.width,cv.height);
   if(!img){ updInfo(); return; }
+  setCursor();
   const smooth=s<2;
   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.imageSmoothingEnabled=smooth;
   if(showOrig){
     ctx.drawImage(img,ox,oy,W*s,H*s);
   }else if(view==='over'){
     ctx.drawImage(img,ox,oy,W*s,H*s);
-    if(maskC && opac>0){
+    if(layers.hair && opac>0){
       tctx.setTransform(1,0,0,1,0,0); tctx.globalCompositeOperation='source-over';
       tctx.clearRect(0,0,tmp.width,tmp.height);
       tctx.setTransform(dpr,0,0,dpr,0,0); tctx.imageSmoothingEnabled=smooth;
-      tctx.drawImage(maskC,ox,oy,W*s,H*s);
+      tctx.drawImage(layers.hair.c,ox,oy,W*s,H*s);
       tctx.globalCompositeOperation='source-in'; tctx.fillStyle=COLOR; tctx.fillRect(ox,oy,W*s,H*s);
       tctx.globalCompositeOperation='source-over';
       ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=opac; ctx.drawImage(tmp,0,0); ctx.globalAlpha=1;
@@ -238,10 +247,10 @@ function render(){
     if(splitOn()) drawSplit();
   }else{
     ctx.fillStyle='#000'; ctx.fillRect(ox,oy,W*s,H*s);
-    if(maskC) ctx.drawImage(maskC,ox,oy,W*s,H*s);
+    if(layers.hair) ctx.drawImage(layers.hair.c,ox,oy,W*s,H*s);
   }
   if(showIrisEdit()) drawIrisEdit();
-  if(ptr && !pan && !spaceDown && maskC && !busy && view!=='face' && !showOrig && !nearSplit(ptr.x)){
+  if(ptr && !pan && !spaceDown && activeLayer() && !nearSplit(ptr.x)){
     const r=Math.max(1,size/2*s), sub=(stroke?stroke.mode:curMode(ptr.alt))==='sub';
     ctx.lineWidth=3; ctx.strokeStyle='#000a';
     ctx.beginPath(); ctx.arc(ptr.x,ptr.y,r,0,7); ctx.stroke();
@@ -276,7 +285,7 @@ function toggleSplit(){
   if(split && img){   // start in the middle of the visible part of the photo
     const cw=cssSize()[0], x0=Math.max(0,ox), x1=Math.min(cw,ox+W*s);
     if(x1>x0) splitX=(x0+x1)/2/cw;
-  } $('vSplit').classList.toggle('on',split); cv.style.cursor=''; draw(); }
+  } $('vSplit').classList.toggle('on',split); cv.style.cursor=''; colorDirty=true; draw(); }
 function updInfo(){
   if(!img){ $('info').textContent=''; return; }
   let t=`${W} × ${H} px · ${Math.round(s*100)}%`;
@@ -335,7 +344,7 @@ void main(){
   }
   r=mix(r, dye(r,uT,uAmt,uLift), ha);
   if(uIAmt>0.0) r=mix(r, dye(r,uIT,1.0,0.8), texture2D(uIris,vUv).a*uIAmt);
-  if(uShow>0.5) r=mix(r, vec3(0.0,0.9,0.15), 0.5*sk);
+  if(uShow>0.5) r=mix(r, vec3(0.0,0.9,0.15), 0.5*(uShow>1.5 ? texture2D(uIris,vUv).a : sk));
   gl_FragColor=vec4(toSrgb(r), 1.0);
 }`;
 const NW=64;
@@ -395,7 +404,12 @@ function initColor(){
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texMid,0);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
 }
-function maskChanged(){ maskTexDirty=colorDirty=true; }
+function maskChanged(name='hair'){
+  if(name==='skin') skinTexDirty=true;
+  else if(name==='iris') irisTexDirty=true;
+  else maskTexDirty=true;
+  colorDirty=true;
+}
 function hsv(h,s){ const f=n=>{ const k=(n+h/60)%6; return 1-s*Math.max(0,Math.min(k,4-k,1)); }; return [f(5),f(3),f(1)]; }
 function dyeColor(h,k){  // dye transmission (linear), brightest channel = 1
   const lin=c=>c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);
@@ -409,19 +423,19 @@ function upload(unit,t,src){
 }
 function bindQuad(u){ gl.useProgram(u.pr); gl.enableVertexAttribArray(u.loc); gl.vertexAttribPointer(u.loc,2,gl.FLOAT,false,0,0); }
 let warpOn=false;   // liquify shown (face view and export)
-function renderColor(){
+function renderColor(exporting=false){
   if(!gl || colorErr) return false;
-  if(maskTexDirty){ upload(1,texMask,maskC); maskTexDirty=false; }
-  if(irisTexDirty){ upload(2,texIris,irisC); irisTexDirty=false; }
-  if(skinTexDirty){ upload(4,texSkin,skinC); skinTexDirty=false; }
+  if(maskTexDirty){ upload(1,texMask,layers.hair?.c); maskTexDirty=false; }
+  if(irisTexDirty){ upload(2,texIris,layers.iris?.c); irisTexDirty=false; }
+  if(skinTexDirty){ upload(4,texSkin,layers.skin?.c); skinTexDirty=false; }
   if(colorDirty){
     gl.viewport(0,0,W,H);
     gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
     bindQuad(pColor);
     gl.uniform1i(pColor.uImg,0); gl.uniform1i(pColor.uMask,1); gl.uniform1i(pColor.uIris,2);
     gl.uniform3fv(pColor.uT,dyeColor(hue,amt)); gl.uniform1f(pColor.uAmt,Math.min(1,1.6*amt)); gl.uniform1f(pColor.uLift,lift);
-    gl.uniform1i(pColor.uSkin,4); skinUniforms();
-    gl.uniform3fv(pColor.uIT,dyeColor(fv.irisHue,fv.irisAmt/100)); gl.uniform1f(pColor.uIAmt,irisC?Math.min(1,1.6*fv.irisAmt/100):0);
+    gl.uniform1i(pColor.uSkin,4); skinUniforms(exporting);
+    gl.uniform3fv(pColor.uIT,dyeColor(fv.irisHue,fv.irisAmt/100)); gl.uniform1f(pColor.uIAmt,layers.iris?Math.min(1,1.6*fv.irisAmt/100):0);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     bindQuad(pWarp);
@@ -437,10 +451,10 @@ function renderColor(){
   return true;
 }
 async function saveColor(){
-  if(!maskC && !face) return;
+  if(!layers.hair && !face) return;
   setErr('');
   const prev=warpOn; warpOn=true; colorDirty=true;
-  if(!renderColor()){ warpOn=prev; setErr(colorErr); return; }
+  if(!renderColor(true)){ warpOn=prev; setErr(colorErr); return; }
   setBusy(true);
   try{
     const blob=await new Promise(r=>glC.toBlob(r,'image/png'));
@@ -456,7 +470,7 @@ async function saveColor(){
    Landmarks from /face (MediaPipe Face Landmarker, 478 points). Every control becomes local
    affine warps in the face frame: u = right-eye -> left-eye axis, v = u turned 90° (down),
    d = distance between the iris centers. Side s = -1 image-left eye, +1 image-right. */
-let face=null, faceErr='', irisC=null;
+let face=null, faceErr='';
 const FACE_DEF={
   eyes:{label:'Occhi',side:true,ctl:[['eyeSize','Dimensione'],['eyeOpen','Apertura'],['eyeWidth','Larghezza'],['eyeTilt','Inclinazione'],['eyeY','Altezza'],['eyeDist','Distanza'],['browY','Sopracciglia'],['browTilt','Arco sopracc.']]},
   iris:{label:'Iridi',ctl:[['irisSize','Dimensione'],['irisHue','Tonalità',0,359],['irisAmt','Intensità',0,100]]},
@@ -490,7 +504,7 @@ const RAND_SIGMA=8, RAND_MAX=20, RAND_P=0.6, RAND_ASYM=0.25;
 function gauss(){ let u=0; while(!u) u=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random()); }
 function randomFace(add){
   if(!face) return;
-  pushFaceUndo();
+  const before=editState();
   const r=()=>Math.random()<RAND_P ? gauss()*RAND_SIGMA : 0;
   const lim=v=>Math.round(Math.max(-RAND_MAX,Math.min(RAND_MAX,v)));
   for(const g of Object.values(FACE_DEF)) for(const [k,,lo] of g.ctl){
@@ -498,9 +512,8 @@ function randomFace(add){
     if(SIDED.has(k)){ const b=r(); for(const S of ['L','R']) fv[k+S]=lim((add?fv[k+S]:0)+b+(b?gauss()*RAND_ASYM*RAND_SIGMA:0)); }
     else fv[k]=lim((add?fv[k]:0)+r());
   }
-  buildFacePanel(); touch(); colorDirty=true; draw();
+  recordEdit(before); buildFacePanel(); colorDirty=true; draw();
 }
-function pushFaceUndo(){ undo.push({fv:{...fv}}); updButtons(); }
 let fv={}, fTab='eyes', fSide='both';
 function resetFace(){ fv={irisHue:200,irisAmt:0}; for(const g of Object.values(FACE_DEF)) for(const [k,,lo] of g.ctl) if(lo===undefined){ if(SIDED.has(k)){ fv[k+'L']=0; fv[k+'R']=0; } else fv[k]=0; } }
 resetFace();
@@ -664,8 +677,46 @@ function autoPupil(D,G,d){  // where luminance climbs halfway from the darkest t
   }
   return rs.length>8 ? quant(rs,0.5)/r : 0;
 }
+// Store the two brush weights in red and green, independently of the ellipses.
+// Only the rectangle containing actual strokes is kept and saved.
+function irisPatch(x,y,w,h){
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  const ctx=c.getContext('2d',{willReadFrequently:true});
+  if(irisFix) ctx.drawImage(irisFix.c,irisFix.x-x,irisFix.y-y);
+  return {x,y,c,ctx};
+}
+function commitIrisStroke(x,y,w,h,mode){
+  const left=Math.min(x,irisFix?.x??x), top=Math.min(y,irisFix?.y??y);
+  const right=Math.max(x+w,irisFix ? irisFix.x+irisFix.c.width : 0);
+  const bottom=Math.max(y+h,irisFix ? irisFix.y+irisFix.c.height : 0);
+  if(!irisFix || left!==irisFix.x || top!==irisFix.y || right-left!==irisFix.c.width || bottom-top!==irisFix.c.height)
+    irisFix=irisPatch(left,top,right-left,bottom-top);
+  const g=irisFix.ctx, before=g.getImageData(x-left,y-top,w,h);
+  const next=g.createImageData(w,h), coverage=sctx.getImageData(x,y,w,h).data;
+  for(let i=0;i<coverage.length;i+=4){
+    const v=coverage[i], keep=(255-v)/255;
+    next.data[i]=before.data[i]*keep+(mode==='add'?v:0);
+    next.data[i+1]=before.data[i+1]*keep+(mode==='sub'?v:0);
+    next.data[i+3]=255;
+  }
+  g.putImageData(next,x-left,y-top);
+  paintIris();
+  return before;
+}
+function applyIrisFix(g){
+  const {x,y,c,ctx}=irisFix;
+  const weights=ctx.getImageData(0,0,c.width,c.height).data;
+  const im=g.getImageData(x,y,c.width,c.height), p=im.data;
+  for(let i=0;i<p.length;i+=4){
+    const add=weights[i], sub=weights[i+1];
+    if(!add && !sub) continue;
+    p[i]=p[i+1]=p[i+2]=255;
+    p[i+3]=add+p[i+3]*(255-add-sub)/255;
+  }
+  g.putImageData(im,x,y);
+}
 function paintIris(){
-  const g=irisC.getContext('2d',{willReadFrequently:true});
+  const g=layers.iris.ctx;
   g.clearRect(0,0,W,H);
   for(const S of ['R','L']){
     const D=irisData[S], G=irisGeom[S]; if(!D) continue;
@@ -686,10 +737,20 @@ function paintIris(){
     const t=document.createElement('canvas'); t.width=D.w; t.height=D.h; t.getContext('2d').putImageData(im,0,0);
     g.drawImage(t,D.x0,D.y0);   // drawImage, not putImageData: the two eye regions may overlap
   }
+  if(irisFix) applyIrisFix(g);
+  // Only the two eye regions and the correction patch can contain nonzero alpha.
+  if(layers.iris.A) readIrisAlpha();
   irisTexDirty=colorDirty=true;
 }
+function readIrisAlpha(){
+  for(const eye of Object.values(irisData)){
+    if(eye) readAlpha(layers.iris,eye.x0,eye.y0,eye.w,eye.h);
+  }
+  if(irisFix) readAlpha(layers.iris,irisFix.x,irisFix.y,irisFix.c.width,irisFix.c.height);
+}
 function buildIris(){
-  irisC=document.createElement('canvas'); irisC.width=W; irisC.height=H;
+  const c=document.createElement('canvas'); c.width=W; c.height=H;
+  makeLayer('iris',c).modified=!!irisFix;
   irisAng=Math.atan2(face[473][1]-face[468][1],face[473][0]-face[468][0]);
   irisData={}; irisGeom={};
   for(const [S,E] of Object.entries(EYE)){
@@ -732,9 +793,9 @@ function irisHandles(){  // [{S,kind,p}] in original image coordinates
 }
 function ellD(p,c,rx,ry){ const cs=Math.cos(irisAng), sn=Math.sin(irisAng), x=p[0]-c[0], y=p[1]-c[1];
   return Math.hypot((x*cs+y*sn)/Math.max(rx,1e-3),(-x*sn+y*cs)/Math.max(ry,1e-3)); }
-let irisHandlesOn=true;
+let irisHandlesOn=true, irisShow=false;
 function showIrisEdit(){ return view==='face' && fTab==='iris' && irisHandlesOn && irisGeom && !busy && !showOrig; }
-function toggleIrisHandles(){ irisHandlesOn=!irisHandlesOn; const b=$('fHandles'); if(b) b.classList.toggle('on',irisHandlesOn); cv.style.cursor=''; draw(); }
+function toggleIrisHandles(){ irisHandlesOn=!irisHandlesOn; const b=$('fHandles'); if(b) b.classList.toggle('on',irisHandlesOn); cv.style.cursor=''; colorDirty=true; draw(); }
 function drawIrisEdit(){
   const {fwd}=warpFns(), cs=Math.cos(irisAng), sn=Math.sin(irisAng), sc=p=>{ const q=fwd(p); return [ox+q[0]*s, oy+q[1]*s]; };
   ctx.save();
@@ -781,12 +842,13 @@ function dragIris(px,py,shift){
   touch(); paintIris(); draw();
 }
 async function runFace(){
-  const f=file; face=null; irisC=null; irisGeom=null; irisData=null; faceErr=''; irisTexDirty=colorDirty=true; buildFacePanel();
+  const f=file; face=null; delete layers.iris; irisGeom=null; irisData=null; faceErr=''; irisTexDirty=colorDirty=true; buildFacePanel();
   try{
     const r=await fetch('/face',{method:'POST',body:f});
     if(f!==file) return;
     if(!r.ok) throw new Error(await r.text());
     const j=await r.json();
+    if(f!==file) return;
     if(j.w!==W || j.h!==H) throw new Error('Punti del viso non allineati all\'immagine.');
     face=j.points; buildIris();
   }catch(e){ if(f===file) faceErr=e.message||'Errore'; }
@@ -798,7 +860,7 @@ function buildFacePanel(){
   let h='<div class="frow"><span class="seg">'+Object.entries(FACE_DEF).map(([k,t])=>`<button data-tab="${k}" class="${k===fTab?'sel':''}">${t.label}</button>`).join('')+
     `</span><span style="display:flex;gap:6px"><button class="ic" id="fRand" title="Volto casuale (R) · Maiusc: varia l'attuale"${face?'':' disabled'}><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" stroke-width="3"/></svg></button>`+
     '<button class="ic" id="fReset" title="Azzera tutto"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></span></div>';
-  if(fTab==='iris') h+=`<div class="frow"><button class="ic${irisHandlesOn?' on':''}" id="fHandles" title="Maniglie (H)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`;
+  if(fTab==='iris') h+=`<div class="frow"><button class="ic${irisHandlesOn?' on':''}" id="fHandles" title="Maniglie / pennello iridi (H)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`;
   if(g.side) h+='<div class="frow"><span class="seg">'+[['both','Entrambi'],['left','Sinistro'],['right','Destro']].map(([k,t])=>`<button data-side="${k}" class="${k===fSide?'sel':''}">${t}</button>`).join('')+'</span></div>';
   for(const [k,t,lo,hi] of g.ctl){
     const v=fv[sideKeys(k)[0]];
@@ -807,17 +869,14 @@ function buildFacePanel(){
   if(faceErr) h+=`<div class="ferr">${faceErr}</div>`;
   else if(!face) h+='<div class="ferr"><span class="mini"></span></div>';
   p.innerHTML=h;
-  p.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ fTab=b.dataset.tab; buildFacePanel(); draw(); });
+  p.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ fTab=b.dataset.tab; buildFacePanel(); colorDirty=true; draw(); });
   p.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{ fSide=b.dataset.side; buildFacePanel(); });
   if($('fHandles')) $('fHandles').onclick=toggleIrisHandles;
   $('fRand').onclick=e=>{ randomFace(e.shiftKey); $('fRand')?.blur(); };
-  $('fReset').onclick=()=>{ pushFaceUndo(); resetFace(); if(irisGeom) resetIrisGeom(); buildFacePanel(); touch(); colorDirty=true; draw(); };
+  $('fReset').onclick=()=>{ const before=editState(); resetFace(); if(irisGeom) resetIrisGeom(); recordEdit(before); buildFacePanel(); colorDirty=true; draw(); };
   p.querySelectorAll('input[data-k]').forEach(el=>{
     const k=el.dataset.k, sv=el.nextElementSibling, unit=k==='irisHue'?'°':k==='irisAmt'?'%':'';
-    const set=v=>{ for(const key of sideKeys(k)) fv[key]=v; el.value=v; sv.textContent=v+unit; touch(); colorDirty=true; draw(); if(k==='irisHue') tintHue(); };
-    el.oninput=()=>set(+el.value);
-    el.ondblclick=()=>{ if(k!=='irisHue') set(k==='irisAmt'?0:0); };
-    el.addEventListener('pointerup',()=>el.blur());
+    bindSlider(el,v=>{ for(const key of sideKeys(k)) fv[key]=v; sv.textContent=v+unit; colorDirty=true; draw(); if(k==='irisHue') tintHue(); });
   });
   tintHue();
 }
@@ -826,11 +885,11 @@ function tintHue(){ const e=$('ihue'); if(!e) return; const [r,g,b]=hsv(fv.irisH
 /* ---------- skin ----------
    Mask from /skin (Selfie Multiclass body + face skin); eyes, brows and lips cut out with the
    face landmarks; hair taken out in the shader with the edited hair mask. */
-let skinBm=null, skinC=null, skinErr='', skinMean=[0.03,0.03], skinShow=false, cTab='hair';
+let skinBm=null, skinErr='', skinMean=[0.03,0.03], skinShow=false, cTab='hair';
 const SKIN_DEF=[['lum','Luminosità'],['temp','Temperatura'],['tint','Tinta'],['sat','Saturazione'],['red','Rossori',0,100],['unif','Uniforma',0,100],['tan','Abbronzatura']];
 let sk={}; function resetSkin(){ for(const [k] of SKIN_DEF) sk[k]=0; } resetSkin();
 async function runSkin(){
-  const f=file; skinBm=null; skinC=null; skinErr=''; skinTexDirty=colorDirty=true;
+  const f=file; skinBm=null; delete layers.skin; skinErr=''; skinTexDirty=colorDirty=true;
   try{
     const r=await fetch('/skin',{method:'POST',body:f});
     if(f!==file) return;
@@ -842,7 +901,7 @@ async function runSkin(){
   }catch(e){ if(f===file){ skinErr=e.message||'Errore'; if(view==='color'&&cTab==='skin') setErr(skinErr); } }
 }
 function buildSkin(){
-  if(!skinBm) return;
+  if(!skinBm || (!face && !faceErr)) return;
   const c=document.createElement('canvas'); c.width=W; c.height=H;
   const g=c.getContext('2d',{willReadFrequently:true});
   g.drawImage(skinBm,0,0);
@@ -858,7 +917,7 @@ function buildSkin(){
     for(const P of polys){ g.beginPath(); P.forEach((i,j)=>j?g.lineTo(face[i][0],face[i][1]):g.moveTo(face[i][0],face[i][1])); g.closePath(); g.fill(); g.stroke(); }
     g.restore();
   }
-  skinC=c; skinStats(); skinTexDirty=colorDirty=true; draw();
+  makeLayer('skin',c); skinBm=null; skinStats(); skinTexDirty=colorDirty=true; draw();
 }
 function lab(r,g,b){  // sRGB 0..255 -> Oklab
   const L=v=>{ v/=255; return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4); };
@@ -867,12 +926,12 @@ function lab(r,g,b){  // sRGB 0..255 -> Oklab
   return [0.2104542553*l+0.7936177850*m-0.0040720468*s, 1.9779984951*l-2.4285922050*m+0.4505937099*s, 0.0259040371*l+0.7827717662*m-0.8086757660*s];
 }
 function skinStats(){  // mean skin colour (Oklab a, b), hair left out, on a 512 px copy
-  if(!skinC || !img) return;
+  if(!layers.skin || !img) return;
   const k=Math.min(1,512/Math.max(W,H)), w=Math.max(1,Math.round(W*k)), h=Math.max(1,Math.round(H*k));
   const t=document.createElement('canvas'); t.width=w; t.height=h; const g=t.getContext('2d',{willReadFrequently:true});
   g.drawImage(img,0,0,w,h); const pi=g.getImageData(0,0,w,h).data;
-  g.clearRect(0,0,w,h); g.drawImage(skinC,0,0,w,h); const ps=g.getImageData(0,0,w,h).data;
-  let ph=null; if(maskC){ g.clearRect(0,0,w,h); g.drawImage(maskC,0,0,w,h); ph=g.getImageData(0,0,w,h).data; }
+  g.clearRect(0,0,w,h); g.drawImage(layers.skin.c,0,0,w,h); const ps=g.getImageData(0,0,w,h).data;
+  let ph=null; if(layers.hair){ g.clearRect(0,0,w,h); g.drawImage(layers.hair.c,0,0,w,h); ph=g.getImageData(0,0,w,h).data; }
   let sa=0, sb=0, sw=0;
   for(let i=0;i<w*h;i++){
     const wt=ps[4*i+3]/255*(ph?1-ph[4*i+3]/255:1); if(wt<0.5) continue;
@@ -883,10 +942,12 @@ function skinStats(){  // mean skin colour (Oklab a, b), hair left out, on a 512
   colorDirty=true;
 }
 function skinActive(){ return skinShow || SKIN_DEF.some(([k])=>sk[k]); }
-function skinUniforms(){
+function skinUniforms(exporting){
   const x=k=>sk[k]/100, t=x('tan');
-  gl.uniform1f(pColor.uSkOn, skinC && skinActive() ? 1 : 0);
-  gl.uniform1f(pColor.uShow, skinC && skinShow && view==='color' ? 1 : 0);
+  gl.uniform1f(pColor.uSkOn, layers.skin && skinActive() ? 1 : 0);
+  const showSkin=layers.skin && skinShow && view==='color' && cTab==='skin';
+  const showIris=layers.iris && irisShow && view==='face' && fTab==='iris' && !irisHandlesOn;
+  gl.uniform1f(pColor.uShow, exporting ? 0 : showIris ? 2 : showSkin ? 1 : 0);
   gl.uniform1f(pColor.uSkL, Math.exp(-0.35*x('lum')+0.3*t));
   gl.uniform1f(pColor.uSkC, (1+0.45*x('sat'))*(1+0.15*t));
   gl.uniform1f(pColor.uSkR, 0.85*x('red'));
@@ -906,10 +967,9 @@ function buildSkinPanel(){
     +'<div class="frow" style="justify-content:flex-end"><button class="ic" id="skReset" title="Azzera"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></div>';
   p.querySelectorAll('input[data-sk]').forEach(el=>{
     const k=el.dataset.sk, v=el.nextElementSibling;
-    const set=n=>{ sk[k]=n; el.value=n; v.textContent=n; touch(); colorDirty=true; draw(); };
-    el.oninput=()=>set(+el.value); el.ondblclick=()=>set(0); el.addEventListener('pointerup',()=>el.blur());
+    bindSlider(el,n=>{ sk[k]=n; v.textContent=n; colorDirty=true; draw(); });
   });
-  $('skReset').onclick=()=>{ resetSkin(); buildSkinPanel(); touch(); colorDirty=true; draw(); };
+  $('skReset').onclick=()=>{ const before=editState(); resetSkin(); recordEdit(before); buildSkinPanel(); colorDirty=true; draw(); };
 }
 document.querySelectorAll('[data-ctab]').forEach(b=>b.onclick=()=>setCTab(b.dataset.ctab));
 $('skinShow').onclick=toggleSkinShow;
@@ -949,25 +1009,26 @@ function flush(){
   const x0=Math.max(0,Math.floor(b.x0)), y0=Math.max(0,Math.floor(b.y0));
   const x1=Math.min(W,Math.ceil(b.x1)), y1=Math.min(H,Math.ceil(b.y1));
   if(x1<=x0 || y1<=y0) return;
-  const w=x1-x0, h=y1-y0, sd=sctx.getImageData(x0,y0,w,h).data, out=mctx.createImageData(w,h), o=out.data;
+  const {layer}=stroke;
+  const w=x1-x0, h=y1-y0, sd=sctx.getImageData(x0,y0,w,h).data, out=layer.ctx.createImageData(w,h), o=out.data;
   const add=stroke.mode==='add';
   for(let j=0,p=0;j<h;j++){
     for(let i=0,bi=(y0+j)*W+x0;i<w;i++,bi++,p+=4){
-      const sv=sd[p], bv=maskA[bi];
+      const sv=sd[p], bv=layer.A[bi];
       o[p]=o[p+1]=o[p+2]=255;
       o[p+3]=add ? bv+((sv*(255-bv)+127)/255|0) : ((bv*(255-sv)+127)/255|0);
     }
   }
-  mctx.putImageData(out,x0,y0);
-  maskChanged();
+  layer.ctx.putImageData(out,x0,y0);
+  maskChanged(layer.name);
 }
-function readAlpha(x,y,w,h){  // mask rect -> maskA
-  const d=mctx.getImageData(x,y,w,h).data;
-  for(let j=0,p=3;j<h;j++) for(let i=0,bi=(y+j)*W+x;i<w;i++,bi++,p+=4) maskA[bi]=d[p];
+function readAlpha(layer,x,y,w,h){
+  const d=layer.ctx.getImageData(x,y,w,h).data;
+  for(let j=0,p=3;j<h;j++) for(let i=0,bi=(y+j)*W+x;i<w;i++,bi++,p+=4) layer.A[bi]=d[p];
 }
-function alphaImage(x,y,w,h){  // maskA rect -> ImageData (white + alpha)
+function alphaImage(layer,x,y,w,h){
   const im=new ImageData(w,h), o=im.data;
-  for(let j=0,p=0;j<h;j++) for(let i=0,bi=(y+j)*W+x;i<w;i++,bi++,p+=4){ o[p]=o[p+1]=o[p+2]=255; o[p+3]=maskA[bi]; }
+  for(let j=0,p=0;j<h;j++) for(let i=0,bi=(y+j)*W+x;i<w;i++,bi++,p+=4){ o[p]=o[p+1]=o[p+2]=255; o[p+3]=layer.A[bi]; }
   return im;
 }
 function strokeTo(x,y){
@@ -987,15 +1048,22 @@ cv.addEventListener('pointerdown',e=>{
   const ih=e.button===0 && hitIris(px,py);
   if(ih){
     const {inv}=warpFns(), G=irisGeom[ih.S];
-    irisDrag={S:ih.S,kind:ih.kind,m0:inv([ix,iy]),c0:[...G.c],pc0:[...G.pc],x:px,y:py,moved:false};
+    irisDrag={before:editState(),S:ih.S,kind:ih.kind,m0:inv([ix,iy]),c0:[...G.c],pc0:[...G.pc],x:px,y:py,moved:false};
     cv.setPointerCapture(e.pointerId); return;
   }
-  if(!maskC || busy || view==='face' || (e.button!==0 && e.button!==2)) return;
+  const layer=activeLayer();
+  if(!layer || stroke || (e.button!==0 && e.button!==2)) return;
+  if(!layer.A){
+    layer.A=new Uint8Array(W*H);
+    if(layer.name==='iris') readIrisAlpha(); else readAlpha(layer,0,0,W,H);
+  }
+  const inv=layer.name==='iris' ? warpFns().inv : p=>p;
+  const [x,y]=inv([ix,iy]);
   cv.setPointerCapture(e.pointerId);
   sctx.globalCompositeOperation='source-over'; sctx.fillStyle='#000'; sctx.fillRect(0,0,W,H);
   sctx.globalCompositeOperation='lighten';
-  stroke={x:ix,y:iy,rem:0,mode:curMode(e.button===2||e.altKey),x0:1e9,y0:1e9,x1:-1e9,y1:-1e9,dirty:null};
-  dab(ix,iy); flush(); draw();
+  stroke={layer,inv,x,y,rem:0,mode:curMode(e.button===2||e.altKey),x0:1e9,y0:1e9,x1:-1e9,y1:-1e9,dirty:null};
+  dab(x,y); flush(); draw();
 });
 cv.addEventListener('pointermove',e=>{
   const [px,py]=toImg(e);
@@ -1009,7 +1077,7 @@ cv.addEventListener('pointermove',e=>{
   }
   if(stroke){
     const evs=e.getCoalescedEvents?.();
-    for(const ev of (evs&&evs.length?evs:[e])){ const [,,ix,iy]=toImg(ev); strokeTo(ix,iy); }
+    for(const ev of (evs&&evs.length?evs:[e])){ const [,,ix,iy]=toImg(ev); strokeTo(...stroke.inv([ix,iy])); }
     flush();
   }
   draw();
@@ -1023,6 +1091,7 @@ function endStroke(){
     lastCentre={S:d.S,t:now,x:d.x,y:d.y};
     if(lc && lc.S===d.S && now-lc.t<400 && Math.hypot(lc.x-d.x,lc.y-d.y)<6){ lastCentre=null; resetIrisGeom(d.S); touch(); draw(); }
   }else if(irisDrag) lastCentre=null;
+  if(irisDrag) recordEdit(irisDrag.before);
   irisDrag=null;
   if(!stroke) return;
   flush();
@@ -1030,11 +1099,17 @@ function endStroke(){
   const x0=Math.max(0,Math.floor(b.x0)), y0=Math.max(0,Math.floor(b.y0));
   const x1=Math.min(W,Math.ceil(b.x1)), y1=Math.min(H,Math.ceil(b.y1));
   if(x1>x0 && y1>y0){
-    const d=alphaImage(x0,y0,x1-x0,y1-y0);
-    readAlpha(x0,y0,x1-x0,y1-y0);
-    undo.push({x:x0,y:y0,d}); undoBytes+=d.data.length;
-    while(undoBytes>UNDO_BYTES && undo.length>1){ const o=undo.shift(); if(o.d) undoBytes-=o.d.data.length; }
-    dirty=true; skinStats();
+    const {layer}=b, w=x1-x0, h=y1-y0;
+    let d;
+    if(layer.name==='iris') d=commitIrisStroke(x0,y0,w,h,b.mode);
+    else{
+      d=alphaImage(layer,x0,y0,w,h);
+      readAlpha(layer,x0,y0,w,h);
+      skinStats();
+    }
+    pushUndo({kind:'mask',layer:layer.name,x:x0,y:y0,d,modified:layer.modified});
+    layer.modified=true;
+    if(layer.name==='hair') dirty=true; else touch();
   }
   updButtons(); draw();
 }
@@ -1050,14 +1125,85 @@ cv.addEventListener('wheel',e=>{
   else { const [px,py]=toImg(e); zoomAt(px,py,d<0?1.2:1/1.2); }
 },{passive:false});
 
-function doUndo(){
-  const u=undo.pop(); if(!u) return;
-  if(u.fv){   // face sliders (random face, reset all)
-    fv=u.fv; buildFacePanel(); touch(); colorDirty=true; updButtons(); draw(); return;
+function irisValues(){
+  if(!irisGeom) return null;
+  const iris={};
+  for(const S of ['R','L']){
+    const {c,rx,ry,pc,prx,pry}=irisGeom[S];
+    iris[S]={c:[...c],rx,ry,pc:[...pc],prx,pry};
   }
-  undoBytes-=u.d.data.length; mctx.putImageData(u.d,u.x,u.y);
-  readAlpha(u.x,u.y,u.d.width,u.d.height); maskChanged(); skinStats();
-  dirty=true; updButtons(); draw();
+  return iris;
+}
+function editState(){
+  return {kind:'state',fv:{...fv},sk:{...sk},hair:{hue,amt,lift},iris:irisValues()};
+}
+function undoCost(entry){
+  return entry.kind==='mask' ? entry.d.data.byteLength : 4096;
+}
+function pushUndo(entry){
+  undo.push(entry); undoBytes+=undoCost(entry);
+  while(undoBytes>UNDO_BYTES && undo.length>1) undoBytes-=undoCost(undo.shift());
+  updButtons();
+}
+function recordEdit(before){
+  if(!img || JSON.stringify(before)===JSON.stringify(editState())) return;
+  pushUndo(before);
+  touch();
+}
+function bindSlider(el,set){
+  let start=null, clicks=[];
+  el.onpointerdown=()=>{ start=editState(); };
+  el.oninput=()=>{
+    const before=start||editState();
+    set(+el.value);
+    if(start) touch(); else recordEdit(before); // keyboard
+  };
+  const finish=()=>{
+    if(start) recordEdit(start);
+    start=null;
+  };
+  el.onpointerup=()=>{ finish(); el.blur(); };
+  el.onpointercancel=el.onlostpointercapture=finish;
+  // A double click on the track may have already moved the thumb twice.
+  el.addEventListener('mousedown',e=>{
+    if(e.detail===1) clicks=[];
+    if(start && e.detail<=2) clicks.push(start);
+  });
+  el.ondblclick=()=>{
+    finish();
+    const before=clicks[0]||editState();
+    for(const state of clicks.reverse()){
+      if(undo.at(-1)===state) undoBytes-=undoCost(undo.pop());
+    }
+    clicks=[]; el.value=0; set(0); recordEdit(before); updButtons();
+  };
+}
+function doUndo(){
+  if(irisDrag || stroke) endStroke();
+  const u=undo.pop(); if(!u) return;
+  undoBytes-=undoCost(u);
+  if(u.kind==='state'){
+    fv=u.fv; sk=u.sk;
+    setHue(u.hair.hue); setAmt(u.hair.amt); setLift(u.hair.lift);
+    if(u.iris && irisGeom && JSON.stringify(u.iris)!==JSON.stringify(irisValues())){
+      for(const S of ['R','L']) Object.assign(irisGeom[S],u.iris[S]);
+      paintIris();
+    }
+    buildFacePanel(); buildSkinPanel(); touch(); colorDirty=true; updButtons(); draw(); return;
+  }
+  const layer=layers[u.layer];
+  layer.modified=u.modified;
+  if(u.layer==='iris'){
+    if(!u.modified){ irisFix=null; layer.A=null; }
+    else irisFix.ctx.putImageData(u.d,u.x-irisFix.x,u.y-irisFix.y);
+    paintIris();
+  }else{
+    layer.ctx.putImageData(u.d,u.x,u.y);
+    readAlpha(layer,u.x,u.y,u.d.width,u.d.height);
+    maskChanged(u.layer); skinStats();
+  }
+  if(u.layer==='hair') dirty=true; else touch();
+  updButtons(); draw();
 }
 
 /* ---------- controls ---------- */
@@ -1088,8 +1234,8 @@ function setHue(v){ hue=((Math.round(v)%360)+360)%360; $('hue').value=hue; $('hu
   const [r,g,b]=hsv(hue,0.9).map(c=>Math.round(c*255)); $('hue').style.setProperty('--c',`rgb(${r},${g},${b})`); colorDirty=true; draw(); }
 function setAmt(v){ amt=Math.max(0,Math.min(1,v)); $('amt').value=Math.round(amt*100); $('amtV').textContent=Math.round(amt*100)+'%'; colorDirty=true; draw(); }
 function setLift(v){ lift=Math.max(0,Math.min(1,v)); $('lift').value=Math.round(lift*100); $('liftV').textContent=Math.round(lift*100)+'%'; colorDirty=true; draw(); }
-function setCursor(){ cv.className = !img ? '' : (spaceDown||pan) ? 'pan' : view==='face' ? '' : 'brush'; }
-function updButtons(){ $('undo').disabled=!undo.length; $('save').disabled=$('saveP').disabled=!maskC||busy; $('saveC').disabled=!(maskC||face)||busy; }
+function setCursor(){ cv.className = !img ? '' : (spaceDown||pan) ? 'pan' : activeLayer() ? 'brush' : ''; }
+function updButtons(){ $('undo').disabled=!undo.length; $('save').disabled=$('saveP').disabled=!layers.hair||busy; $('saveC').disabled=!(layers.hair||face)||busy; }
 $('size').oninput=e=>setSize(slider2s(+e.target.value));
 $('hard').oninput=e=>setHard(+e.target.value);
 $('opac').oninput=e=>setOpac(e.target.value/100);
@@ -1099,9 +1245,9 @@ $('vOver').onclick=()=>setView('over');
 $('vMask').onclick=()=>setView('mask');
 $('vColor').onclick=()=>setView('color');
 $('vFace').onclick=()=>setView('face');
-$('hue').oninput=e=>{ setHue(+e.target.value); touch(); };
-$('amt').oninput=e=>{ setAmt(e.target.value/100); touch(); };
-$('lift').oninput=e=>{ setLift(e.target.value/100); touch(); };
+bindSlider($('hue'),setHue);
+bindSlider($('amt'),v=>setAmt(v/100));
+bindSlider($('lift'),v=>setLift(v/100));
 $('vSplit').onclick=toggleSplit;
 $('saveP').onclick=saveProject;
 $('saveC').onclick=saveColor;
@@ -1118,7 +1264,7 @@ $('open').onclick=()=>$('file').click();
 $('drop').onclick=()=>$('file').click();
 $('save').onclick=save;
 document.querySelectorAll('.seg button[data-p]').forEach(b=>b.onclick=()=>{
-  if(+b.dataset.p===precise && maskC) return;
+  if(+b.dataset.p===precise && layers.hair) return;
   if(dirty && !confirm('Le modifiche alla maschera andranno perse.')) return;
   precise=+b.dataset.p;
   document.querySelectorAll('.seg button[data-p]').forEach(x=>x.classList.toggle('sel',x===b));
@@ -1155,7 +1301,8 @@ addEventListener('keydown',e=>{
   else if(k==='c') setView('color');
   else if(k==='v') setView('face');
   else if(k==='a' && view==='color' && cTab==='skin') toggleSkinShow();
-  else if(k==='h' && view==='face') toggleIrisHandles();
+  else if(k==='a' && view==='face' && fTab==='iris' && !irisHandlesOn){ irisShow=!irisShow; colorDirty=true; draw(); }
+  else if(k==='h' && view==='face' && fTab==='iris') toggleIrisHandles();
   else if(k==='r' && view==='face') randomFace(e.shiftKey);
   else if(k==='y') toggleSplit();
   else if(e.code==='BracketLeft'||k==='[') e.shiftKey?setHard(hard-10):setSize(Math.min(size-1,size/1.15));
@@ -1192,18 +1339,27 @@ async function openFile(f,proj=null){
   if(proj && (bm.width!==proj.meta.w || bm.height!==proj.meta.h)){ setErr('Progetto danneggiato: dimensioni della foto diverse.'); return; }
   file=f; baseName=f.name.replace(/\.[^.]+$/,''); preFaceView=null; projHandle=null;
   img=bm; W=bm.width; H=bm.height;
-  maskC=null; mctx=null; job++;
+  layers={}; irisFix=null; skinBm=null; stroke=irisDrag=lastCentre=null; job++;
   strokeC=document.createElement('canvas'); strokeC.width=W; strokeC.height=H; sctx=strokeC.getContext('2d',{willReadFrequently:true});
-  maskA=null; initColor();
+  initColor();
   if(proj) applySettings(proj.meta);
+  if(proj?.irisFix){
+    const {x,y}=proj.meta.irisFix, patch=proj.irisFix;
+    irisFix=irisPatch(x,y,patch.width,patch.height);
+    irisFix.ctx.drawImage(patch,0,0);
+  }
   const pf=proj&&proj.meta.face;
   if(pf && pf.points) useFace(pf.points,pf.iris); else runFace();
-  runSkin();
+  if(proj?.skinMask){
+    const c=document.createElement('canvas'); c.width=W; c.height=H;
+    const layer=makeLayer('skin',c);
+    layer.ctx.drawImage(proj.skinMask,0,0); layer.modified=true;
+    skinErr=''; maskChanged('skin');
+  }else runSkin();
   undo=[]; undoBytes=0; dirty=false; edited=false; tModel=null;
   $('drop').classList.add('hidden'); setCursor(); fit(); updButtons();
   if(!proj){ runModel(); return; }
-  try{ applyMask(await createImageBitmap(proj.mask)); }
-  catch(e){ setErr('Maschera del progetto non leggibile.'); }
+  applyMask(proj.mask); setBusy(false);
   updButtons(); draw();
 }
 
@@ -1230,10 +1386,12 @@ function applyMask(bm){  // grayscale mask bitmap -> alpha channel of a white la
   const d=g.getImageData(0,0,W,H), p=d.data;
   for(let i=0;i<p.length;i+=4){ p[i+3]=p[i]; p[i]=p[i+1]=p[i+2]=255; }
   g.putImageData(d,0,0);
-  maskA=new Uint8Array(W*H);
+  const maskA=new Uint8Array(W*H);
   for(let i=0,j=3;i<maskA.length;i++,j+=4) maskA[i]=p[j];
-  maskC=c; mctx=g; maskChanged(); skinStats();
-  undo=[]; undoBytes=0; dirty=false;
+  makeLayer('hair',c,maskA); maskChanged(); skinStats();
+  // Recomputing hair leaves the skin and iris patches intact.
+  undo=undo.filter(u=>u.layer!=='hair');
+  undoBytes=undo.reduce((sum,u)=>sum+undoCost(u),0); dirty=false;
 }
 
 /* ---------- project (.hairmask) ----------
@@ -1255,8 +1413,14 @@ function applySettings(m){
   resetSkin(); Object.assign(sk,m.skin); buildSkinPanel();
   resetFace(); Object.assign(fv,m.face.values); buildFacePanel();
 }
+function pngBlob(c){
+  return new Promise((resolve,reject)=>c.toBlob(blob=>{
+    if(blob) resolve(blob); else reject(new Error('Salvataggio maschera non riuscito.'));
+  },'image/png'));
+}
 async function saveProject(){
-  if(!maskC || busy) return;
+  if(!layers.hair || busy) return;
+  if(stroke || irisDrag) endStroke();
   setErr('');
   let h=projHandle;
   if(!h && window.showSaveFilePicker){   // ask first: the picker needs the click that started the save
@@ -1265,16 +1429,25 @@ async function saveProject(){
   }
   setBusy(true);
   try{
-    const r=await fetch(`/gray?w=${W}&h=${H}`,{method:'POST',body:maskA});
+    const r=await fetch(`/gray?w=${W}&h=${H}`,{method:'POST',body:layers.hair.A});
     if(!r.ok) throw new Error(await r.text());
-    const mask=await r.blob(), iris={};
-    if(irisGeom) for(const S of ['R','L']){ const g=irisGeom[S]; iris[S]={c:g.c,rx:g.rx,ry:g.ry,pc:g.pc,prx:g.prx,pry:g.pry}; }
+    const mask=await r.blob(), iris=irisValues();
     const meta={app:'HairMask',v:2,name:file.name,type:file.type,w:W,h:H,precise,
-      hair:{hue,amt,lift},skin:{...sk},face:{values:{...fv},points:face,iris:irisGeom?iris:null},
+      hair:{hue,amt,lift},skin:{...sk},face:{values:{...fv},points:face,iris},
       parts:[['image',file.size],['mask',mask.size]]};
+    const parts=[file,mask];
+    if(layers.skin?.modified){
+      const skin=await pngBlob(layers.skin.c);
+      meta.parts.push(['skinMask',skin.size]); parts.push(skin);
+    }
+    if(irisFix){
+      const patch=await pngBlob(irisFix.c);
+      meta.irisFix={x:irisFix.x,y:irisFix.y};
+      meta.parts.push(['irisFix',patch.size]); parts.push(patch);
+    }
     const js=new TextEncoder().encode(JSON.stringify(meta)), len=new Uint8Array(4);
     new DataView(len.buffer).setUint32(0,js.length,true);
-    const blob=new Blob([PMAGIC,len,js,file,mask],{type:'application/octet-stream'});
+    const blob=new Blob([PMAGIC,len,js,...parts],{type:'application/octet-stream'});
     if(h){ const w=await h.createWritable(); await w.write(blob); await w.close(); projHandle=h; }
     else{ const url=URL.createObjectURL(blob), l=document.createElement('a'); l.href=url; l.download=baseName+'.hairmask'; l.click(); setTimeout(()=>URL.revokeObjectURL(url),5000); }
     dirty=edited=false;
@@ -1293,15 +1466,26 @@ async function openProject(f){
     let o=12+n; const part={};
     for(const [k,size] of meta.parts){ part[k]=f.slice(o,o+size); o+=size; }
     if(o>f.size) throw new Error('Progetto incompleto: il file è troncato.');
-    await openFile(new File([part.image],meta.name,{type:meta.type}),{meta,mask:part.mask});
+    const proj={meta};
+    for(const key of ['mask','skinMask','irisFix']){
+      if(!part[key] && key!=='mask') continue;
+      const bm=await createImageBitmap(part[key]);
+      if(key==='irisFix'){
+        const {x,y}=meta.irisFix||{};
+        if(!meta.face?.points || !Number.isInteger(x) || !Number.isInteger(y) || x<0 || y<0 ||
+           x+bm.width>meta.w || y+bm.height>meta.h) throw new Error('Ritocchi delle iridi non validi.');
+      }else if(bm.width!==meta.w || bm.height!==meta.h) throw new Error('Dimensioni della maschera non valide.');
+      proj[key]=bm;
+    }
+    await openFile(new File([part.image],meta.name,{type:meta.type}),proj);
   }catch(e){ setErr(e.message||'File di progetto non valido.'); }
 }
 
 async function save(){
-  if(!maskC) return;
+  if(!layers.hair) return;
   setBusy(true); setErr('');
   try{
-    const r=await fetch(`/gray?w=${W}&h=${H}`,{method:'POST',body:maskA});
+    const r=await fetch(`/gray?w=${W}&h=${H}`,{method:'POST',body:layers.hair.A});
     if(!r.ok) throw new Error(await r.text());
     const url=URL.createObjectURL(await r.blob());
     const l=document.createElement('a'); l.href=url; l.download=baseName+'_mask.png'; l.click();
