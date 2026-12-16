@@ -1,6 +1,6 @@
 # HairMask — cose da implementare
 
-Stato al 16/12/2026. Fatto finora: maschera capelli (MediaPipe + ViTMatte), pennello con durezza, ricolore di capelli, iridi e incarnato, liquify del viso a cursori, ellissi delle iridi, prima/dopo, progetti `.hairmask`, una sola copia attiva, setup aggiornato.
+Stato al 16/12/2026. Fatto finora: maschera capelli (MediaPipe + ViTMatte), pennello con durezza, ricolore di capelli, iridi, incarnato e labbra, lucido e sbiancamento denti, liquify del viso a cursori, ellissi delle iridi, prima/dopo, progetti `.hairmask`, una sola copia attiva, setup aggiornato.
 
 ---
 
@@ -10,7 +10,7 @@ Ogni punto di questo documento va implementato **senza aggiungere ingombro**. L'
 
 - **Niente testo descrittivo** a video: né sottotitoli, né istruzioni, né note sotto i cursori, né messaggi di stato vuoto. Restano solo etichette brevi, valori, unità e errori di una frase in `#err`.
 - **Strumenti e azioni come icone** (`button.ic`) con tooltip di una riga: nome + scorciatoia. Es. `title="Volto casuale (R)"`.
-- **Nessun pannello nuovo** se il controllo può stare in uno esistente: barra in basso, pannello Colore (`#cpanel`, schede Capelli/Pelle), pannello Viso (`#fpanel`, schede Occhi/Iridi/Naso/Bocca/Struttura).
+- **Nessun pannello nuovo** se il controllo può stare in uno esistente: barra in basso, pannello Colore (`#cpanel`, schede Capelli/Pelle/Bocca), pannello Viso (`#fpanel`, schede Occhi/Iridi/Naso/Bocca/Struttura).
 - **Controlli opzionali nascosti** finché non servono (come `#skinShow` che compare solo nella scheda Pelle).
 - **Scorciatoie** solo nei tooltip e nella finestra F1 (`#help`), mai a video.
 - Stessa grafica dei controlli esistenti: `.seg`, `.fctl` (griglia etichetta / cursore / valore), stessi colori e dimensioni.
@@ -28,10 +28,11 @@ Controllo da fare a fine di ogni punto: la barra non si allarga, nessun pannello
 | 2 | ~~Pulsante "volto casuale" con micro variazioni~~ | piccolo | fatto (Ctrl+Z annulla) |
 | 3 | ~~Annulla esteso (cursori, ellissi, casuale)~~ | medio | fatto, un passo per gesto |
 | 4 | ~~Pennello per le maschere di pelle e iridi~~ | medio | fatto, ritocchi salvati nel progetto |
-| 5 | Preset di cursori | piccolo | |
-| 6 | Bocca: labbra e denti | medio | |
-| 7 | Pelle avanzata: levigatura e occhiaie | medio | |
-| 8 | Capelli in due toni | medio | |
+| 6 | ~~Bocca: labbra e denti~~ | medio | fatto |
+| 7 | ~~Pelle avanzata: levigatura, dettaglio e occhiaie~~ | medio | fatto |
+| 8 | ~~Capelli in due toni~~ | medio | fatto |
+| 8A | ~~Colore libero, cursori e selettore HEX~~ | medio | in prova |
+| 8B | Motore di colorazione professionale | grande | dopo le prove di 8A |
 | 9 | Liquify a pennello libero | grande | |
 | 10 | Più visi nella stessa foto | medio | |
 | 11 | Elaborazione in serie | grande | |
@@ -141,49 +142,58 @@ Test su Windows con Edge e i modelli installati tramite `.venv\Scripts\python.ex
 
 ---
 
-## 5. Preset di cursori
-
-**Come.**
-- File `.hmpreset` = JSON con solo `hair`, `skin`, `face.values` (stesso formato di `meta` del progetto, senza foto né punti).
-- Salvataggio: Ctrl+Alt+P (o voce nel tooltip del pulsante progetto). Apertura: lo stesso Ctrl+O e il trascinamento, che riconoscono l'estensione in `openAny()` e applicano i valori con `applySettings()` alla foto aperta senza ricaricarla.
-- Nessun elenco di preset nell'app: i file stanno dove li mette l'utente. Zero ingombro.
-
----
-
 ## 6. Bocca: labbra e denti
 
 **Come.**
 - Nuova scheda **Bocca** nel pannello Colore (`.seg` accanto a Capelli/Pelle), cursori: Tonalità, Intensità, Lucido, Denti.
-- **Maschera labbra:** poligono esterno delle labbra (già usato in `buildSkin()`) meno il poligono interno della bocca (78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 191, 80, 81, 82, 13, 312, 311, 310, 415), sfumato con `filter: blur` proporzionale alla distanza tra le iridi. Disegnata in un canvas come `irisC` e caricata come texture.
+- **Maschera labbra:** poligono esterno delle labbra (già usato in `buildSkin()`) meno il poligono interno della bocca (78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191), sfumato con `filter: blur` proporzionale alla distanza tra le iridi. Disegnata in un canvas come `irisC` e caricata come texture.
 - **Colore labbra:** in Oklab come la pelle (resta la texture, si sposta il tono): spostamento di a/b verso il colore scelto con l'intensità.
 - **Lucido:** aumentare i riflessi esistenti, cioè L sopra la media locale delle labbra (passa-alto della luminanza), non aggiungere bianco uniforme.
 - **Denti:** maschera = poligono interno della bocca ∩ pixel chiari e poco saturi; ridurre b (giallo) e alzare leggermente L. Se la bocca è chiusa la maschera è vuota e il cursore non fa nulla.
 
 ---
 
-## 7. Pelle avanzata: levigatura e occhiaie
+## 7. Pelle avanzata: levigatura, dettaglio e occhiaie
 
-**Levigatura (separazione di frequenza).**
-- Due passate di sfocatura gaussiana separabile in WebGL (orizzontale + verticale, su FBO a metà risoluzione) per ottenere la banda media (imperfezioni) e quella bassa.
-- Risultato: `x − k·(sfocatura_piccola − sfocatura_grande)` sulla maschera della pelle: attenua macchie e rughe e lascia intatti i pori (alta frequenza).
-- Cursore **Leviga** (0…100) nella scheda Pelle.
+Nella scheda Pelle, tutti e tre i controlli rispettano la maschera ritoccata col pennello ed escludono i capelli.
 
-**Occhiaie.**
-- Maschera dai punti del viso: zona sotto la palpebra inferiore fino a metà zigomo, sfumata.
-- Alzare L e avvicinare a/b alla media della pelle (`skinMean`).
-- Cursore **Occhiaie** (0…100) nella scheda Pelle.
-
-Entrambi i cursori nella scheda Pelle esistente: nessun pannello nuovo.
+- **Leviga** (0..100) attenua le variazioni di luminosità a media scala. Due passate gaussiane WebGL a metà risoluzione calcolano le due sfocature, pesate con la maschera. Le sfocature vengono riutilizzate finché foto e maschere restano invariate.
+- **Dettaglio** (−100..+100) regola la texture fine anche con Leviga a zero. I valori negativi la attenuano, zero la conserva e i valori positivi la accentuano.
+- **Occhiaie** (0..100) schiarisce gradualmente la zona sotto le palpebre inferiori e avvicina il colore alla media della pelle. La zona segue orientamento e dimensione di ciascun occhio. Senza punti del viso il controllo non ha effetto.
 
 ---
 
 ## 8. Capelli in due toni (radici / punte)
 
-**Come.**
-- Nella scheda Capelli, un'icona che attiva il secondo tono; solo quando è attiva compaiono Tonalità 2, Intensità 2, Passaggio, Sfumatura.
-- **Coordinata lungo il capello:** distanza dalla linea dell'attaccatura, approssimata con la proiezione sull'asse verticale del viso (`v` già calcolato in `warpPrims`) a partire dalla fronte (punto 10), normalizzata sull'estensione della maschera capelli. Calcolata in JS una volta per foto in una texture di gradiente.
-- Nel shader: `T = mix(T1, T2, smoothstep(pass−sf, pass+sf, g))`, stessa funzione `dye()`.
+Nella scheda Capelli, la goccia attiva il secondo tono. Ogni zona ha i propri controlli colore.
+
+- **Passaggio** sposta il centro della transizione dalle radici alle punte.
+- **Sfumatura** regola la larghezza della transizione. A zero il passaggio è netto.
+- Il gradiente segue la verticale del viso a partire dalla fronte (punto 10) e si adatta alla maschera dei capelli. Per i tagli corti può partire dal bordo superiore della maschera. In assenza di un viso segue la verticale della foto.
+- Lo shader calcola il gradiente dalle coordinate dell'immagine e miscela i due risultati di `hairDye()`. Il calcolo degli estremi si ripete solo se cambiano la maschera o i punti del viso.
+- Disattivare il secondo tono conserva le impostazioni. I progetti precedenti si aprono con un solo tono.
 - Estensione futura: mèches con una texture di rumore allungata nella direzione dei capelli.
+
+---
+
+## 8A. Colore libero (in prova)
+
+- Radici e punte hanno ciascuna un campione cliccabile, un campo HEX a sei cifre e quattro cursori. Tonalità e Saturazione regolano il colore, Luminosità va da −100 (nero) a +100 (bianco), Intensità miscela il risultato con la foto.
+- Il selettore nativo offre il contagocce dove supportato. La scelta del campione o del codice HEX porta a 100% un'intensità inizialmente a zero.
+- La tinta segue le variazioni di luce delle ciocche. Il campione indica il colore di riferimento. Verificare nero e castano su basi chiare e scure, controllando riflessi e dettaglio delle ombre.
+- I progetti con Schiarisci conservano la resa precedente per ciascun tono fino alla modifica dei suoi cursori colore o del campione.
+
+---
+
+## 8B. Motore di colorazione professionale (da sviluppare)
+
+Dopo le prove di 8A, valutare un motore comune per radici e punte con tre modalità.
+
+- **Libera** mantiene i controlli di 8A.
+- **Professionale** offre una cartella di altezze di tono e riflessi. Ogni tinta definisce colori per ombre, mezzitoni e luci, calibrati su campioni di ciocche.
+- **Riferimento** ricava la distribuzione cromatica dai capelli segmentati in una seconda fotografia e la trasferisce sulla prima.
+
+Analizzare la distribuzione delle luminosità nella maschera, costruire una curva cromatica in Oklab e applicarla in WebGL con una LUT. Separare i riflessi dalla componente pigmentata. Verificare passaggi chiaro/scuro, fedeltà della texture, anteprima interattiva e compatibilità dei progetti. La simulazione fotografica non predice la resa chimica della tinta.
 
 ---
 
@@ -209,7 +219,7 @@ Entrambi i cursori nella scheda Pelle esistente: nessun pannello nuovo.
 ## 11. Elaborazione in serie
 
 **Come.**
-- Nel browser, con File System Access: Ctrl+Maiusc+O sceglie una cartella; per ogni foto: `/mask`, `/skin`, `/face`, applica i valori correnti (o un preset), esporta `_edit.png` e `_mask.png` in una sottocartella.
+- Nel browser, con File System Access: Ctrl+Maiusc+O sceglie una cartella; per ogni foto: `/mask`, `/skin`, `/face`, applica i valori correnti, esporta `_edit.png` e `_mask.png` in una sottocartella.
 - Il liquify a cursori funziona su qualunque viso perché è relativo ai punti; il pennello libero e le ellissi ritoccate non si trasferiscono.
 - Avanzamento nella barra di stato (`#info`: "3 / 24"), errori per file in `#err`. Nessuna finestra di dialogo.
 

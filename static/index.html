@@ -46,10 +46,10 @@
   #help td:first-child{color:#8ab4f8;text-align:right;white-space:nowrap}
   #cpanel{position:fixed;left:10px;bottom:62px;display:none;flex-direction:column;gap:6px;padding:8px 12px;width:400px;
           background:#1c1c1ce8;border:1px solid #2c2c2c;border-radius:9px}
-  #cpanel.on{display:flex}
+  #cpanel.on{display:flex;max-height:calc(100vh - 72px);overflow-y:auto}
   #cpanel .frow{display:flex;align-items:center;justify-content:space-between;gap:8px}
   #cpanel .seg button{padding:0 9px}
-  #chair,#cskin{display:flex;flex-direction:column;gap:6px}
+  #chair,#roots,#ends,#tips,#cskin,#cmouth{display:flex;flex-direction:column;gap:6px}
   .hide{display:none!important}
   #fpanel{position:fixed;left:10px;bottom:62px;display:none;flex-direction:column;gap:6px;padding:10px 12px;width:400px;
           background:#1c1c1ce8;border:1px solid #2c2c2c;border-radius:9px}
@@ -61,13 +61,18 @@
   .fctl .val{min-width:0;text-align:right}
   .ferr{color:#f28b82;padding:4px 0}
   .mini{display:inline-block;width:16px;height:16px;border:2px solid #444;border-top-color:#8ab4f8;border-radius:50%;animation:s .8s linear infinite}
-  #ihue{height:14px;-webkit-appearance:none;appearance:none;border-radius:7px;outline:none;
+  #ihue,#mhue{height:14px;-webkit-appearance:none;appearance:none;border-radius:7px;outline:none;
         background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
-  #ihue::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff;box-shadow:0 0 0 1px #0008}
-  #hue{height:14px;-webkit-appearance:none;appearance:none;border-radius:7px;outline:none;
+  #ihue::-webkit-slider-thumb,#mhue::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff;box-shadow:0 0 0 1px #0008}
+  #hue,#hue2{height:14px;-webkit-appearance:none;appearance:none;border-radius:7px;outline:none;
        background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
-  #hue::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff;box-shadow:0 0 0 1px #0008}
-  #hue::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff}
+  #hue::-webkit-slider-thumb,#hue2::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff;box-shadow:0 0 0 1px #0008}
+  #hue::-moz-range-thumb,#hue2::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff}
+  .swatch{display:flex;align-items:center;gap:8px}
+  .swatch label{width:104px}
+  .swatch input{height:25px;border:1px solid #555;border-radius:5px;background:#222;color:#eee}
+  .swatch input[type=color]{flex:1;padding:1px 3px;cursor:pointer}
+  .swatch input[type=text]{width:78px;text-align:center;font:13px monospace}
 </style></head><body>
 <canvas id="cv"></canvas>
 <div id="drop" title="Apri immagine (Ctrl+O)">
@@ -109,14 +114,19 @@
 
 <div id="fpanel"></div>
 <div id="cpanel">
-  <div class="frow"><span class="seg"><button data-ctab="hair" class="sel">Capelli</button><button data-ctab="skin">Pelle</button></span>
+  <div class="frow"><span class="seg"><button data-ctab="hair" class="sel">Capelli</button><button data-ctab="skin">Pelle</button><button data-ctab="mouth">Bocca</button></span>
+    <button class="ic" id="twoTone" title="Due toni (radici e punte)" aria-label="Due toni" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 2C10 6 4 11 4 14a8 8 0 0 0 16 0c0-3-6-8-8-12Z"/><path fill="currentColor" d="M4 14a8 8 0 0 0 16 0Z"/></svg></button>
     <button class="ic hide" id="skinShow" title="Mostra area (A)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <div id="chair">
-  <label class="fctl" title="Doppio clic: 0">Tonalità <input type="range" id="hue" min="0" max="359"><span class="val" id="hueV"></span></label>
-  <label class="fctl" title="Doppio clic: 0">Intensità <input type="range" id="amt" min="0" max="100"><span class="val" id="amtV"></span></label>
-  <label class="fctl" title="Doppio clic: 0">Schiarisci <input type="range" id="lift" min="0" max="100"><span class="val" id="liftV"></span></label>
+    <div id="roots"></div>
+    <div id="tips" class="hide">
+    <div id="ends"></div>
+    <label class="fctl" title="Doppio clic: 0">Passaggio <input type="range" id="transition" min="0" max="100"><span class="val"></span></label>
+    <label class="fctl" title="Doppio clic: 0">Sfumatura <input type="range" id="feather" min="0" max="100"><span class="val"></span></label>
+  </div>
   </div>
   <div id="cskin" class="hide"></div>
+  <div id="cmouth" class="hide"></div>
 </div>
 
 <div id="help"><table>
@@ -164,10 +174,14 @@ function makeLayer(name,c,A=null){
 function activeLayer(){
   if(!img || busy || showOrig) return null;
   if(view==='face') return fTab==='iris' && !irisHandlesOn ? layers.iris : null;
+  if(view==='color' && cTab==='mouth') return null;
   return layers[view==='color' && cTab==='skin' ? 'skin' : 'hair'];
 }
 let strokeC=null, sctx=null;             // current stroke coverage, grayscale, max of the dabs
-let hue=330, amt=0, lift=0;
+const defaultRoots={hue:330,sat:75,light:0,amt:0};
+const defaultTips={enabled:false,hue2:35,sat2:75,light2:0,amt2:60,transition:50,feather:40};
+let roots={...defaultRoots};
+let tips={...defaultTips};
 let s=1, ox=0, oy=0, dpr=1;
 let size=80, hard=60, mode='add', opac=0.5, view='over', precise=1;
 let busy=false, dirty=false, edited=false, undo=[], undoBytes=0, job=0, tModel=null;
@@ -311,12 +325,62 @@ vec3 dye(vec3 x, vec3 T, float amt, float lift){
   float h=clamp((Ll-0.45)/0.55, 0.0, 1.0); h*=h;
   d=mix(d, vec3(Ll), 0.35*h);
   return mix(orig, d, amt);
+}
+// Anchor the chosen sRGB colour at middle grey. Leave room for texture
+// even at the black and white endpoints, and return highlights towards white.
+vec3 hairDye(vec3 x, vec3 target, float strength, float oldLift){
+  if(oldLift>=0.0) return dye(x,target,strength,oldLift);
+  if(strength<=0.0) return x;
+  float l=dot(toSrgb(x),vec3(0.2126,0.7152,0.0722));
+  vec3 mid=target*0.88+0.06;
+  vec3 shade=mid*pow(max(0.0,2.0*l),0.72);
+  float high=max(0.0,2.0*l-1.0);
+  shade=mix(min(shade,vec3(1.0)),vec3(1.0),high*high*high);
+  return mix(x,toLin(shade),strength);
 }`;
 /* Skin: in Oklab (perceptual lightness L, colour a/b), so the texture (L detail) stays and only
    the tone moves. Redness pulls down only the a (red) above the skin mean, Even pulls a/b
    towards the mean, then chroma scale and a/b shift; lightness by a power curve (keeps 0 and 1). */
+// Two Gaussian scales in one half-size RGBA texture. Each pair stores
+// lightness times coverage and coverage, so excluded pixels cannot bleed into skin.
+function blurShader(horizontal){
+  return `precision highp float;
+varying vec2 vUv;
+uniform sampler2D uSource, uSkin, uMask;
+uniform vec2 uStep;
+vec2 sampleBand(vec2 uv, bool fine){
+  ${horizontal ? `
+  float a=texture2D(uSkin,uv).a*(1.0-texture2D(uMask,uv).a);
+  vec3 c=texture2D(uSource,uv).rgb;
+  float l=dot(c,vec3(0.27,0.65,0.08));
+  return vec2(l*a,a);` : `
+  vec4 v=texture2D(uSource,uv);
+  return fine?v.rg:v.ba;`}
+}
+vec2 blurBand(float stepSize, bool fine){
+  vec2 total=vec2(0.0);
+  float sum=0.0;
+  for(int i=-5;i<=5;i++){
+    float t=float(i)*0.5;
+    float weight=exp(-0.5*t*t);
+    vec2 offset=${horizontal?'vec2(t*stepSize,0.0)':'vec2(0.0,t*stepSize)'};
+    total+=weight*sampleBand(vUv+offset,fine);
+    sum+=weight;
+  }
+  return total/sum;
+}
+void main(){ gl_FragColor=vec4(blurBand(uStep.x,true),blurBand(uStep.y,false)); }`;
+}
 const FS_COLOR=`precision highp float;
-uniform sampler2D uImg, uMask, uIris, uSkin; uniform vec3 uT, uIT; uniform float uAmt, uLift, uIAmt;
+uniform sampler2D uImg, uMask, uIris, uSkin; uniform vec3 uT, uIT; uniform float uAmt, uIAmt; uniform vec2 uOldLift;
+uniform vec3 uTipColor, uHairAxis;
+uniform vec4 uTips;
+uniform sampler2D uBands;
+uniform vec3 uRetouch;
+uniform vec2 uPhotoSize;
+uniform vec4 uRightEye, uLeftEye;
+uniform sampler2D uMouth;
+uniform vec4 uMouthBox; uniform vec2 uLipAB; uniform vec3 uMouthAmt;
 uniform float uSkOn, uSkL, uSkC, uSkR, uSkU, uShow; uniform vec2 uSkAB, uSkMean;
 varying vec2 vUv;`+DYE+`
 float cbrt(float v){ return sign(v)*pow(abs(v), 1.0/3.0); }
@@ -331,18 +395,59 @@ vec3 fromLab(vec3 o){
   l=l*l*l; m=m*m*m; s=s*s*s;
   return vec3(4.0767416621*l-3.3077115913*m+0.2309699292*s, -1.2684380046*l+2.6097574011*m-0.3413193965*s, -0.0041960863*l-0.7034186147*m+1.7076147010*s);
 }
+// Origin on lower lid, axis along the eye, coordinates in eye widths.
+float underEye(vec4 eye){
+  vec2 p=vUv*uPhotoSize-eye.xy;
+  float x=dot(p,eye.zw);
+  float y=dot(p,vec2(-eye.w,eye.z))+0.44*x*x;
+  return (1.0-smoothstep(0.18,0.62,abs(x)))*smoothstep(0.02,0.15,y)*(1.0-smoothstep(0.19,0.51,y));
+}
 void main(){
-  vec3 x=toLin(texture2D(uImg,vUv).rgb);
+  vec3 src=texture2D(uImg,vUv).rgb;
+  vec3 x=toLin(src);
   float ha=texture2D(uMask,vUv).a, sk=texture2D(uSkin,vUv).a*(1.0-ha);
   vec3 r=x;
   if(uSkOn>0.5 && sk>0.0){
     vec3 o=toLab(x); vec2 ab=o.yz;
+    if(uRetouch.x>0.0 || uRetouch.y!=0.0){
+      vec4 bands=texture2D(uBands,vUv);
+      float fine=bands.r/max(0.01,bands.g), coarse=bands.b/max(0.01,bands.a);
+      float detail=dot(src,vec3(0.27,0.65,0.08))-fine;
+      float coverage=smoothstep(0.15,0.65,min(bands.g,bands.a));
+      float middle=fine-coarse;
+      float edge=1.0-smoothstep(0.06,0.18,abs(middle));
+      o.x+=coverage*edge*(uRetouch.y*clamp(detail,-0.09,0.09)-uRetouch.x*middle);
+    }
+    if(uRetouch.z>0.0){
+      float k=uRetouch.z*max(underEye(uRightEye),underEye(uLeftEye));
+      o.x+=k*0.18*(1.0-o.x);
+      ab=mix(ab,uSkMean,0.55*k);
+    }
     ab.x-=uSkR*max(0.0, ab.x-uSkMean.x);
     ab=mix(ab, uSkMean, uSkU);
     ab=ab*uSkC+uSkAB;
     r=mix(x, clamp(fromLab(vec3(pow(max(o.x,0.0),uSkL), ab)),0.0,1.0), sk);
   }
-  r=mix(r, dye(r,uT,uAmt,uLift), ha);
+  if(any(greaterThan(uMouthAmt,vec3(0.0)))){
+    vec2 uv=(vUv-uMouthBox.xy)/uMouthBox.zw;
+    if(all(greaterThanEqual(uv,vec2(0.0))) && all(lessThan(uv,vec2(1.0)))){
+      vec3 mask=texture2D(uMouth,uv).rgb;
+      vec3 o=toLab(r);
+      o.yz=mix(o.yz,uLipAB,mask.r*uMouthAmt.x);
+      o.x+=mask.b*0.16*uMouthAmt.y;
+      float teeth=mask.g*uMouthAmt.z;
+      o.z-=max(o.z,0.0)*0.85*teeth;
+      o.x+=0.32*(1.0-o.x)*teeth;
+      r=clamp(fromLab(o),0.0,1.0);
+    }
+  }
+  vec3 hair=hairDye(r,uT,uAmt,uOldLift.x);
+  if(uTips.w>0.0 && ha>0.0){
+    float g=dot(vec3(vUv,1.0),uHairAxis);
+    float t=uTips.z>0.0 ? smoothstep(uTips.y-uTips.z,uTips.y+uTips.z,g) : step(uTips.y,g);
+    hair=mix(hair,hairDye(r,uTipColor,uTips.x,uOldLift.y),t);
+  }
+  r=mix(r,hair,ha);
   if(uIAmt>0.0) r=mix(r, dye(r,uIT,1.0,0.8), texture2D(uIris,vUv).a*uIAmt);
   if(uShow>0.5) r=mix(r, vec3(0.0,0.9,0.15), 0.5*(uShow>1.5 ? texture2D(uIris,vUv).a : sk));
   gl_FragColor=vec4(toSrgb(r), 1.0);
@@ -370,10 +475,11 @@ void main(){
 }`;
 const VS=`attribute vec2 p; varying vec2 vUv; void main(){ vUv=vec2(p.x+1.0, 1.0-p.y)*0.5; gl_Position=vec4(p,0.0,1.0); }`;
 const VS_FBO=`attribute vec2 p; varying vec2 vUv; void main(){ vUv=vec2(p.x+1.0, p.y+1.0)*0.5; gl_Position=vec4(p,0.0,1.0); }`;
-let gl=null, glC=null, pColor=null, pWarp=null, texImg=null, texMask=null, texIris=null, texSkin=null, skinTexDirty=true, texMid=null, fbo=null;
+let gl=null, glC=null, pColor=null, pWarp=null, texImg=null, texMask=null, texIris=null, texSkin=null, texMouth=null, skinTexDirty=true, texMid=null, fbo=null;
+let blurX, blurY, blurFbo, texTmp, texBands, bandsDirty=true, bandsSize='';
 let colorDirty=true, maskTexDirty=true, irisTexDirty=true, colorErr='';
 function initColor(){
-  colorErr=''; colorDirty=maskTexDirty=irisTexDirty=skinTexDirty=true;
+  colorErr=''; bandsDirty=colorDirty=maskTexDirty=irisTexDirty=skinTexDirty=true;
   if(!glC){
     glC=document.createElement('canvas');
     gl=glC.getContext('webgl',{preserveDrawingBuffer:true,antialias:false,premultipliedAlpha:false});
@@ -383,14 +489,18 @@ function initColor(){
       gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(pr);
       if(!gl.getProgramParameter(pr,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
       const u={pr}; for(const n of names) u[n]=gl.getUniformLocation(pr,n); u.loc=gl.getAttribLocation(pr,'p'); return u; };
-    pColor=prog(VS_FBO,FS_COLOR,['uImg','uMask','uIris','uSkin','uT','uIT','uAmt','uLift','uIAmt','uSkOn','uSkL','uSkC','uSkR','uSkU','uShow','uSkAB','uSkMean']);
+    pColor=prog(VS_FBO,FS_COLOR,['uTipColor','uHairAxis','uTips','uBands','uRetouch','uPhotoSize','uRightEye','uLeftEye','uImg','uMask','uIris','uSkin','uMouth','uMouthBox','uLipAB','uMouthAmt','uT','uIT','uAmt','uOldLift','uIAmt','uSkOn','uSkL','uSkC','uSkR','uSkU','uShow','uSkAB','uSkMean']);
     pWarp=prog(VS,FS_WARP,['uSrc','uSize','uBox','uN','uC','uA','uTr']);
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
     const tex=filter=>{ const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t);
       for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,filter],[gl.TEXTURE_MAG_FILTER,filter],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v);
       return t; };
-    texImg=tex(gl.NEAREST); texMask=tex(gl.NEAREST); texIris=tex(gl.NEAREST); texSkin=tex(gl.NEAREST); texMid=tex(gl.LINEAR);
+    texImg=tex(gl.NEAREST); texMask=tex(gl.NEAREST); texIris=tex(gl.NEAREST); texSkin=tex(gl.NEAREST); texMouth=tex(gl.NEAREST); texMid=tex(gl.LINEAR);
+    blurX=prog(VS_FBO,blurShader(true),['uSource','uSkin','uMask','uStep']);
+    blurY=prog(VS_FBO,blurShader(false),['uSource','uStep']);
+    texTmp=tex(gl.LINEAR); texBands=tex(gl.LINEAR);
+    blurFbo=gl.createFramebuffer();
     fbo=gl.createFramebuffer();
   }
   const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
@@ -411,6 +521,35 @@ function maskChanged(name='hair'){
   colorDirty=true;
 }
 function hsv(h,s){ const f=n=>{ const k=(n+h/60)%6; return 1-s*Math.max(0,Math.min(k,4-k,1)); }; return [f(5),f(3),f(1)]; }
+// Project the hair mask onto the face vertical. Only the two ends of each
+// row can be extrema. Cache the UV transform until the mask or landmarks change.
+function hairAxis(layer,points){
+  if(layer.axis && layer.axisFace===points) return layer.axis;
+  let vx=0, vy=1;
+  if(points){
+    const dx=points[473][0]-points[468][0], dy=points[473][1]-points[468][1];
+    const d=Math.hypot(dx,dy);
+    if(d>0){ vx=-dy/d; vy=dx/d; }
+  }
+  let lo=Infinity, hi=-Infinity;
+  for(let y=0;y<H;y++){
+    const row=y*W;
+    let a=0, b=W-1;
+    while(a<W && layer.A[row+a]<32) a++;
+    if(a===W) continue;
+    while(b>a && layer.A[row+b]<32) b--;
+    const left=(a+0.5)*vx+(y+0.5)*vy, right=left+(b-a)*vx;
+    lo=Math.min(lo,left,right); hi=Math.max(hi,left,right);
+  }
+  if(hi<=lo){ lo=0; hi=H; vx=0; vy=1; }
+  // Keep the transition usable even when the haircut ends above the forehead.
+  const forehead=points?points[10][0]*vx+points[10][1]*vy:lo;
+  const root=forehead>lo && forehead<lo+0.7*(hi-lo)?forehead:lo;
+  const span=Math.max(1,hi-root);
+  layer.axisFace=points;
+  layer.axis=[W*vx/span,H*vy/span,-root/span];
+  return layer.axis;
+}
 function dyeColor(h,k){  // dye transmission (linear), brightest channel = 1
   const lin=c=>c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);
   const dens=0.4+1.2*k, t=hsv(h,0.9).map(c=>Math.pow(Math.max(lin(c),0.02),dens)), m=Math.max(...t);
@@ -423,18 +562,56 @@ function upload(unit,t,src){
 }
 function bindQuad(u){ gl.useProgram(u.pr); gl.enableVertexAttribArray(u.loc); gl.vertexAttribPointer(u.loc,2,gl.FLOAT,false,0,0); }
 let warpOn=false;   // liquify shown (face view and export)
+function prepareBands(){
+  const w=Math.ceil(W/2), h=Math.ceil(H/2);
+  if(bandsSize!==w+'x'+h){
+    for(const [unit,texture] of [[6,texTmp],[7,texBands]]){
+      gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    }
+    bandsSize=w+'x'+h;
+  }
+  const iod=face?Math.hypot(face[473][0]-face[468][0],face[473][1]-face[468][1]):Math.min(W,H)*0.22;
+  const fine=Math.max(1.2,iod*0.006), coarse=Math.max(4,iod*0.028);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,blurFbo);
+  gl.viewport(0,0,w,h);
+  for(const [pass,target,source,length] of [[blurX,texTmp,0,W],[blurY,texBands,6,H]]){
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,target,0);
+    bindQuad(pass);
+    gl.uniform1i(pass.uSource,source);
+    if(pass===blurX){ gl.uniform1i(pass.uSkin,4); gl.uniform1i(pass.uMask,1); }
+    gl.uniform2f(pass.uStep,fine/length,coarse/length);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  }
+  bandsDirty=false;
+}
 function renderColor(exporting=false){
   if(!gl || colorErr) return false;
+  if(maskTexDirty || skinTexDirty) bandsDirty=true;
   if(maskTexDirty){ upload(1,texMask,layers.hair?.c); maskTexDirty=false; }
   if(irisTexDirty){ upload(2,texIris,layers.iris?.c); irisTexDirty=false; }
   if(skinTexDirty){ upload(4,texSkin,layers.skin?.c); skinTexDirty=false; }
   if(colorDirty){
+    if(bandsDirty && layers.skin && (sk.smooth || sk.detail)) prepareBands();
     gl.viewport(0,0,W,H);
     gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
     bindQuad(pColor);
     gl.uniform1i(pColor.uImg,0); gl.uniform1i(pColor.uMask,1); gl.uniform1i(pColor.uIris,2);
-    gl.uniform3fv(pColor.uT,dyeColor(hue,amt)); gl.uniform1f(pColor.uAmt,Math.min(1,1.6*amt)); gl.uniform1f(pColor.uLift,lift);
+    gl.uniform2f(pColor.uOldLift,roots.oldLift??-1,tips.oldLift??-1);
+    gl.uniform3fv(pColor.uT,roots.oldLift==null?hairRGB(roots):dyeColor(roots.hue,roots.amt/100));
+    gl.uniform1f(pColor.uAmt,hairStrength(roots.amt,roots.oldLift));
+    if(tips.enabled && layers.hair){
+      gl.uniform3fv(pColor.uHairAxis,hairAxis(layers.hair,face));
+      gl.uniform3fv(pColor.uTipColor,tips.oldLift==null?hairRGB(tips,'2'):dyeColor(tips.hue2,tips.amt2/100));
+      gl.uniform4f(pColor.uTips,hairStrength(tips.amt2,tips.oldLift),tips.transition/100,tips.feather/200,1);
+    }else gl.uniform4f(pColor.uTips,0,0,0,0);
     gl.uniform1i(pColor.uSkin,4); skinUniforms(exporting);
+    gl.uniform1i(pColor.uMouth,5);
+    gl.uniform4fv(pColor.uMouthBox,mouthBox || [0,0,1,1]);
+    const [,a,b]=lab(...hsv(mouth.hue,0.85).map(v=>255*v));
+    gl.uniform2f(pColor.uLipAB,a*0.75,b*0.75);
+    if(mouthBox) gl.uniform3f(pColor.uMouthAmt,mouth.amount/100,mouth.gloss/100,mouth.teeth/100);
+    else gl.uniform3f(pColor.uMouthAmt,0,0,0);
     gl.uniform3fv(pColor.uIT,dyeColor(fv.irisHue,fv.irisAmt/100)); gl.uniform1f(pColor.uIAmt,layers.iris?Math.min(1,1.6*fv.irisAmt/100):0);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
@@ -850,9 +1027,9 @@ async function runFace(){
     const j=await r.json();
     if(f!==file) return;
     if(j.w!==W || j.h!==H) throw new Error('Punti del viso non allineati all\'immagine.');
-    face=j.points; buildIris();
+    face=j.points; buildIris(); buildMouth(); bandsDirty=colorDirty=true;
   }catch(e){ if(f===file) faceErr=e.message||'Errore'; }
-  if(f===file){ buildFacePanel(); buildSkin(); if(view==='face'&&faceErr) setErr(faceErr); if(view==='face'&&face) fitFace(); draw(); updButtons(); }
+  if(f===file){ buildFacePanel(); buildSkin(); if((view==='face'||(view==='color'&&cTab==='mouth'))&&faceErr) setErr(faceErr); if(view==='face'&&face) fitFace(); draw(); updButtons(); }
 }
 function sideKeys(k){ return !SIDED.has(k) ? [k] : fSide==='both' ? [k+'L',k+'R'] : [k+(fSide==='left'?'R':'L')]; }
 function buildFacePanel(){
@@ -882,11 +1059,68 @@ function buildFacePanel(){
 }
 function tintHue(){ const e=$('ihue'); if(!e) return; const [r,g,b]=hsv(fv.irisHue,0.9).map(c=>Math.round(c*255)); e.style.setProperty('--c',`rgb(${r},${g},${b})`); }
 
+/* Mouth texture cropped to the lips. R = lip coverage, G = teeth, B = local highlights. */
+const LIPS=[61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146];
+const INNER_LIPS=[78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,191];
+const MOUTH_DEF=[['hue','Tonalità',0,359],['amount','Intensità',0,100],['gloss','Lucido',0,100],['teeth','Denti',0,100]];
+const emptyMouth=()=>({hue:0,amount:0,gloss:0,teeth:0});
+let mouth=emptyMouth(), mouthBox=null;
+function buildMouth(){
+  if(!face || !gl || colorErr) return;
+  const distance=(i,j)=>Math.hypot(face[i][0]-face[j][0],face[i][1]-face[j][1]);
+  const iod=distance(473,468), feather=Math.max(0.6,iod*0.009), pad=Math.ceil(4*feather);
+  const xs=LIPS.map(i=>face[i][0]), ys=LIPS.map(i=>face[i][1]);
+  const x=Math.max(0,Math.floor(Math.min(...xs))-pad), y=Math.max(0,Math.floor(Math.min(...ys))-pad);
+  const w=Math.min(W,Math.ceil(Math.max(...xs))+pad)-x, h=Math.min(H,Math.ceil(Math.max(...ys))+pad)-y;
+  if(w<=0 || h<=0) return;
+  const canvas=()=>{
+    const c=document.createElement('canvas'); c.width=w; c.height=h;
+    return c.getContext('2d',{willReadFrequently:true});
+  };
+  const g=canvas(), mean=canvas();
+  g.drawImage(img,-x,-y);
+  const out=g.getImageData(0,0,w,h), pixels=out.data;
+  const path=ring=>{
+    const p=new Path2D();
+    for(const i of ring) p.lineTo(face[i][0]-x,face[i][1]-y);
+    p.closePath(); return p;
+  };
+  const inner=path(INNER_LIPS), lips=path(LIPS);
+  lips.addPath(inner);
+  g.fillStyle='black'; g.fillRect(0,0,w,h);
+  g.filter=`blur(${feather}px)`;
+  g.fillStyle='red'; g.fill(lips,'evenodd');
+  if(distance(13,14)>Math.max(1,0.018*iod)){
+    g.globalCompositeOperation='lighter'; g.fillStyle='lime'; g.fill(inner);
+  }
+  const mask=g.getImageData(0,0,w,h), m=mask.data;
+  const light=new Float32Array(w*h);
+  const ramp=(v,lo,hi)=>Math.max(0,Math.min(1,(v-lo)/(hi-lo)));
+  for(let i=0;i<pixels.length;i+=4){
+    const [l,a,b]=lab(pixels[i],pixels[i+1],pixels[i+2]);
+    light[i/4]=l;
+    pixels[i]=m[i];
+    pixels[i+1]=m[i+1]*ramp(l,0.55,0.77)*(1-ramp(Math.hypot(a,b),0.045,0.115));
+    m[i]=m[i+1]=m[i+2]=255*l; m[i+3]=pixels[i];
+  }
+  // Blur with lip coverage as alpha so skin and the dark mouth do not create false highlights.
+  g.putImageData(mask,0,0);
+  mean.filter=`blur(${Math.max(1,0.035*iod)}px)`; mean.drawImage(g.canvas,0,0);
+  const local=mean.getImageData(0,0,w,h).data;
+  for(let i=0;i<pixels.length;i+=4){
+    pixels[i+2]=pixels[i]*ramp(light[i/4]-local[i]/255,0.015,0.18);
+    pixels[i+3]=255;
+  }
+  upload(5,texMouth,out);
+  mouthBox=[x/W,y/H,w/W,h/H]; colorDirty=true;
+}
+
 /* ---------- skin ----------
    Mask from /skin (Selfie Multiclass body + face skin); eyes, brows and lips cut out with the
    face landmarks; hair taken out in the shader with the edited hair mask. */
 let skinBm=null, skinErr='', skinMean=[0.03,0.03], skinShow=false, cTab='hair';
-const SKIN_DEF=[['lum','Luminosità'],['temp','Temperatura'],['tint','Tinta'],['sat','Saturazione'],['red','Rossori',0,100],['unif','Uniforma',0,100],['tan','Abbronzatura']];
+const SKIN_DEF=[['lum','Luminosità'],['temp','Temperatura'],['tint','Tinta'],['sat','Saturazione'],['red','Rossori',0,100],['unif','Uniforma',0,100],['tan','Abbronzatura'],
+  ['smooth','Leviga',0,100],['detail','Dettaglio'],['circles','Occhiaie',0,100]];
 let sk={}; function resetSkin(){ for(const [k] of SKIN_DEF) sk[k]=0; } resetSkin();
 async function runSkin(){
   const f=file; skinBm=null; delete layers.skin; skinErr=''; skinTexDirty=colorDirty=true;
@@ -911,7 +1145,7 @@ function buildSkin(){
   if(face){   // eyes, brows, lips are not skin
     const iod=Math.hypot(face[473][0]-face[468][0],face[473][1]-face[468][1]);
     const polys=[EYE.R.ring,EYE.L.ring,[70,63,105,66,107,55,65,52,53,46],[300,293,334,296,336,285,295,282,283,276],
-                 [61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146]];
+                 LIPS];
     g.save(); g.globalCompositeOperation='destination-out'; g.filter=`blur(${Math.max(1,0.025*iod)}px)`;
     g.fillStyle=g.strokeStyle='#000'; g.lineJoin='round'; g.lineWidth=Math.max(2,0.05*iod);
     for(const P of polys){ g.beginPath(); P.forEach((i,j)=>j?g.lineTo(face[i][0],face[i][1]):g.moveTo(face[i][0],face[i][1])); g.closePath(); g.fill(); g.stroke(); }
@@ -944,6 +1178,16 @@ function skinStats(){  // mean skin colour (Oklab a, b), hair left out, on a 512
 function skinActive(){ return skinShow || SKIN_DEF.some(([k])=>sk[k]); }
 function skinUniforms(exporting){
   const x=k=>sk[k]/100, t=x('tan');
+  gl.uniform1i(pColor.uBands,bandsSize?7:0);
+  gl.uniform3f(pColor.uRetouch,0.88*x('smooth'),0.65*x('detail'),face?x('circles'):0);
+  if(face && sk.circles){
+    gl.uniform2f(pColor.uPhotoSize,W,H);
+    for(const [eye,loc] of [[EYE.R,pColor.uRightEye],[EYE.L,pColor.uLeftEye]]){
+      const a=face[eye.ring[0]], b=face[eye.ring[8]], dx=b[0]-a[0], dy=b[1]-a[1];
+      const width2=Math.max(1,dx*dx+dy*dy);
+      gl.uniform4f(loc,face[eye.lo][0],face[eye.lo][1],dx/width2,dy/width2);
+    }
+  }
   gl.uniform1f(pColor.uSkOn, layers.skin && skinActive() ? 1 : 0);
   const showSkin=layers.skin && skinShow && view==='color' && cTab==='skin';
   const showIris=layers.iris && irisShow && view==='face' && fTab==='iris' && !irisHandlesOn;
@@ -958,18 +1202,29 @@ function skinUniforms(exporting){
 function toggleSkinShow(){ skinShow=!skinShow; $('skinShow').classList.toggle('on',skinShow); colorDirty=true; draw(); }
 function setCTab(t){
   cTab=t; document.querySelectorAll('[data-ctab]').forEach(b=>b.classList.toggle('sel',b.dataset.ctab===t));
+  $('twoTone').classList.toggle('hide',t!=='hair');
   $('chair').classList.toggle('hide',t!=='hair'); $('cskin').classList.toggle('hide',t!=='skin'); $('skinShow').classList.toggle('hide',t!=='skin');
-  setErr(t==='skin'&&skinErr?skinErr:''); colorDirty=true; draw();
+  $('cmouth').classList.toggle('hide',t!=='mouth'); setCursor();
+  setErr(t==='skin'?skinErr:t==='mouth'?faceErr:''); colorDirty=true; draw();
 }
-function buildSkinPanel(){
-  const p=$('cskin');
-  p.innerHTML=SKIN_DEF.map(([k,t,lo,hi])=>`<label class="fctl" title="Doppio clic: 0">${t}<input type="range" data-sk="${k}" min="${lo??-100}" max="${hi??100}" value="${sk[k]}"><span class="val">${sk[k]}</span></label>`).join('')
-    +'<div class="frow" style="justify-content:flex-end"><button class="ic" id="skReset" title="Azzera"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></div>';
+function buildColorPanels(){
+  buildColorPanel('cskin',SKIN_DEF,sk,'skReset',resetSkin);
+  buildColorPanel('cmouth',MOUTH_DEF,mouth,'mouthReset',()=>Object.assign(mouth,emptyMouth()));
+}
+function buildColorPanel(id,defs,values,resetId,reset){
+  const p=$(id);
+  p.innerHTML=defs.map(([k,t,lo,hi])=>`<label class="fctl" title="Doppio clic: 0">${t}<input type="range" data-sk="${k}"${k==='hue'?' id="mhue"':''} min="${lo??-100}" max="${hi??100}" value="${values[k]}"><span class="val">${values[k]}</span></label>`).join('')
+    +'<div class="frow" style="justify-content:flex-end"><button class="ic" id="'+resetId+'" title="Azzera"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></div>';
   p.querySelectorAll('input[data-sk]').forEach(el=>{
     const k=el.dataset.sk, v=el.nextElementSibling;
-    bindSlider(el,n=>{ sk[k]=n; v.textContent=n; colorDirty=true; draw(); });
+    const update=()=>{
+      v.textContent=values[k]+(k==='hue'?'°':id==='cmouth'?'%':'');
+      if(k==='hue') el.style.setProperty('--c',`rgb(${hsv(values[k],0.9).map(c=>Math.round(c*255))})`);
+    };
+    update();
+    bindSlider(el,n=>{ values[k]=n; update(); colorDirty=true; draw(); });
   });
-  $('skReset').onclick=()=>{ const before=editState(); resetSkin(); recordEdit(before); buildSkinPanel(); colorDirty=true; draw(); };
+  $(resetId).onclick=()=>{ const before=editState(); reset(); recordEdit(before); buildColorPanels(); colorDirty=true; draw(); };
 }
 document.querySelectorAll('[data-ctab]').forEach(b=>b.onclick=()=>setCTab(b.dataset.ctab));
 $('skinShow').onclick=toggleSkinShow;
@@ -1023,6 +1278,7 @@ function flush(){
   maskChanged(layer.name);
 }
 function readAlpha(layer,x,y,w,h){
+  if(layer.name==='hair'){ layer.axis=null; colorDirty=true; }
   const d=layer.ctx.getImageData(x,y,w,h).data;
   for(let j=0,p=3;j<h;j++) for(let i=0,bi=(y+j)*W+x;i<w;i++,bi++,p+=4) layer.A[bi]=d[p];
 }
@@ -1135,7 +1391,7 @@ function irisValues(){
   return iris;
 }
 function editState(){
-  return {kind:'state',fv:{...fv},sk:{...sk},hair:{hue,amt,lift},iris:irisValues()};
+  return {kind:'state',fv:{...fv},sk:{...sk},mouth:{...mouth},hair:{...roots,tips:{...tips}},iris:irisValues()};
 }
 function undoCost(entry){
   return entry.kind==='mask' ? entry.d.data.byteLength : 4096;
@@ -1183,13 +1439,13 @@ function doUndo(){
   const u=undo.pop(); if(!u) return;
   undoBytes-=undoCost(u);
   if(u.kind==='state'){
-    fv=u.fv; sk=u.sk;
-    setHue(u.hair.hue); setAmt(u.hair.amt); setLift(u.hair.lift);
+    fv=u.fv; sk=u.sk; mouth=u.mouth;
+    restoreHair(u.hair);
     if(u.iris && irisGeom && JSON.stringify(u.iris)!==JSON.stringify(irisValues())){
       for(const S of ['R','L']) Object.assign(irisGeom[S],u.iris[S]);
       paintIris();
     }
-    buildFacePanel(); buildSkinPanel(); touch(); colorDirty=true; updButtons(); draw(); return;
+    buildFacePanel(); buildColorPanels(); touch(); colorDirty=true; updButtons(); draw(); return;
   }
   const layer=layers[u.layer];
   layer.modified=u.modified;
@@ -1227,13 +1483,46 @@ function setView(v){
   }
   warpOn=v==='face'; colorDirty=true; setCursor();
   if((v==='color'||v==='face') && colorErr) setErr(colorErr);
-  else if(v==='face' && faceErr) setErr(faceErr);
+  else if((v==='face'||(v==='color'&&cTab==='mouth')) && faceErr) setErr(faceErr);
   draw();
 }
-function setHue(v){ hue=((Math.round(v)%360)+360)%360; $('hue').value=hue; $('hueV').textContent=hue+'°';
-  const [r,g,b]=hsv(hue,0.9).map(c=>Math.round(c*255)); $('hue').style.setProperty('--c',`rgb(${r},${g},${b})`); colorDirty=true; draw(); }
-function setAmt(v){ amt=Math.max(0,Math.min(1,v)); $('amt').value=Math.round(amt*100); $('amtV').textContent=Math.round(amt*100)+'%'; colorDirty=true; draw(); }
-function setLift(v){ lift=Math.max(0,Math.min(1,v)); $('lift').value=Math.round(lift*100); $('liftV').textContent=Math.round(lift*100)+'%'; colorDirty=true; draw(); }
+// HSL lightness 0..1 maps to the signed slider. Preserve fractional
+// coordinates so converting an arbitrary HEX to sliders and back is lossless.
+function hairRGB(t,s=''){
+  const l=(t['light'+s]+100)/200, a=Math.min(l,1-l)*t['sat'+s]/100;
+  return hsv(t['hue'+s],1).map(c=>l+a*(2*c-1));
+}
+function hairHex(t,s){
+  return '#'+hairRGB(t,s).map(c=>Math.round(255*c).toString(16).padStart(2,'0')).join('');
+}
+function hairStrength(amount,oldLift){
+  return oldLift==null?amount/100:Math.min(1,1.6*amount/100);
+}
+function pickHair(t,s,hex){
+  const [r,g,b]=hex.slice(1).match(/../g).map(v=>parseInt(v,16)/255);
+  const hi=Math.max(r,g,b), lo=Math.min(r,g,b), d=hi-lo, l=(hi+lo)/2;
+  if(d){
+    const h=hi===r?(g-b)/d:hi===g?(b-r)/d+2:(r-g)/d+4;
+    t['hue'+s]=(60*h+360)%360;
+  }
+  t['sat'+s]=d?100*d/(1-Math.abs(2*l-1)):0;
+  t['light'+s]=200*l-100;
+  if(!t['amt'+s]) t['amt'+s]=100;
+  delete t.oldLift;
+}
+function restoreHair({tips:ends,...base}){
+  roots={...defaultRoots,...base};
+  tips={...defaultTips,...ends};
+  // Legacy files used a shared lift even when the colour intensity was zero.
+  if(base.lift!=null && base.sat==null){
+    roots.amt=base.amt*100;
+    roots.light=base.lift*100;
+    if(base.amt || base.lift) roots.oldLift=base.lift;
+    if(ends){ tips.light2=roots.light; tips.oldLift=base.lift; }
+    delete roots.lift;
+  }
+  syncHair();
+}
 function setCursor(){ cv.className = !img ? '' : (spaceDown||pan) ? 'pan' : activeLayer() ? 'brush' : ''; }
 function updButtons(){ $('undo').disabled=!undo.length; $('save').disabled=$('saveP').disabled=!layers.hair||busy; $('saveC').disabled=!(layers.hair||face)||busy; }
 $('size').oninput=e=>setSize(slider2s(+e.target.value));
@@ -1245,9 +1534,67 @@ $('vOver').onclick=()=>setView('over');
 $('vMask').onclick=()=>setView('mask');
 $('vColor').onclick=()=>setView('color');
 $('vFace').onclick=()=>setView('face');
-bindSlider($('hue'),setHue);
-bindSlider($('amt'),v=>setAmt(v/100));
-bindSlider($('lift'),v=>setLift(v/100));
+const hairControls=[['hue','Tonalità',0,359],['sat','Saturazione',0,100],
+  ['light','Luminosità',-100,100],['amt','Intensità',0,100]];
+function syncHair(){
+  $('twoTone').classList.toggle('on',tips.enabled);
+  $('twoTone').setAttribute('aria-pressed',String(tips.enabled));
+  $('tips').classList.toggle('hide',!tips.enabled);
+  for(const [t,s] of [[roots,''],[tips,'2']]){
+    const hex=hairHex(t,s);
+    $('pick'+s).value=hex;
+    $('hex'+s).value=hex.toUpperCase();
+    $('hue'+s).style.setProperty('--c',hex);
+  }
+  for(const el of $('chair').querySelectorAll('input[type=range]')){
+    const t=el.closest('#tips')?tips:roots;
+    el.value=Math.round(t[el.id]);
+    el.nextElementSibling.textContent=el.value+(el.id.startsWith('hue')?'°':el.id.startsWith('light')?'':'%');
+  }
+  colorDirty=true;
+}
+function buildHairControls(id,s){
+  const label=s?'Colore 2':'Colore';
+  $(id).innerHTML=`<div class="swatch"><label for="pick${s}">${label}</label>
+    <input type="color" id="pick${s}" title="Scegli colore">
+    <input type="text" id="hex${s}" aria-label="${label} HEX" title="HEX" maxlength="7" spellcheck="false"></div>`
+    +hairControls.map(([k,name,min,max])=>`<label class="fctl" title="Doppio clic: 0">${name}${s?' 2':''}
+      <input type="range" id="${k+s}" min="${min}" max="${max}"><span class="val"></span></label>`).join('');
+  const picker=$('pick'+s), field=$('hex'+s);
+  const apply=hex=>{ pickHair(s?tips:roots,s,hex); syncHair(); touch(); draw(); };
+  let before=null;
+  picker.oninput=()=>{ before??=editState(); apply(picker.value); };
+  picker.onchange=()=>{
+    if(!before){ before=editState(); apply(picker.value); }
+    recordEdit(before); before=null; picker.blur();
+  };
+  field.onfocus=()=>field.select();
+  field.onchange=()=>{
+    const hex=field.value.trim().replace(/^#/,'');
+    if(!/^[a-f0-9]{6}$/i.test(hex)){ field.value=hairHex(s?tips:roots,s).toUpperCase(); return; }
+    const start=editState(); apply('#'+hex); recordEdit(start);
+  };
+  field.onkeydown=e=>{
+    e.stopPropagation();
+    if(e.key==='Escape') field.value=hairHex(s?tips:roots,s).toUpperCase();
+    if(e.key==='Enter'||e.key==='Escape') field.blur();
+  };
+}
+buildHairControls('roots',''); buildHairControls('ends','2');
+$('twoTone').onclick=()=>{
+  const before=editState();
+  tips.enabled=!tips.enabled; syncHair();
+  recordEdit(before); draw();
+};
+for(const el of $('chair').querySelectorAll('input[type=range]')){
+  bindSlider(el,v=>{
+    const t=el.closest('#tips')?tips:roots;
+    t[el.id]=v;
+    if(el.id!=='transition' && el.id!=='feather') delete t.oldLift;
+    syncHair(); draw();
+  });
+}
+syncHair();
 $('vSplit').onclick=toggleSplit;
 $('saveP').onclick=saveProject;
 $('saveC').onclick=saveColor;
@@ -1271,7 +1618,7 @@ document.querySelectorAll('.seg button[data-p]').forEach(b=>b.onclick=()=>{
   runModel();
 });
 // keep keyboard shortcuts working after clicking a control
-document.querySelectorAll('#bar button, #bar input, #cpanel input').forEach(el=>el.addEventListener('pointerup',()=>el.blur()));
+document.querySelectorAll('#bar button, #bar input, #cpanel input[type=range]').forEach(el=>el.addEventListener('pointerup',()=>el.blur()));
 
 addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
@@ -1342,6 +1689,8 @@ async function openFile(f,proj=null){
   layers={}; irisFix=null; skinBm=null; stroke=irisDrag=lastCentre=null; job++;
   strokeC=document.createElement('canvas'); strokeC.width=W; strokeC.height=H; sctx=strokeC.getContext('2d',{willReadFrequently:true});
   initColor();
+  mouthBox=null;
+  if(gl && !colorErr) upload(5,texMouth,null);
   if(proj) applySettings(proj.meta);
   if(proj?.irisFix){
     const {x,y}=proj.meta.irisFix, patch=proj.irisFix;
@@ -1401,7 +1750,7 @@ function applyMask(bm){  // grayscale mask bitmap -> alpha channel of a white la
 const PMAGIC='HMPROJ1\n';
 let projHandle=null;   // file chosen at the first save: later saves overwrite it
 function useFace(points,iris){
-  face=points; faceErr=''; buildIris();
+  face=points; faceErr=''; buildIris(); buildMouth(); bandsDirty=colorDirty=true;
   if(iris) for(const S of ['R','L']) if(iris[S]){ const g=iris[S];
     Object.assign(irisGeom[S],{c:[...g.c],rx:g.rx,ry:g.ry,pc:[...g.pc],prx:g.prx,pry:g.pry}); }
   paintIris(); buildFacePanel(); buildSkin(); updButtons(); draw();
@@ -1409,8 +1758,8 @@ function useFace(points,iris){
 function applySettings(m){
   precise=m.precise?1:0;
   document.querySelectorAll('.seg button[data-p]').forEach(x=>x.classList.toggle('sel',+x.dataset.p===precise));
-  setHue(m.hair.hue); setAmt(m.hair.amt); setLift(m.hair.lift);
-  resetSkin(); Object.assign(sk,m.skin); buildSkinPanel();
+  restoreHair(m.hair);
+  resetSkin(); Object.assign(sk,m.skin); mouth={...emptyMouth(),...m.mouth}; buildColorPanels();
   resetFace(); Object.assign(fv,m.face.values); buildFacePanel();
 }
 function pngBlob(c){
@@ -1433,7 +1782,7 @@ async function saveProject(){
     if(!r.ok) throw new Error(await r.text());
     const mask=await r.blob(), iris=irisValues();
     const meta={app:'HairMask',v:2,name:file.name,type:file.type,w:W,h:H,precise,
-      hair:{hue,amt,lift},skin:{...sk},face:{values:{...fv},points:face,iris},
+      hair:{...roots,tips:{...tips}},skin:{...sk},mouth:{...mouth},face:{values:{...fv},points:face,iris},
       parts:[['image',file.size],['mask',mask.size]]};
     const parts=[file,mask];
     if(layers.skin?.modified){
@@ -1500,5 +1849,5 @@ fetch('/info').then(r=>r.json()).then(c=>{
   const d=$('dev'); d.textContent=c.device==='cuda'?c.name:'CPU'; d.classList.toggle('gpu',c.device==='cuda');
   d.title=`ViTMatte ${c.model} · ${c.size} px`;
 }).catch(()=>{ $('dev').textContent=''; $('dev').title=''; });
-buildFacePanel(); buildSkinPanel(); setSize(size); setHard(hard); setOpac(opac); setHue(hue); setAmt(amt); setLift(lift); setMode('add'); setView('over'); updButtons();
+buildFacePanel(); buildColorPanels(); setSize(size); setHard(hard); setOpac(opac); setMode('add'); setView('over'); updButtons();
 </script></body></html>
