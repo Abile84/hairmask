@@ -103,7 +103,7 @@
   <button class="ic" id="helpB" title="Scorciatoie (F1)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 0c0 1.7-2.5 2-2.5 4M12 17h.01"/></svg></button>
   <span id="err"></span>
   <span id="info"></span>
-  <span id="dev"></span>
+  <span id="dev" title="Caricamento modelli"><span class="mini"></span></span>
   <button id="save" class="primary" disabled title="Ctrl+S">Salva maschera</button>
   <button id="saveC" class="primary" disabled title="Colore e viso (Ctrl+Maiusc+S)">Salva immagine</button>
 </div>
@@ -140,6 +140,7 @@
   <tr><td>Trascina dentro iride / pupilla</td><td>Sposta</td></tr>
   <tr><td>Maiusc + maniglia</td><td>Ellisse proporzionale</td></tr>
   <tr><td>H</td><td>Mostra / nascondi maniglie</td></tr>
+  <tr><td>R / Maiusc+R</td><td>Volto casuale / varia l'attuale</td></tr>
   <tr><td>Doppio clic dentro l'iride</td><td>Iride automatica</td></tr>
   <tr><td>1–9, 0</td><td>Opacità 10–90%, 100%</td></tr>
   <tr><td>Ctrl+Z</td><td>Annulla</td></tr>
@@ -464,6 +465,42 @@ const FACE_DEF={
   shape:{label:'Struttura',ctl:[['faceWidth','Larghezza viso'],['jaw','Mascella'],['cheekbone','Zigomi'],['cheekY','Zigomi altezza'],['cheeks','Guance'],['chinY','Mento altezza'],['chinW','Mento larghezza'],['forehead','Fronte'],['faceSize','Viso intero']]},
 };
 const SIDED=new Set(FACE_DEF.eyes.ctl.map(c=>c[0]));
+/* effect of each liquify slider at ±100: scale factor - 1, rotation in radians, move in units of
+   the iris distance. FACE_GAIN_V1: the first, much wider ranges (projects v1 are converted). */
+const FACE_GAIN={eyeSize:0.25,eyeOpen:0.30,eyeWidth:0.20,eyeTilt:0.15,eyeY:0.06,eyeDist:0.06,browY:0.08,browTilt:0.08,irisSize:0.20,
+  noseSize:0.20,noseWidth:0.25,noseY:0.06,noseLen:0.05,noseTip:0.25,noseBridge:0.30,nostril:0.30,
+  smile:0.05,mouthSize:0.20,mouthWidth:0.20,mouthH:0.30,lipUp:0.03,lipLow:0.03,mouthY:0.05,philtrum:0.03,
+  faceWidth:0.07,jaw:0.07,cheekbone:0.05,cheekY:0.05,cheeks:0.15,chinY:0.08,chinW:0.25,forehead:0.08,faceSize:0.10};
+const FACE_GAIN_V1={eyeSize:0.8,eyeOpen:1.0,eyeWidth:0.7,eyeTilt:0.6,eyeY:0.22,eyeDist:0.22,browY:0.25,browTilt:0.25,irisSize:0.6,
+  noseSize:0.6,noseWidth:0.8,noseY:0.18,noseLen:0.16,noseTip:0.8,noseBridge:1.0,nostril:0.9,
+  smile:0.16,mouthSize:0.6,mouthWidth:0.6,mouthH:0.9,lipUp:0.09,lipLow:0.09,mouthY:0.15,philtrum:0.08,
+  faceWidth:0.22,jaw:0.2,cheekbone:0.16,cheekY:0.14,cheeks:0.5,chinY:0.25,chinW:0.8,forehead:0.25,faceSize:0.35};
+function faceValuesV1(vals){  // v1 project slider values -> same deformation on the new scale (clipped at ±100)
+  const out={};
+  for(const [key,v] of Object.entries(vals)){
+    const b=SIDED.has(key.slice(0,-1)) ? key.slice(0,-1) : key, g=FACE_GAIN_V1[b];
+    out[key]=g ? Math.max(-100,Math.min(100,Math.round(v*g/FACE_GAIN[b]))) : v;
+  }
+  return out;
+}
+/* random face: slight changes of the liquify sliders (iris colour and ellipses untouched).
+   Click: new face from zero; Shift: varies the current one. Sided controls share a base value
+   plus a small natural asymmetry. */
+const RAND_SIGMA=8, RAND_MAX=20, RAND_P=0.6, RAND_ASYM=0.25;
+function gauss(){ let u=0; while(!u) u=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random()); }
+function randomFace(add){
+  if(!face) return;
+  pushFaceUndo();
+  const r=()=>Math.random()<RAND_P ? gauss()*RAND_SIGMA : 0;
+  const lim=v=>Math.round(Math.max(-RAND_MAX,Math.min(RAND_MAX,v)));
+  for(const g of Object.values(FACE_DEF)) for(const [k,,lo] of g.ctl){
+    if(lo!==undefined) continue;
+    if(SIDED.has(k)){ const b=r(); for(const S of ['L','R']) fv[k+S]=lim((add?fv[k+S]:0)+b+(b?gauss()*RAND_ASYM*RAND_SIGMA:0)); }
+    else fv[k]=lim((add?fv[k]:0)+r());
+  }
+  buildFacePanel(); touch(); colorDirty=true; draw();
+}
+function pushFaceUndo(){ undo.push({fv:{...fv}}); updButtons(); }
 let fv={}, fTab='eyes', fSide='both';
 function resetFace(){ fv={irisHue:200,irisAmt:0}; for(const g of Object.values(FACE_DEF)) for(const [k,,lo] of g.ctl) if(lo===undefined){ if(SIDED.has(k)){ fv[k+'L']=0; fv[k+'R']=0; } else fv[k]=0; } }
 resetFace();
@@ -483,55 +520,55 @@ function warpPrims(){
     add(c,r,[a*u[0]*u[0]+b*v[0]*v[0], a*u[0]*u[1]+b*v[0]*v[1], a*u[1]*u[0]+b*v[1]*v[0], a*u[1]*u[1]+b*v[1]*v[1]],[0,0]); };
   const rot=(c,r,th)=>{ if(!th) return; const cs=Math.cos(th)-1, sn=Math.sin(th); add(c,r,[cs,-sn,sn,cs],[0,0]); };
   const move=(c,r,du,dv)=>{ if(!du&&!dv) return; add(c,r,[0,0,0,0],[(du*u[0]+dv*v[0])*d,(du*u[1]+dv*v[1])*d]); };
-  const x=k=>(fv[k]||0)/100;
+  const x=(k,b=k)=>(fv[k]||0)/100*FACE_GAIN[b];   // slider -> effect at ±100 (FACE_GAIN)
   for(const [S,s] of [['R',-1],['L',1]]){
-    const E=EYE[S], ec=mid(...E.c,E.up,E.lo), ew=dist(pt(E.c[0]),pt(E.c[1])), k=n=>x(n+S);
-    scale(ec,1.5*ew,1+0.8*k('eyeSize'),1+0.8*k('eyeSize'));
-    scale(ec,1.4*ew,1,1+1.0*k('eyeOpen'));
-    scale(ec,1.5*ew,1+0.7*k('eyeWidth'),1);
-    rot(ec,1.4*ew,-s*0.6*k('eyeTilt'));
-    move(ec,1.8*ew,0,-0.22*k('eyeY'));
-    move(ec,1.8*ew,s*0.22*k('eyeDist'),0);
+    const E=EYE[S], ec=mid(...E.c,E.up,E.lo), ew=dist(pt(E.c[0]),pt(E.c[1])), k=n=>x(n+S,n);
+    scale(ec,1.5*ew,1+k('eyeSize'),1+k('eyeSize'));
+    scale(ec,1.4*ew,1,1+k('eyeOpen'));
+    scale(ec,1.5*ew,1+k('eyeWidth'),1);
+    rot(ec,1.4*ew,-s*k('eyeTilt'));
+    move(ec,1.8*ew,0,-k('eyeY'));
+    move(ec,1.8*ew,s*k('eyeDist'),0);
     const bc=mid(...E.brow), bw=dist(pt(E.brow[0]),pt(E.brow[4]));
-    move(bc,1.1*bw,0,-0.25*k('browY'));
-    move(pt(E.brow[0]),0.6*bw,0,-0.25*k('browTilt'));
+    move(bc,1.1*bw,0,-k('browY'));
+    move(pt(E.brow[0]),0.6*bw,0,-k('browTilt'));
     const ir=P[E.iris], rr=dist(ir,P[E.iris+1]);
-    scale(ir,2.2*rr,1+0.6*x('irisSize'),1+0.6*x('irisSize'));
+    scale(ir,2.2*rr,1+x('irisSize'),1+x('irisSize'));
   }
   // nose
   const nw=dist(pt(129),pt(358)), nb=mid(129,358), nc=mid(6,2), nl=dist(pt(6),pt(2));
-  scale(nc,1.2*nl,1+0.6*x('noseSize'),1+0.6*x('noseSize'));
-  scale(nb,1.1*nw,1+0.8*x('noseWidth'),1);
-  move(nc,1.1*nl,0,-0.18*x('noseY'));
-  move(mid(1,2),0.8*nw,0,0.16*x('noseLen'));
-  scale(pt(1),0.55*nw,1+0.8*x('noseTip'),1+0.8*x('noseTip'));
-  scale(mid(6,197),0.45*d,1+1.0*x('noseBridge'),1);
-  scale(pt(98),0.35*nw,1+0.9*x('nostril'),1+0.9*x('nostril'));
-  scale(pt(327),0.35*nw,1+0.9*x('nostril'),1+0.9*x('nostril'));
-  // mouth
+  scale(nc,1.2*nl,1+x('noseSize'),1+x('noseSize'));
+  scale(nb,1.1*nw,1+x('noseWidth'),1);
+  move(nc,1.1*nl,0,-x('noseY'));
+  move(mid(1,2),0.8*nw,0,x('noseLen'));
+  scale(pt(1),0.55*nw,1+x('noseTip'),1+x('noseTip'));
+  scale(mid(6,197),0.45*d,1+x('noseBridge'),1);
+  scale(pt(98),0.35*nw,1+x('nostril'),1+x('nostril'));
+  scale(pt(327),0.35*nw,1+x('nostril'),1+x('nostril'));
+  // mouth (smile: corners up, and out by 0.3 of that)
   const mw=dist(pt(61),pt(291)), mc=mid(13,14);
-  move(pt(61),0.5*mw,-0.05*x('smile'),-0.16*x('smile'));
-  move(pt(291),0.5*mw,0.05*x('smile'),-0.16*x('smile'));
-  scale(mc,1.0*mw,1+0.6*x('mouthSize'),1+0.6*x('mouthSize'));
-  scale(mc,1.0*mw,1+0.6*x('mouthWidth'),1);
-  scale(mc,0.9*mw,1,1+0.9*x('mouthH'));
-  move(pt(0),0.45*mw,0,-0.09*x('lipUp'));
-  move(pt(17),0.45*mw,0,0.09*x('lipLow'));
-  move(mc,1.0*mw,0,-0.15*x('mouthY'));
-  move(pt(164),0.3*d,0,0.08*x('philtrum'));
+  move(pt(61),0.5*mw,-0.3*x('smile'),-x('smile'));
+  move(pt(291),0.5*mw,0.3*x('smile'),-x('smile'));
+  scale(mc,1.0*mw,1+x('mouthSize'),1+x('mouthSize'));
+  scale(mc,1.0*mw,1+x('mouthWidth'),1);
+  scale(mc,0.9*mw,1,1+x('mouthH'));
+  move(pt(0),0.45*mw,0,-x('lipUp'));
+  move(pt(17),0.45*mw,0,x('lipLow'));
+  move(mc,1.0*mw,0,-x('mouthY'));
+  move(pt(164),0.3*d,0,x('philtrum'));
   // structure
   for(const [s,side,jaw,cb,ck] of [[-1,132,172,116,205],[1,361,397,345,425]]){
-    move(pt(side),0.85*d,s*0.22*x('faceWidth'),0);
-    move(pt(jaw),0.6*d,s*0.2*x('jaw'),0);
-    move(pt(cb),0.55*d,s*0.16*x('cheekbone'),0);
-    move(pt(cb),0.55*d,0,-0.14*x('cheekY'));
-    scale(pt(ck),0.5*d,1+0.5*x('cheeks'),1+0.5*x('cheeks'));
+    move(pt(side),0.85*d,s*x('faceWidth'),0);
+    move(pt(jaw),0.6*d,s*x('jaw'),0);
+    move(pt(cb),0.55*d,s*x('cheekbone'),0);
+    move(pt(cb),0.55*d,0,-x('cheekY'));
+    scale(pt(ck),0.5*d,1+x('cheeks'),1+x('cheeks'));
   }
-  move(pt(152),0.75*d,0,0.25*x('chinY'));
-  scale(pt(152),0.6*d,1+0.8*x('chinW'),1);
-  move(pt(10),0.9*d,0,-0.25*x('forehead'));
+  move(pt(152),0.75*d,0,x('chinY'));
+  scale(pt(152),0.6*d,1+x('chinW'),1);
+  move(pt(10),0.9*d,0,-x('forehead'));
   const fc=mid(10,152,234,454), fsz=dist(pt(10),pt(152));
-  scale(fc,1.1*fsz,1+0.35*x('faceSize'),1+0.35*x('faceSize'));
+  scale(fc,1.1*fsz,1+x('faceSize'),1+x('faceSize'));
   const n=C.length/4;
   const pad=0.15*d;
   return {n, C:new Float32Array(C), A:new Float32Array(A), T:new Float32Array(T),
@@ -759,7 +796,8 @@ function sideKeys(k){ return !SIDED.has(k) ? [k] : fSide==='both' ? [k+'L',k+'R'
 function buildFacePanel(){
   const p=$('fpanel'), g=FACE_DEF[fTab];
   let h='<div class="frow"><span class="seg">'+Object.entries(FACE_DEF).map(([k,t])=>`<button data-tab="${k}" class="${k===fTab?'sel':''}">${t.label}</button>`).join('')+
-    '</span><button class="ic" id="fReset" title="Azzera tutto"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></div>';
+    `</span><span style="display:flex;gap:6px"><button class="ic" id="fRand" title="Volto casuale (R) · Maiusc: varia l'attuale"${face?'':' disabled'}><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" stroke-width="3"/></svg></button>`+
+    '<button class="ic" id="fReset" title="Azzera tutto"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></span></div>';
   if(fTab==='iris') h+=`<div class="frow"><button class="ic${irisHandlesOn?' on':''}" id="fHandles" title="Maniglie (H)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`;
   if(g.side) h+='<div class="frow"><span class="seg">'+[['both','Entrambi'],['left','Sinistro'],['right','Destro']].map(([k,t])=>`<button data-side="${k}" class="${k===fSide?'sel':''}">${t}</button>`).join('')+'</span></div>';
   for(const [k,t,lo,hi] of g.ctl){
@@ -772,7 +810,8 @@ function buildFacePanel(){
   p.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ fTab=b.dataset.tab; buildFacePanel(); draw(); });
   p.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{ fSide=b.dataset.side; buildFacePanel(); });
   if($('fHandles')) $('fHandles').onclick=toggleIrisHandles;
-  $('fReset').onclick=()=>{ resetFace(); if(irisGeom) resetIrisGeom(); buildFacePanel(); touch(); colorDirty=true; draw(); };
+  $('fRand').onclick=e=>{ randomFace(e.shiftKey); $('fRand')?.blur(); };
+  $('fReset').onclick=()=>{ pushFaceUndo(); resetFace(); if(irisGeom) resetIrisGeom(); buildFacePanel(); touch(); colorDirty=true; draw(); };
   p.querySelectorAll('input[data-k]').forEach(el=>{
     const k=el.dataset.k, sv=el.nextElementSibling, unit=k==='irisHue'?'°':k==='irisAmt'?'%':'';
     const set=v=>{ for(const key of sideKeys(k)) fv[key]=v; el.value=v; sv.textContent=v+unit; touch(); colorDirty=true; draw(); if(k==='irisHue') tintHue(); };
@@ -994,7 +1033,7 @@ function endStroke(){
     const d=alphaImage(x0,y0,x1-x0,y1-y0);
     readAlpha(x0,y0,x1-x0,y1-y0);
     undo.push({x:x0,y:y0,d}); undoBytes+=d.data.length;
-    while(undoBytes>UNDO_BYTES && undo.length>1){ undoBytes-=undo.shift().d.data.length; }
+    while(undoBytes>UNDO_BYTES && undo.length>1){ const o=undo.shift(); if(o.d) undoBytes-=o.d.data.length; }
     dirty=true; skinStats();
   }
   updButtons(); draw();
@@ -1013,6 +1052,9 @@ cv.addEventListener('wheel',e=>{
 
 function doUndo(){
   const u=undo.pop(); if(!u) return;
+  if(u.fv){   // face sliders (random face, reset all)
+    fv=u.fv; buildFacePanel(); touch(); colorDirty=true; updButtons(); draw(); return;
+  }
   undoBytes-=u.d.data.length; mctx.putImageData(u.d,u.x,u.y);
   readAlpha(u.x,u.y,u.d.width,u.d.height); maskChanged(); skinStats();
   dirty=true; updButtons(); draw();
@@ -1114,6 +1156,7 @@ addEventListener('keydown',e=>{
   else if(k==='v') setView('face');
   else if(k==='a' && view==='color' && cTab==='skin') toggleSkinShow();
   else if(k==='h' && view==='face') toggleIrisHandles();
+  else if(k==='r' && view==='face') randomFace(e.shiftKey);
   else if(k==='y') toggleSplit();
   else if(e.code==='BracketLeft'||k==='[') e.shiftKey?setHard(hard-10):setSize(Math.min(size-1,size/1.15));
   else if(e.code==='BracketRight'||k===']') e.shiftKey?setHard(hard+10):setSize(Math.max(size+1,size*1.15));
@@ -1226,7 +1269,7 @@ async function saveProject(){
     if(!r.ok) throw new Error(await r.text());
     const mask=await r.blob(), iris={};
     if(irisGeom) for(const S of ['R','L']){ const g=irisGeom[S]; iris[S]={c:g.c,rx:g.rx,ry:g.ry,pc:g.pc,prx:g.prx,pry:g.pry}; }
-    const meta={app:'HairMask',v:1,name:file.name,type:file.type,w:W,h:H,precise,
+    const meta={app:'HairMask',v:2,name:file.name,type:file.type,w:W,h:H,precise,
       hair:{hue,amt,lift},skin:{...sk},face:{values:{...fv},points:face,iris:irisGeom?iris:null},
       parts:[['image',file.size],['mask',mask.size]]};
     const js=new TextEncoder().encode(JSON.stringify(meta)), len=new Uint8Array(4);
@@ -1245,7 +1288,8 @@ async function openProject(f){
     if(head.byteLength<12 || new TextDecoder().decode(head.slice(0,8))!==PMAGIC) throw new Error('File di progetto non valido.');
     const n=new DataView(head).getUint32(8,true);
     const meta=JSON.parse(new TextDecoder().decode(await f.slice(12,12+n).arrayBuffer()));
-    if(meta.app!=='HairMask' || meta.v!==1) throw new Error('Versione del progetto non supportata.');
+    if(meta.app!=='HairMask' || !(meta.v===1||meta.v===2)) throw new Error('Versione del progetto non supportata.');
+    if(meta.v===1) meta.face.values=faceValuesV1(meta.face.values);   // wider slider ranges of v1
     let o=12+n; const part={};
     for(const [k,size] of meta.parts){ part[k]=f.slice(o,o+size); o+=size; }
     if(o>f.size) throw new Error('Progetto incompleto: il file è troncato.');
@@ -1267,9 +1311,10 @@ async function save(){
   finally{ setBusy(false); }
 }
 
+// /info runs on the model worker after the preload: it answers only when the models are ready
 fetch('/info').then(r=>r.json()).then(c=>{
   const d=$('dev'); d.textContent=c.device==='cuda'?c.name:'CPU'; d.classList.toggle('gpu',c.device==='cuda');
   d.title=`ViTMatte ${c.model} · ${c.size} px`;
-}).catch(()=>{});
+}).catch(()=>{ $('dev').textContent=''; $('dev').title=''; });
 buildFacePanel(); buildSkinPanel(); setSize(size); setHard(hard); setOpac(opac); setHue(hue); setAmt(amt); setLift(lift); setMode('add'); setView('over'); updButtons();
 </script></body></html>
