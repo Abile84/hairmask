@@ -47,7 +47,7 @@ def main():
                 "--user-data-dir=" + profile, f"http://127.0.0.1:{server.server_port}/brush"
             ], stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
             try:
-                if not done.wait(120):
+                if not done.wait(300):
                     raise TimeoutError("Edge did not report a test result")
                 if result[0] != "PASS":
                     raise AssertionError(result[0])

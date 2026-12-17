@@ -1,6 +1,8 @@
 # HairMask — cose da implementare
 
-Stato al 16/12/2026. Fatto finora: maschera capelli (MediaPipe + ViTMatte), pennello con durezza, ricolore di capelli, iridi, incarnato e labbra, lucido e sbiancamento denti, liquify del viso a cursori, ellissi delle iridi, prima/dopo, progetti `.hairmask`, una sola copia attiva, setup aggiornato.
+Stato al 17/12/2026. Motore del trucco e maschere automatiche in prova. Prossimo punto 7B.2.
+
+Fatto finora: maschera capelli (MediaPipe + ViTMatte), pennello con durezza, ricolore di capelli, iridi, incarnato e labbra, lucido e sbiancamento denti, liquify del viso a cursori, ellissi delle iridi, prima/dopo, progetti `.hairmask`, una sola copia attiva, setup aggiornato.
 
 ---
 
@@ -24,6 +26,9 @@ Controllo da fare a fine di ogni punto: la barra non si allarga, nessun pannello
 
 | # | Punto | Peso | Note |
 |---|-------|------|------|
+| 7A | Iridi, angoli degli occhi, proporzioni del viso e pelle | medio | implementato, in prova |
+| 7B.1 | Motore del trucco e maschere facciali | grande | implementato, in prova |
+| 7B.2 | Blush, bronzer e illuminante | medio | prossimo intervento |
 | 1 | ~~Ridurre l'escursione dei cursori del viso~~ | piccolo | fatto |
 | 2 | ~~Pulsante "volto casuale" con micro variazioni~~ | piccolo | fatto (Ctrl+Z annulla) |
 | 3 | ~~Annulla esteso (cursori, ellissi, casuale)~~ | medio | fatto, un passo per gesto |
@@ -159,7 +164,39 @@ Nella scheda Pelle, tutti e tre i controlli rispettano la maschera ritoccata col
 
 - **Leviga** (0..100) attenua le variazioni di luminosità a media scala. Due passate gaussiane WebGL a metà risoluzione calcolano le due sfocature, pesate con la maschera. Le sfocature vengono riutilizzate finché foto e maschere restano invariate.
 - **Dettaglio** (−100..+100) regola la texture fine anche con Leviga a zero. I valori negativi la attenuano, zero la conserva e i valori positivi la accentuano.
-- **Occhiaie** (0..100) schiarisce gradualmente la zona sotto le palpebre inferiori e avvicina il colore alla media della pelle. La zona segue orientamento e dimensione di ciascun occhio. Senza punti del viso il controllo non ha effetto.
+- **Occhiaie** (−100..+100) segue orientamento e dimensione di ciascun occhio. I valori positivi schiariscono la zona sotto le palpebre inferiori e avvicinano il colore alla media della pelle. I valori negativi la scuriscono con una lieve tinta violacea. Senza punti del viso il controllo non ha effetto.
+
+## 7A. Ritocchi prima del make-up
+
+Implementati il 17/12/2026, in prova.
+
+- **Iridi** con protezione dei riflessi, del bordo e della pupilla. Controllare soprattutto la resa sulle iridi molto scure.
+- **Occhi** con altezza indipendente dell'angolo interno ed esterno, anche per lato.
+- **Struttura** con altezza e larghezza globali, lati del viso e tempie.
+- **Pelle** con occhiaie e rossori regolabili in entrambe le direzioni e piccoli nei posizionabili sulla maschera. Per entrambi i cursori, sinistra accentua e destra attenua.
+
+## 7B. Make-up
+
+### 7B.1. Motore del trucco e maschere facciali
+
+In **Colore → Trucco** (T), ogni zona ha un pigmento HEX e un'intensità. Il controllo globale regola l'intero trucco. L'icona dell'occhio (A) mostra la copertura effettiva. Il confronto senza trucco conserva le altre modifiche. Entrambe le anteprime sono escluse dal PNG.
+
+Il modulo `static/makeup.js` prepara le maschere di incarnato, guance, zigomi, tempie, mandibola, naso, palpebre e sopracciglia. Per le labbra riutilizza la maschera della scheda Bocca. I pigmenti si combinano in Oklab prima di applicare il liquify. Il progetto memorizza le regolazioni per zona e i punti del viso da cui ricostruire le maschere.
+
+### Fasi successive
+
+- **7B.2** Blush, bronzer e illuminante con posizione, estensione e sfumatura regolabili.
+- **7B.3** Contouring di zigomi, mandibola e naso.
+- **7B.4** Ombretto e punto luce.
+- **7B.5** Eyeliner e matita.
+- **7B.6** Rossetto avanzato integrato con tinta e lucido della scheda Bocca.
+- **7B.7** Definizione e riempimento delle sopracciglia.
+- **7B.8** Fondotinta e finiture della pelle.
+- **7B.9** Lentiggini e dettagli estetici.
+- **7B.10** Mascara.
+- **7B.11** Preset di trucco trasferibili tra fotografie.
+
+Verificare il posizionamento dopo le deformazioni del viso, l'annullamento, la riapertura del progetto e la corrispondenza tra anteprima ed esportazione.
 
 ---
 

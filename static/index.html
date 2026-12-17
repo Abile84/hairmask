@@ -59,11 +59,12 @@
   #cpanel.on{display:flex;max-height:calc(100vh - 72px);overflow-y:auto}
   #cpanel .frow{display:flex;align-items:center;justify-content:space-between;gap:8px}
   #cpanel .seg button{padding:0 9px}
-  #chair,#roots,#ends,#tips,#cskin,#cmouth{display:flex;flex-direction:column;gap:6px}
+  #chair,#roots,#ends,#tips,#cskin,#cmouth,#cmakeup{display:flex;flex-direction:column;gap:6px}
+  #makeupZone{flex:1;background:#292929;color:#eee;font:inherit;border:1px solid #444;border-radius:6px;height:32px;padding:0 6px}
   .hide{display:none!important}
   #fpanel{position:fixed;left:10px;bottom:62px;display:none;flex-direction:column;gap:6px;padding:10px 12px;width:400px;
           background:#1c1c1ce8;border:1px solid #2c2c2c;border-radius:9px}
-  #fpanel.on{display:flex}
+  #fpanel.on{display:flex;max-height:calc(100vh - 72px);overflow-y:auto}
   #fpanel .frow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
   #fpanel [data-tab]{padding:0 3px}
   #fpanel [data-side]{padding:0 9px}
@@ -130,7 +131,7 @@
 
 <div id="fpanel"></div>
 <div id="cpanel">
-  <div class="frow"><span class="seg"><button data-ctab="hair" class="sel">Capelli</button><button data-ctab="skin">Pelle</button><button data-ctab="mouth">Bocca</button></span>
+  <div class="frow"><span class="seg"><button data-ctab="hair" class="sel">Capelli</button><button data-ctab="skin">Pelle</button><button data-ctab="mouth">Bocca</button><button data-ctab="makeup" title="Trucco (T)">Trucco</button></span>
     <button class="ic" id="twoTone" title="Due toni (radici e punte)" aria-label="Due toni" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 2C10 6 4 11 4 14a8 8 0 0 0 16 0c0-3-6-8-8-12Z"/><path fill="currentColor" d="M4 14a8 8 0 0 0 16 0Z"/></svg></button>
     <button class="ic hide" id="skinShow" title="Mostra area (A)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <div id="chair">
@@ -143,6 +144,17 @@
   </div>
   <div id="cskin" class="hide"></div>
   <div id="cmouth" class="hide"></div>
+  <div id="cmakeup" class="hide">
+    <div class="frow">
+      <select id="makeupZone" aria-label="Zona del trucco"></select>
+      <button class="ic" id="makeupShow" title="Mostra area (A)"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button class="ic" id="makeupBypass" title="Confronta senza trucco"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg></button>
+      <button class="ic" id="makeupReset" title="Azzera tutto il trucco"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 8-8H6M6 1v6h6"/></svg></button>
+    </div>
+    <div class="swatch"><label for="makeupPick">Pigmento</label><input type="color" id="makeupPick"><input type="text" id="makeupHex" aria-label="Colore HEX" maxlength="7" spellcheck="false"></div>
+    <label class="fctl" title="Doppio clic: 0">Intensità zona<input type="range" id="makeupAmount" min="0" max="100"><span class="val"></span></label>
+    <label class="fctl" title="Doppio clic: 0">Trucco totale<input type="range" id="makeupTotal" min="0" max="100"><span class="val"></span></label>
+  </div>
 </div>
 
 <div id="help"><table>
@@ -156,14 +168,15 @@
   <tr><td>Spazio + trascina, tasto centrale</td><td>Sposta</td></tr>
   <tr><td>F</td><td>Adatta</td></tr>
   <tr><td>M</td><td>Sovrapposta / Maschera</td></tr>
-  <tr><td>C / V</td><td>Colore / Viso</td></tr>
-  <tr><td>A</td><td>Pelle / pennello iridi: mostra area</td></tr>
+  <tr><td>C / V / T</td><td>Colore / Viso / Trucco</td></tr>
+  <tr><td>A</td><td>Mostra area di pelle, iridi o trucco</td></tr>
   <tr><td>Y</td><td>Prima / dopo a tendina</td></tr>
   <tr><td>\ tenuto premuto</td><td>Originale</td></tr>
   <tr><td>Doppio clic su un cursore</td><td>Azzera</td></tr>
   <tr><td>Iridi: maniglie blu / bianche</td><td>Bordo iride / pupilla</td></tr>
   <tr><td>Trascina dentro iride / pupilla</td><td>Sposta</td></tr>
   <tr><td>Maiusc + maniglia</td><td>Ellisse proporzionale</td></tr>
+  <tr><td>Pelle / Nei</td><td>Dim regola il diametro, clic destro rimuove</td></tr>
   <tr><td>Colore / Pelle</td><td>Pennello pelle</td></tr>
   <tr><td>H in Iridi</td><td>Maniglie / pennello iridi</td></tr>
   <tr><td>D</td><td>Viso · Proteggi i lineamenti vicini</td></tr>
@@ -177,6 +190,7 @@
   <tr><td>Ctrl+Alt+S</td><td>Salva progetto</td></tr>
 </table></div>
 
+<script src="/static/makeup.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const cv=$('cv'), ctx=cv.getContext('2d');
@@ -193,7 +207,7 @@ function activeLayer(){
   if(!img || busy || showOrig) return null;
   if(view==='face' && fTab==='free' && gl && !colorErr) return freeLayer;
   if(view==='face') return fTab==='iris' && !irisHandlesOn ? layers.iris : null;
-  if(view==='color' && cTab==='mouth') return null;
+  if(inMakeup() || (view==='color' && cTab==='mouth')) return null;
   return layers[view==='color' && cTab==='skin' ? 'skin' : 'hair'];
 }
 let strokeC=null, sctx=null;             // current stroke coverage, grayscale, max of the dabs
@@ -289,7 +303,7 @@ function render(){
     ctx.beginPath(); ctx.arc(ptr.x,ptr.y,r,0,7); ctx.stroke();
     ctx.lineWidth=1.2; ctx.strokeStyle='#fff';
     ctx.beginPath(); ctx.arc(ptr.x,ptr.y,r,0,7); ctx.stroke();
-    if(hard>0 && hard<100 && r>6){
+    if(!moleTool && hard>0 && hard<100 && r>6){
       ctx.setLineDash([3,3]); ctx.strokeStyle='#fffa';
       ctx.beginPath(); ctx.arc(ptr.x,ptr.y,r*hard/100,0,7); ctx.stroke(); ctx.setLineDash([]);
     }
@@ -333,8 +347,7 @@ function updInfo(){
 /* ---------- hair color, iris color, face liquify (WebGL, full resolution) ----------
    Pass 1 (color): dye model in linear light. The hair keeps only its luminance (bleached
    base with all the strand texture), lifted on request, multiplied by the dye transmission
-   like a pigment absorbing light; bright highlights stay partly white. Irises: same model
-   with a fixed lift, inside a ring mask clipped to the eyelids (pupil kept).
+   like a pigment absorbing light; bright highlights stay partly white. Irises: change Oklab chroma with a gentle lift in deep shadows, inside a ring mask clipped to the eyelids (pupil kept).
    Pass 2 (warp): forward displacement D(p) = sum of local affine warps with smooth falloff,
    inverted per pixel by fixed-point iteration q = p - D(q), so large moves stay sharp. */
 const DYE=`
@@ -395,10 +408,10 @@ vec2 blurBand(float stepSize, bool fine){
 void main(){ gl_FragColor=vec4(blurBand(uStep.x,true),blurBand(uStep.y,false)); }`;
 }
 const FS_COLOR=`precision highp float;
-uniform sampler2D uImg, uMask, uIris, uSkin; uniform vec3 uT, uIT; uniform float uAmt, uIAmt; uniform vec2 uOldLift;
+uniform sampler2D uImg, uMask, uIris, uSkin; uniform vec3 uT; uniform vec2 uIT; uniform float uAmt, uIAmt; uniform vec2 uOldLift;
 uniform vec3 uTipColor, uHairAxis;
 uniform vec4 uTips;
-uniform sampler2D uBands;
+uniform sampler2D uBands, uMoles; uniform vec4 uMoleBox;
 uniform vec3 uRetouch;
 uniform vec2 uPhotoSize;
 uniform vec4 uRightEye, uLeftEye;
@@ -418,6 +431,7 @@ vec3 fromLab(vec3 o){
   l=l*l*l; m=m*m*m; s=s*s*s;
   return vec3(4.0767416621*l-3.3077115913*m+0.2309699292*s, -1.2684380046*l+2.6097574011*m-0.3413193965*s, -0.0041960863*l-0.7034186147*m+1.7076147010*s);
 }
+${MAKEUP_SHADER}
 // Origin on lower lid, axis along the eye, coordinates in eye widths.
 float underEye(vec4 eye){
   vec2 p=vUv*uPhotoSize-eye.xy;
@@ -441,15 +455,26 @@ void main(){
       float edge=1.0-smoothstep(0.06,0.18,abs(middle));
       o.x+=coverage*edge*(uRetouch.y*clamp(detail,-0.09,0.09)-uRetouch.x*middle);
     }
-    if(uRetouch.z>0.0){
+    if(uRetouch.z!=0.0){
       float k=uRetouch.z*max(underEye(uRightEye),underEye(uLeftEye));
-      o.x+=k*0.18*(1.0-o.x);
-      ab=mix(ab,uSkMean,0.55*k);
+      if(k>0.0){
+        o.x+=k*0.18*(1.0-o.x);
+        ab=mix(ab,uSkMean,0.55*k);
+      }else{
+        o.x*=1.0+0.19*k;
+        ab+=vec2(-0.008,0.023)*k;
+      }
     }
-    ab.x-=uSkR*max(0.0, ab.x-uSkMean.x);
+    float excess=max(0.0,ab.x-uSkMean.x);
+    ab.x-=uSkR*(uSkR<0.0 ? 0.035+min(excess,0.045) : excess);
     ab=mix(ab, uSkMean, uSkU);
     ab=ab*uSkC+uSkAB;
     r=mix(x, clamp(fromLab(vec3(pow(max(o.x,0.0),uSkL), ab)),0.0,1.0), sk);
+  }
+  if(uMoleBox.z>0.0 && sk>0.0){
+    vec2 uv=(vUv-uMoleBox.xy)/uMoleBox.zw;
+    if(all(greaterThanEqual(uv,vec2(0.0))) && all(lessThan(uv,vec2(1.0))))
+      r*=1.0-vec3(0.76,0.87,0.91)*texture2D(uMoles,uv).a*sk;
   }
   if(any(greaterThan(uMouthAmt,vec3(0.0)))){
     vec2 uv=(vUv-uMouthBox.xy)/uMouthBox.zw;
@@ -464,6 +489,7 @@ void main(){
       r=clamp(fromLab(o),0.0,1.0);
     }
   }
+  r=applyMakeup(r,sk,ha);
   vec3 hair=hairDye(r,uT,uAmt,uOldLift.x);
   if(uTips.w>0.0 && ha>0.0){
     float g=dot(vec3(vUv,1.0),uHairAxis);
@@ -471,7 +497,17 @@ void main(){
     hair=mix(hair,hairDye(r,uTipColor,uTips.x,uOldLift.y),t);
   }
   r=mix(r,hair,ha);
-  if(uIAmt>0.0) r=mix(r, dye(r,uIT,1.0,0.8), texture2D(uIris,vUv).a*uIAmt);
+  float iris=texture2D(uIris,vUv).a*uIAmt;
+  if(iris>0.0){
+    vec3 o=toLab(r);
+    // Keep fine variations in pigment. Fade on specular whites,
+    // including pixels added manually outside the automatic iris mask.
+    float weight=iris*(1.0-smoothstep(0.66,0.88,o.x));
+    o.x+=weight*0.095*(1.0-smoothstep(0.11,0.45,o.x));
+    float chroma=min(0.085,0.115*o.x+0.34*length(o.yz));
+    o.yz=mix(o.yz,uIT*chroma,0.93*weight);
+    r=clamp(fromLab(o),0.0,1.0);
+  }
   if(uShow>0.5) r=mix(r, vec3(0.0,0.9,0.15), 0.5*(uShow>1.5 ? texture2D(uIris,vUv).a : sk));
   gl_FragColor=vec4(toSrgb(r), 1.0);
 }`;
@@ -634,7 +670,7 @@ function initColor(){
       gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(pr);
       if(!gl.getProgramParameter(pr,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
       const u={pr}; for(const n of names) u[n]=gl.getUniformLocation(pr,n); u.loc=gl.getAttribLocation(pr,'p'); return u; };
-    pColor=prog(VS_FBO,FS_COLOR,['uTipColor','uHairAxis','uTips','uBands','uRetouch','uPhotoSize','uRightEye','uLeftEye','uImg','uMask','uIris','uSkin','uMouth','uMouthBox','uLipAB','uMouthAmt','uT','uIT','uAmt','uOldLift','uIAmt','uSkOn','uSkL','uSkC','uSkR','uSkU','uShow','uSkAB','uSkMean']);
+    pColor=prog(VS_FBO,FS_COLOR,['uMakeup','uMakeupBox','uPigments[0]','uPreviewZone','uMoles','uMoleBox','uTipColor','uHairAxis','uTips','uBands','uRetouch','uPhotoSize','uRightEye','uLeftEye','uImg','uMask','uIris','uSkin','uMouth','uMouthBox','uLipAB','uMouthAmt','uT','uIT','uAmt','uOldLift','uIAmt','uSkOn','uSkL','uSkC','uSkR','uSkU','uShow','uSkAB','uSkMean']);
     pWarp=prog(VS,FS_WARP,['uGuard','uGuardMap','uField','uFree','uRegion','uSrc','uSize','uBox','uN','uC','uA','uTr']);
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
@@ -644,6 +680,8 @@ function initColor(){
     floatField=!!(gl.getExtension('OES_texture_float') && gl.getExtension('OES_texture_float_linear'));
     texField=tex(gl.LINEAR); upload(6,texField,null);
     texGuard=tex(gl.LINEAR); upload(0,texGuard,null);
+    texMakeup=tex(gl.LINEAR); upload(3,texMakeup,null);
+    texMoles=tex(gl.NEAREST);
     texImg=tex(gl.NEAREST); texMask=tex(gl.NEAREST); texIris=tex(gl.NEAREST); texSkin=tex(gl.NEAREST); texMouth=tex(gl.NEAREST); texMid=tex(gl.LINEAR);
     blurX=prog(VS_FBO,blurShader(true),['uSource','uSkin','uMask','uStep']);
     blurY=prog(VS_FBO,blurShader(false),['uSource','uStep']);
@@ -754,13 +792,17 @@ function renderColor(exporting=false){
       gl.uniform4f(pColor.uTips,hairStrength(tips.amt2,tips.oldLift),tips.transition/100,tips.feather/200,1);
     }else gl.uniform4f(pColor.uTips,0,0,0,0);
     gl.uniform1i(pColor.uSkin,4); skinUniforms(exporting);
+    bindMakeup(exporting);
     gl.uniform1i(pColor.uMouth,5);
     gl.uniform4fv(pColor.uMouthBox,mouthBox || [0,0,1,1]);
     const [,a,b]=lab(...hsv(mouth.hue,0.85).map(v=>255*v));
     gl.uniform2f(pColor.uLipAB,a*0.75,b*0.75);
     if(mouthBox) gl.uniform3f(pColor.uMouthAmt,mouth.amount/100,mouth.gloss/100,mouth.teeth/100);
     else gl.uniform3f(pColor.uMouthAmt,0,0,0);
-    gl.uniform3fv(pColor.uIT,dyeColor(fv.irisHue,fv.irisAmt/100)); gl.uniform1f(pColor.uIAmt,layers.iris?Math.min(1,1.6*fv.irisAmt/100):0);
+    const [,ia,ib]=lab(...hsv(fv.irisHue,0.85).map(v=>255*v));
+    const magnitude=Math.max(1e-6,Math.hypot(ia,ib));
+    gl.uniform2f(pColor.uIT,ia/magnitude,ib/magnitude);
+    gl.uniform1f(pColor.uIAmt,layers.iris?fv.irisAmt/100:0);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   }
   if(colorDirty || (warpOn && fieldDirty)){
@@ -813,20 +855,20 @@ async function saveColor(){
    d = distance between the iris centers. Side s = -1 image-left eye, +1 image-right. */
 let face=null, faceErr='';
 const FACE_DEF={
-  eyes:{label:'Occhi',side:true,ctl:[['eyeSize','Dimensione'],['eyeOpen','Apertura'],['eyeWidth','Larghezza'],['eyeTilt','Inclinazione'],['eyeY','Altezza'],['eyeDist','Distanza'],['browY','Sopracciglia'],['browTilt','Arco sopracc.']]},
+  eyes:{label:'Occhi',side:true,ctl:[['eyeSize','Dimensione'],['eyeOpen','Apertura'],['eyeWidth','Larghezza'],['eyeInner','Dotto lacrim.'],['eyeOuter','Angolo esterno'],['eyeTilt','Inclinazione'],['eyeY','Altezza'],['eyeDist','Distanza'],['browY','Sopracciglia'],['browTilt','Arco sopracc.']]},
   iris:{label:'Iridi',ctl:[['irisSize','Dimensione'],['irisHue','Tonalità',0,359],['irisAmt','Intensità',0,100]]},
   nose:{label:'Naso',ctl:[['noseSize','Dimensione'],['noseWidth','Larghezza'],['noseY','Altezza'],['noseLen','Lunghezza'],['noseTip','Punta'],['noseBridge','Dorso'],['nostril','Narici']]},
   mouth:{label:'Bocca',ctl:[['smile','Sorriso'],['mouthSize','Dimensione'],['mouthWidth','Larghezza'],['mouthH','Altezza labbra'],['lipUp','Labbro sup.'],['lipLow','Labbro inf.'],['mouthY','Posizione'],['philtrum','Filtro']]},
-  shape:{label:'Struttura',ctl:[['faceWidth','Larghezza viso'],['jaw','Mascella'],['cheekbone','Zigomi'],['cheekY','Zigomi altezza'],['cheeks','Guance'],['chinY','Mento altezza'],['chinW','Mento larghezza'],['forehead','Fronte'],['faceSize','Viso intero']]},
+  shape:{label:'Struttura',ctl:[['faceHeight','Altezza viso'],['faceScaleX','Larghezza viso'],['faceWidth','Lati del viso'],['temples','Tempie'],['jaw','Mascella'],['cheekbone','Zigomi'],['cheekY','Zigomi altezza'],['cheeks','Guance'],['chinY','Mento altezza'],['chinW','Mento larghezza'],['forehead','Fronte'],['faceSize','Viso intero']]},
   free:{label:'Libero',ctl:[]},
 };
 const SIDED=new Set(FACE_DEF.eyes.ctl.map(c=>c[0]));
 /* effect of each liquify slider at ±100: scale factor - 1, rotation in radians, move in units of
    the iris distance. FACE_GAIN_V1: the first, much wider ranges (projects v1 are converted). */
-const FACE_GAIN={eyeSize:0.25,eyeOpen:0.30,eyeWidth:0.20,eyeTilt:0.15,eyeY:0.06,eyeDist:0.06,browY:0.08,browTilt:0.08,irisSize:0.20,
+const FACE_GAIN={eyeSize:0.25,eyeOpen:0.30,eyeWidth:0.20,eyeInner:0.035,eyeOuter:0.045,eyeTilt:0.15,eyeY:0.06,eyeDist:0.06,browY:0.08,browTilt:0.08,irisSize:0.20,
   noseSize:0.20,noseWidth:0.25,noseY:0.06,noseLen:0.05,noseTip:0.25,noseBridge:0.30,nostril:0.30,
   smile:0.05,mouthSize:0.20,mouthWidth:0.20,mouthH:0.30,lipUp:0.03,lipLow:0.03,mouthY:0.05,philtrum:0.03,
-  faceWidth:0.07,jaw:0.07,cheekbone:0.05,cheekY:0.05,cheeks:0.15,chinY:0.08,chinW:0.25,forehead:0.08,faceSize:0.10};
+  faceHeight:0.12,faceScaleX:0.11,temples:0.055,faceWidth:0.07,jaw:0.07,cheekbone:0.05,cheekY:0.05,cheeks:0.15,chinY:0.08,chinW:0.25,forehead:0.08,faceSize:0.10};
 const FACE_GAIN_V1={eyeSize:0.8,eyeOpen:1.0,eyeWidth:0.7,eyeTilt:0.6,eyeY:0.22,eyeDist:0.22,browY:0.25,browTilt:0.25,irisSize:0.6,
   noseSize:0.6,noseWidth:0.8,noseY:0.18,noseLen:0.16,noseTip:0.8,noseBridge:1.0,nostril:0.9,
   smile:0.16,mouthSize:0.6,mouthWidth:0.6,mouthH:0.9,lipUp:0.09,lipLow:0.09,mouthY:0.15,philtrum:0.08,
@@ -951,6 +993,8 @@ function warpPrims(){
     scale(ec,1.5*ew,1+k('eyeSize'),1+k('eyeSize'));
     scale(ec,1.4*ew,1,1+k('eyeOpen'));
     scale(ec,1.5*ew,1+k('eyeWidth'),1);
+    move(pt(E.c[1]),0.44*ew,0,-k('eyeInner'));
+    move(pt(E.c[0]),0.48*ew,0,-k('eyeOuter'));
     rot(ec,1.4*ew,-s*k('eyeTilt'));
     move(ec,1.8*ew,0,-k('eyeY'));
     move(ec,1.8*ew,s*k('eyeDist'),0);
@@ -993,6 +1037,7 @@ function warpPrims(){
   group=5;
   range=100;
   for(const [s,side,jaw,cb,ck] of [[-1,132,172,116,205],[1,361,397,345,425]]){
+    move(pt(s<0?127:356),0.66*d,s*x('temples'),0);
     move(pt(side),0.85*d,s*x('faceWidth'),0);
     move(pt(jaw),0.6*d,s*x('jaw'),0);
     move(pt(cb),0.55*d,s*x('cheekbone'),0);
@@ -1004,7 +1049,7 @@ function warpPrims(){
   move(pt(10),0.9*d,0,-x('forehead'));
   const fc=mid(10,152,234,454), fsz=dist(pt(10),pt(152));
   group=0; // whole-face scaling intentionally moves every feature
-  scale(fc,1.1*fsz,1+x('faceSize'),1+x('faceSize'));
+  scale(fc,1.1*fsz,1+x('faceSize')+x('faceScaleX'),1+x('faceSize')+x('faceHeight'));
   const n=C.length/4;
   const pad=0.15*d;
   return {n, guard:n && fv.protect ? faceGuard(P,d) : null, C:new Float32Array(C), A:new Float32Array(A), T:new Float32Array(T),
@@ -1088,7 +1133,9 @@ function autoPupil(D,G,d){  // where luminance climbs halfway from the darkest t
   const iris=[], dark=[];
   for(let i=0;i<d.length;i++){ if(D.lid[i]<0.5) continue; if(d[i]>0.45&&d[i]<0.8) iris.push(D.L[i]); else if(d[i]<0.2) dark.push(D.L[i]); }
   const li=quant(iris,0.5), lp=quant(dark,0.3);
-  if(!(li-lp>25)) return 0;
+  // In very dark eyes the pupil boundary is often indistinguishable.
+  // Start with an editable central disc so black sensor noise isn't dyed.
+  if(!(li-lp>25)) return li<50 ? 0.39 : 0;
   const thr=lp+0.5*(li-lp), rs=[], r=Math.min(G.rx,G.ry);
   for(let a=0;a<360;a+=15){
     const dx=Math.cos(a*Math.PI/180), dy=Math.sin(a*Math.PI/180);
@@ -1154,6 +1201,12 @@ function paintIris(){
       const di=d[i]; if(di>1+e) continue;
       let m=D.lid[i]*(1-ssf(1-e,1+0.5*e,di));
       if(useScl && di>0.82) m*=1-ssf(lo,hi,D.L[i])*ssf(0.82,0.95,di);
+      // Protect even dim catchlights relative to this eye's median brightness.
+      if(Number.isFinite(li)){
+        const delta=Math.max(14,Math.min(50,0.45*li));
+        m*=1-ssf(li+delta,li+2.3*delta,D.L[i]);
+      }
+      m*=1-0.42*ssf(0.78,1,di);
       if(hasP) m*=ssf(1-ep,1+ep,dp[i]);
       o[4*i]=o[4*i+1]=o[4*i+2]=255; o[4*i+3]=Math.round(m*255);
     }
@@ -1277,7 +1330,7 @@ async function runFace(){
     if(j.w!==W || j.h!==H) throw new Error('Punti del viso non allineati all\'immagine.');
     face=j.points; buildIris(); buildMouth(); bandsDirty=colorDirty=true;
   }catch(e){ if(f===file) faceErr=e.message||'Errore'; }
-  if(f===file){ buildFacePanel(); buildSkin(); if((view==='face'||(view==='color'&&cTab==='mouth'))&&faceErr) setErr(faceErr); if(view==='face'&&face) fitFace(); draw(); updButtons(); }
+  if(f===file){ buildFacePanel(); buildSkin(); if((inMakeup()||view==='face'||(view==='color'&&cTab==='mouth'))&&faceErr) setErr(faceErr); if(view==='face'&&face) fitFace(); draw(); updButtons(); }
 }
 function sideKeys(k){ return !SIDED.has(k) ? [k] : fSide==='both' ? [k+'L',k+'R'] : [k+(fSide==='left'?'R':'L')]; }
 const freeTools={
@@ -1400,9 +1453,68 @@ function buildMouth(){
    Mask from /skin (Selfie Multiclass body + face skin); eyes, brows and lips cut out with the
    face landmarks; hair taken out in the shader with the edited hair mask. */
 let skinBm=null, skinErr='', skinMean=[0.03,0.03], skinShow=false, cTab='hair';
-const SKIN_DEF=[['lum','Luminosità'],['temp','Temperatura'],['tint','Tinta'],['sat','Saturazione'],['red','Rossori',0,100],['unif','Uniforma',0,100],['tan','Abbronzatura'],
-  ['smooth','Leviga',0,100],['detail','Dettaglio'],['circles','Occhiaie',0,100]];
-let sk={}; function resetSkin(){ for(const [k] of SKIN_DEF) sk[k]=0; } resetSkin();
+const SKIN_DEF=[['lum','Luminosità'],['temp','Temperatura'],['tint','Tinta'],['sat','Saturazione'],['red','Rossori'],['unif','Uniforma',0,100],['tan','Abbronzatura'],
+  ['smooth','Leviga',0,100],['detail','Dettaglio'],['circles','Occhiaie']];
+// Immutable point lists are shared by undo snapshots. Cache only the occupied patch.
+let texMoles, cachedMoles, moleBox, moleTool=false, savedBrushSize, savedBrushMode;
+function toggleMoles(){
+  moleTool=!moleTool;
+  if(moleTool){
+    savedBrushSize=size; savedBrushMode=mode; setMode('add');
+    const d=face?Math.hypot(face[468][0]-face[473][0],face[468][1]-face[473][1]):W/5;
+    setSize(Math.max(3,0.045*d));
+  }else{ setSize(savedBrushSize); setMode(savedBrushMode); }
+  $('moleTool').classList.toggle('on',moleTool);
+  $('moleTool').setAttribute('aria-pressed',moleTool);
+}
+function placeMole(x,y,remove){
+  const before=editState();
+  if(remove){
+    let best=-1, nearest=Infinity;
+    sk.moles.forEach(([cx,cy,r],i)=>{
+      const d=Math.hypot(x-cx,y-cy);
+      if(d<nearest && d<=r+4/s){ best=i; nearest=d; }
+    });
+    if(best<0) return;
+    sk.moles=sk.moles.filter((_,i)=>i!==best);
+  }else{
+    if(x<0||y<0||x>=W||y>=H||!layers.skin.ctx.getImageData(x,y,1,1).data[3] ||
+       layers.hair?.ctx.getImageData(x,y,1,1).data[3]===255) return;
+    sk.moles=[...sk.moles,[x,y,size/2]];
+  }
+  recordEdit(before); colorDirty=true; draw();
+}
+function bindMoles(){
+  const points=sk.moles;
+  if(points!==cachedMoles){
+    cachedMoles=points;
+    moleBox=[0,0,0,0];
+    if(points.length){
+      let left=W,top=H,right=0,bottom=0;
+      for(const [x,y,r] of points){
+        left=Math.min(left,Math.floor(x-r)); top=Math.min(top,Math.floor(y-r));
+        right=Math.max(right,Math.ceil(x+r)); bottom=Math.max(bottom,Math.ceil(y+r));
+      }
+      left=Math.max(0,left); top=Math.max(0,top);
+      right=Math.min(W,right); bottom=Math.min(H,bottom);
+      const c=document.createElement('canvas');
+      c.width=right-left; c.height=bottom-top;
+      const g=c.getContext('2d');
+      for(const [x,y,r] of points){
+        g.setTransform(r,0,0,r*0.91,x-left,y-top);
+        const gradient=g.createRadialGradient(-0.09,0.06,0,0,0,1);
+        gradient.addColorStop(0,'#000'); gradient.addColorStop(0.55,'#000d');
+        gradient.addColorStop(1,'#0000'); g.fillStyle=gradient; g.fillRect(-1,-1,2,2);
+      }
+      upload(6,texMoles,c);
+      moleBox=[left/W,top/H,c.width/W,c.height/H];
+    }else upload(6,texMoles,null);
+  }
+  // Unit 6 is available between the blur and warp passes.
+  gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D,texMoles);
+  gl.uniform1i(pColor.uMoles,6); gl.uniform4fv(pColor.uMoleBox,moleBox);
+}
+let sk={}; function resetSkin(){ sk.moles=[]; for(const [k] of SKIN_DEF) sk[k]=0; } resetSkin();
 async function runSkin(){
   const f=file; skinBm=null; delete layers.skin; skinErr=''; skinTexDirty=colorDirty=true;
   try{
@@ -1413,7 +1525,7 @@ async function runSkin(){
     if(f!==file) return;
     if(bm.width!==W || bm.height!==H) throw new Error('Maschera della pelle non allineata all\'immagine.');
     skinBm=bm; buildSkin();
-  }catch(e){ if(f===file){ skinErr=e.message||'Errore'; if(view==='color'&&cTab==='skin') setErr(skinErr); } }
+  }catch(e){ if(f===file){ skinErr=e.message||'Errore'; if(inMakeup()||(view==='color'&&cTab==='skin')) setErr(skinErr); } }
 }
 function buildSkin(){
   if(!skinBm || (!face && !faceErr)) return;
@@ -1457,6 +1569,7 @@ function skinStats(){  // mean skin colour (Oklab a, b), hair left out, on a 512
 }
 function skinActive(){ return skinShow || SKIN_DEF.some(([k])=>sk[k]); }
 function skinUniforms(exporting){
+  bindMoles();
   const x=k=>sk[k]/100, t=x('tan');
   gl.uniform1i(pColor.uBands,bandsSize?7:0);
   gl.uniform3f(pColor.uRetouch,0.88*x('smooth'),0.65*x('detail'),face?x('circles'):0);
@@ -1481,14 +1594,19 @@ function skinUniforms(exporting){
 }
 function toggleSkinShow(){ skinShow=!skinShow; $('skinShow').classList.toggle('on',skinShow); colorDirty=true; draw(); }
 function setCTab(t){
+  if(moleTool && t!=='skin') toggleMoles();
   cTab=t; document.querySelectorAll('[data-ctab]').forEach(b=>b.classList.toggle('sel',b.dataset.ctab===t));
   $('twoTone').classList.toggle('hide',t!=='hair');
   $('chair').classList.toggle('hide',t!=='hair'); $('cskin').classList.toggle('hide',t!=='skin'); $('skinShow').classList.toggle('hide',t!=='skin');
+  $('cmakeup').classList.toggle('hide',t!=='makeup');
+  warpOn=view==='face'||inMakeup();
   $('cmouth').classList.toggle('hide',t!=='mouth'); setCursor();
-  setErr(t==='skin'?skinErr:t==='mouth'?faceErr:''); colorDirty=true; draw();
+  setErr(t==='skin'?skinErr:t==='mouth'?faceErr:t==='makeup'?faceErr||skinErr:''); colorDirty=true; draw();
 }
 function buildColorPanels(){
   buildColorPanel('cskin',SKIN_DEF,sk,'skReset',resetSkin);
+  $('skReset').insertAdjacentHTML('beforebegin',`<button class="ic${moleTool?' on':''}" id="moleTool" aria-pressed="${moleTool}" title="Nei (clic per inserire, destro per rimuovere)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="14" cy="10" r="2.5" fill="currentColor"/></svg></button>`);
+  $('moleTool').onclick=toggleMoles;
   buildColorPanel('cmouth',MOUTH_DEF,mouth,'mouthReset',()=>Object.assign(mouth,emptyMouth()));
 }
 function buildColorPanel(id,defs,values,resetId,reset){
@@ -1497,6 +1615,7 @@ function buildColorPanel(id,defs,values,resetId,reset){
     +'<div class="frow" style="justify-content:flex-end"><button class="ic" id="'+resetId+'" title="Azzera"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></div>';
   p.querySelectorAll('input[data-sk]').forEach(el=>{
     const k=el.dataset.sk, v=el.nextElementSibling;
+    if(k==='red'||k==='circles') el.parentElement.title='Sinistra: accentua / Destra: attenua / Doppio clic: 0';
     const update=()=>{
       v.textContent=values[k]+(k==='hue'?'°':id==='cmouth'?'%':'');
       if(k==='hue') el.style.setProperty('--c',`rgb(${hsv(values[k],0.9).map(c=>Math.round(c*255))})`);
@@ -1635,6 +1754,9 @@ cv.addEventListener('pointerdown',e=>{
   }
   const layer=activeLayer();
   if(!layer || (e.button!==0 && e.button!==2)) return;
+  if(moleTool && layer===layers.skin){
+    placeMole(ix,iy,e.button===2||curMode(e.altKey)==='sub'); return;
+  }
   if(layer===freeLayer){
     if(e.button!==0) return;
     cv.setPointerCapture(e.pointerId);
@@ -1740,7 +1862,7 @@ function irisValues(){
   return iris;
 }
 function editState(){
-  return {kind:'state',fv:{...fv},sk:{...sk},mouth:{...mouth},hair:{...roots,tips:{...tips}},iris:irisValues()};
+  return {kind:'state',makeup:makeupSettings(makeup),fv:{...fv},sk:{...sk},mouth:{...mouth},hair:{...roots,tips:{...tips}},iris:irisValues()};
 }
 function undoCost(entry){
   if(entry.kind==='free') return entry.patches.reduce((n,p)=>n+p.data.byteLength,0);
@@ -1797,7 +1919,7 @@ function doUndo(){
     colorDirty=true; touch(); updButtons(); draw(); return;
   }
   if(u.kind==='state'){
-    fv=u.fv; sk=u.sk; mouth=u.mouth;
+    fv=u.fv; sk=u.sk; mouth=u.mouth; makeup=u.makeup; syncMakeup();
     restoreHair(u.hair);
     if(u.iris && irisGeom && JSON.stringify(u.iris)!==JSON.stringify(irisValues())){
       for(const S of ['R','L']) Object.assign(irisGeom[S],u.iris[S]);
@@ -1829,20 +1951,23 @@ function setHard(v){ hard=Math.max(0,Math.min(100,Math.round(v))); $('hard').val
 function setOpac(v){ opac=Math.max(0,Math.min(1,v)); $('opac').value=Math.round(opac*100); $('opacV').textContent=Math.round(opac*100)+'%'; draw(); }
 function setMode(m){ mode=m; $('mAdd').classList.toggle('on',m==='add'); $('mSub').classList.toggle('on',m==='sub'); draw(); }
 function setView(v){
+  const wasFace=view==='face';
+  if(moleTool && v!=='color') toggleMoles();
   if(stroke?.layer===freeLayer) endStroke();
   view=v; for(const [id,n] of [['vOver','over'],['vMask','mask'],['vColor','color'],['vFace','face']]) $(id).classList.toggle('sel',v===n);
   $('cpanel').classList.toggle('on',v==='color');
   if(v==='color' && cTab==='skin' && skinErr) setErr(skinErr);
   $('fpanel').classList.toggle('on',v==='face');
   syncFreeControls();
-  if(v==='face' && !warpOn){ preFaceView={s,ox,oy}; fitFace(); }      // entering: remember the view, frame the face
-  else if(v!=='face' && warpOn && img){   // leaving: back to it (whole image if the photo was opened in this view)
+  if(v==='face' && !wasFace){ preFaceView={s,ox,oy}; fitFace(); }      // entering: remember the view, frame the face
+  else if(v!=='face' && wasFace && img){   // leaving: back to it (whole image if the photo was opened in this view)
     let p=preFaceView; preFaceView=null;
     if(!p){ const [cw,ch]=cssSize(), ns=Math.min(cw/W,ch/H)*0.96; p={s:ns,ox:(cw-W*ns)/2,oy:(ch-H*ns)/2}; }
     animateView(p.s,p.ox,p.oy);
   }
-  warpOn=v==='face'; colorDirty=true; setCursor();
+  warpOn=v==='face'||inMakeup(); colorDirty=true; setCursor();
   if((v==='color'||v==='face') && colorErr) setErr(colorErr);
+  else if(inMakeup()) setErr(faceErr||skinErr);
   else if((v==='face'||(v==='color'&&cTab==='mouth')) && faceErr) setErr(faceErr);
   draw();
 }
@@ -1922,6 +2047,9 @@ function buildHairControls(id,s){
       <input type="range" id="${k+s}" min="${min}" max="${max}"><span class="val"></span></label>`).join('');
   const picker=$('pick'+s), field=$('hex'+s);
   const apply=hex=>{ pickHair(s?tips:roots,s,hex); syncHair(); touch(); draw(); };
+  bindSwatch(picker,field,apply,()=>hairHex(s?tips:roots,s));
+}
+function bindSwatch(picker,field,apply,current){
   let before=null;
   picker.oninput=()=>{ before??=editState(); apply(picker.value); };
   picker.onchange=()=>{
@@ -1931,15 +2059,16 @@ function buildHairControls(id,s){
   field.onfocus=()=>field.select();
   field.onchange=()=>{
     const hex=field.value.trim().replace(/^#/,'');
-    if(!/^[a-f0-9]{6}$/i.test(hex)){ field.value=hairHex(s?tips:roots,s).toUpperCase(); return; }
+    if(!/^[a-f0-9]{6}$/i.test(hex)){ field.value=current().toUpperCase(); return; }
     const start=editState(); apply('#'+hex); recordEdit(start);
   };
   field.onkeydown=e=>{
     e.stopPropagation();
-    if(e.key==='Escape') field.value=hairHex(s?tips:roots,s).toUpperCase();
+    if(e.key==='Escape') field.value=current().toUpperCase();
     if(e.key==='Enter'||e.key==='Escape') field.blur();
   };
 }
+initMakeupControls();
 buildHairControls('roots',''); buildHairControls('ends','2');
 $('twoTone').onclick=()=>{
   const before=editState();
@@ -2007,6 +2136,8 @@ addEventListener('keydown',e=>{
   else if(k==='m') setView(view==='over'?'mask':'over');
   else if(k==='c') setView('color');
   else if(k==='v') setView('face');
+  else if(k==='t'){ setView('color'); setCTab('makeup'); }
+  else if(k==='a' && inMakeup()) $('makeupShow').click();
   else if(k==='a' && view==='color' && cTab==='skin') toggleSkinShow();
   else if(k==='a' && view==='face' && fTab==='iris' && !irisHandlesOn){ irisShow=!irisShow; colorDirty=true; draw(); }
   else if(k==='h' && view==='face' && fTab==='iris') toggleIrisHandles();
@@ -2056,6 +2187,11 @@ async function openFile(f,proj=null){
   initColor();
   mouthBox=null;
   if(gl && !colorErr) upload(5,texMouth,null);
+  if(moleTool) toggleMoles();
+  sk.moles=[];
+  makeupPoints=makeupBox=null;
+  makeupBypass=makeupShow=false;
+  makeup=makeupSettings(proj?.meta.makeup); syncMakeup();
   if(proj) applySettings(proj.meta);
   else fv.protect=true;
   if(proj?.irisFix){
@@ -2125,7 +2261,10 @@ function applySettings(m){
   precise=m.precise?1:0;
   document.querySelectorAll('.seg button[data-p]').forEach(x=>x.classList.toggle('sel',+x.dataset.p===precise));
   restoreHair(m.hair);
-  resetSkin(); Object.assign(sk,m.skin); mouth={...emptyMouth(),...m.mouth}; buildColorPanels();
+  resetSkin(); Object.assign(sk,m.skin);
+  if(!Array.isArray(sk.moles) || !sk.moles.every(p=>Array.isArray(p) && p.length===3 &&
+    p.every(Number.isFinite) && p[0]>=0 && p[0]<W && p[1]>=0 && p[1]<H && p[2]>0 && p[2]<=SMAX/2)) sk.moles=[];
+  mouth={...emptyMouth(),...m.mouth}; buildColorPanels();
   resetFace();
   // Older projects with existing warps must reopen with the original falloff.
   const values=m.face.values;
@@ -2152,7 +2291,7 @@ async function saveProject(){
     if(!r.ok) throw new Error(await r.text());
     const mask=await r.blob(), iris=irisValues();
     const meta={app:'HairMask',v:2,name:file.name,type:file.type,w:W,h:H,precise,
-      hair:{...roots,tips:{...tips}},skin:{...sk},mouth:{...mouth},face:{values:{...fv},points:face,iris},
+      makeup:makeupSettings(makeup),hair:{...roots,tips:{...tips}},skin:{...sk},mouth:{...mouth},face:{values:{...fv},points:face,iris},
       parts:[['image',file.size],['mask',mask.size]]};
     const parts=[file,mask];
     if(fieldBox){

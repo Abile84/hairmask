@@ -26,7 +26,8 @@ async function testBrush(){
     check(getComputedStyle(splash).opacity==='1','slow startup splash');
     check(getComputedStyle(splash).pointerEvents==='none','nonblocking splash');
   }
-  for(let i=0;i<600 && (busy||!layers.skin||!layers.iris);i++) await new Promise(r=>setTimeout(r,100));
+  // Cold model startup can exceed a minute on memory-constrained machines.
+  for(let i=0;i<1800 && (busy||!layers.skin||!layers.iris);i++) await new Promise(r=>setTimeout(r,100));
   check(layers.hair&&layers.skin&&layers.iris,'models');
   check(!starting && !pendingFile && file===photo && !splash.isConnected,'startup complete');
   check(renderColor(),colorErr);
@@ -99,6 +100,26 @@ async function testBrush(){
     return data;
   };
   const originalFace=pixels();
+  for(const [key,target,fixed] of [['eyeInnerR',133,33],['eyeOuterR',33,133],['eyeOuterL',263,362],['eyeInnerL',362,263]]){
+    fv[key]=100;
+    check(moved([target])>1 && moved([fixed,468,473])<.1,'corner '+key);
+    fv[key]=0;
+  }
+  for(const [key,target] of [['faceHeight',152],['faceScaleX',234],['temples',127]]){
+    fv[key]=100;
+    check(moved([target])>1,'structure '+key);
+    fv[key]=0;
+  }
+  fv.irisAmt=100;
+  const tinted=pixels();
+  let pigment=0;
+  for(let i=0;i<tinted.length;i+=4){
+    const change=Math.max(...[0,1,2].map(c=>Math.abs(tinted[i+c]-originalFace[i+c])));
+    if(change>4) pigment++;
+    if(Math.min(...originalFace.subarray(i,i+3))>225) check(change<=1,'iris highlight');
+  }
+  check(pigment>10,'iris pigmentation');
+  fv.irisAmt=0;
   const pixelDiff=(data,ids)=>Math.max(...ids.map(i=>{
     const [x,y]=face[i].map(Math.floor), index=4*((H-1-y)*W+x);
     return Math.max(...[0,1,2].map(c=>Math.abs(data[index+c]-originalFace[index+c])));
@@ -219,6 +240,26 @@ async function testBrush(){
   await openProject(project);
   for(let i=0;i<200 && !layers.skin;i++) await new Promise(r=>setTimeout(r,50));
   check(sk.smooth===85 && sk.detail===60 && sk.circles===100 && rendered()===skinResult,'skin project');
+  adjust('circles',-100);
+  const circles=rendered();
+  check(sk.circles===-100 && circles!==sharp && circles!==skinResult,'add circles');
+  adjust('red',-80);
+  const red=rendered();
+  check(sk.red===-80 && red!==circles,'add redness');
+  $('moleTool').click(); setSize(9);
+  paint(...face[205]);
+  const spot=rendered();
+  check(sk.moles.length===1 && spot!==red && rendered(true)===spot,'mole and export');
+  paint(...face[205],'sub');
+  check(!sk.moles.length && rendered()===red,'remove mole');
+  doUndo(); check(rendered()===spot,'undo mole removal');
+  projHandle={createWritable:async()=>({write:b=>project=b,close:async()=>{}})};
+  await saveProject();
+  await openProject(project);
+  for(let i=0;i<200 && !layers.skin;i++) await new Promise(r=>setTimeout(r,50));
+  check(!moleTool && sk.moles.length===1 && rendered()===spot,'mole project');
+  $('skReset').click(); adjust('smooth',85); adjust('detail',60); adjust('circles',100);
+  check(rendered()===skinResult,'clear moles');
   check($('twoTone').classList.contains('hide'),'hair only');
   setCTab('hair');
   const slide=(id,value)=>{
@@ -311,6 +352,49 @@ async function testBrush(){
   await openProject(project);
   for(let i=0;i<200 && !layers.skin;i++) await new Promise(r=>setTimeout(r,50));
   check(rendered()===pushed,'free project');
+  key('t');
+  check(inMakeup() && warpOn && !activeLayer() && rendered()===pushed,'neutral makeup');
+  check($('cpanel').scrollWidth<=$('cpanel').clientWidth,'makeup fits panel');
+  const zone=k=>{
+    $('makeupZone').value=k;
+    $('makeupZone').dispatchEvent(new Event('change'));
+  };
+  key('a');
+  const masks=new Set();
+  for(const [k] of MAKEUP_ZONES){
+    zone(k);
+    const overlay=rendered();
+    check(overlay!==pushed && !masks.has(overlay),'distinct makeup mask '+k);
+    masks.add(overlay);
+  }
+  check(rendered(true)===pushed,'exclude makeup guides');
+  zone('cheeks');
+  const maskPixels=pixels();
+  key('a');
+  const barePixels=pixels();
+  for(const [a,b] of [[205,116],[425,345]]){
+    const [x,y]=warpFns().fwd(face[a].map((v,i)=>(v+face[b][i])/2)).map(Math.floor);
+    const offset=4*((H-1-y)*W+x);
+    check(Math.abs(barePixels[offset]-maskPixels[offset])>5,'cheek coverage '+a);
+  }
+  $('makeupHex').value='#AF3053'; $('makeupHex').dispatchEvent(new Event('change'));
+  slide('makeupAmount',80);
+  const cheeks=rendered();
+  check(cheeks!==pushed && makeup.cheeks.hex==='#af3053','cheek pigment');
+  zone('lids'); slide('makeupAmount',60);
+  const both=rendered();
+  check(both!==cheeks && both===rendered(true),'combined makeup export');
+  slide('makeupTotal',0); check(rendered()===pushed,'total zero');
+  doUndo(); check(rendered()===both,'undo total');
+  $('makeupBypass').click();
+  check(rendered()===pushed && rendered(true)===both,'compare without makeup');
+  projHandle={createWritable:async()=>({write:b=>project=b,close:async()=>{}})};
+  await saveProject(); await openProject(project);
+  for(let i=0;i<200 && !layers.skin;i++) await new Promise(r=>setTimeout(r,50));
+  check(!makeupBypass && rendered()===both,'makeup roundtrip');
+  $('makeupReset').click(); check(rendered()===pushed,'reset makeup');
+  doUndo(); check(rendered()===both,'undo makeup reset');
+  $('makeupReset').click(); setView('face');
   floatField=false; fieldAllocated=false; fieldDirty={...fieldBox};
   check(rendered()!==baseFace,'packed free');
   await openProject(legacy); check(!fieldBox,'no free in legacy');

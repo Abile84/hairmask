@@ -33,12 +33,49 @@ Tavoletta grafica
   il diametro massimo, il cerchio azzurro mostra quello corrente.
   Il cursore Opacita' regola solo la visualizzazione della maschera.
 
+Trucco (7B.1)
+  Premi T oppure scegli Colore > Trucco. Seleziona una zona e premi
+  A per vedere in verde dove verra' applicato il pigmento. Premi
+  ancora A per nascondere la maschera.
+  Scegli il colore o scrivi il codice HEX. Ogni zona parte da zero.
+  Aumenta Intensita' zona e ripeti sulle altre aree che vuoi truccare.
+  Trucco totale regola insieme tutte le zone senza cambiarne i valori.
+  Il cerchio a meta' mostra il risultato senza trucco e conserva gli
+  altri ritocchi. Il confronto e la guida verde non vengono esportati.
+  Per esportare senza trucco, porta Trucco totale a zero.
+  La freccia circolare azzera tutte le zone. Ctrl+Z annulla.
+  Salva progetto conserva pigmenti e intensita' nel file .hairmask.
+  Le maschere seguono il viso rilevato e le modifiche del liquify.
+  Per correggere la copertura sulla pelle usa il pennello in Pelle.
+  Labbra e sopracciglia hanno maschere proprie.
+
+Occhi e proporzioni del viso
+  In Viso > Iridi, Tonalita' e Intensita' cambiano il pigmento
+  conservando i riflessi. Sulle iridi molto scure il colore resta
+  piu' discreto. Se il bordo della pupilla non e' distinguibile,
+  controlla la stima con le maniglie bianche a zoom elevato.
+  In Viso > Occhi, Dotto lacrim. e Angolo esterno alzano o abbassano
+  le due estremita' dell'occhio, insieme sui due occhi o su uno solo.
+  In Struttura, Altezza viso e Larghezza viso ridimensionano anche
+  i lineamenti. Lati del viso (prima Larghezza viso) e Tempie
+  modificano il contorno localmente.
+
+Occhiaie, rossori e nei
+  In Colore > Pelle, sposta Occhiaie e Rossori verso sinistra per
+  accentuarli, verso destra per attenuarli. Doppio clic azzera.
+  Attiva l'icona Nei accanto ad Azzera e regola il diametro con Dim.
+  Clic sulla pelle per inserire un neo, clic destro per rimuoverlo.
+  Per ridimensionarlo, rimuovilo e inseriscilo con il nuovo diametro.
+  Premi A per controllare la zona della pelle. Disattiva Nei per
+  tornare al pennello. Ctrl+Z annulla anche la rimozione di un neo.
+
 Protezione dei lineamenti
   In Viso, lo scudo (D) limita le deformazioni dei lineamenti vicini.
   Prova a modificare il naso e premi D per confrontare occhi e labbra.
   Con lo scudo attivo, piu' cursori estremi dello stesso lineamento
   vengono attenuati insieme per mantenere morbidi i bordi.
-  La protezione non interviene su Viso intero o sul pennello Libero.
+  La protezione non interviene sulle dimensioni globali del viso
+  o sul pennello Libero.
   Il progetto salva lo stato dello scudo. I vecchi progetti con
   deformazioni facciali si riaprono con lo scudo disattivato.
 
