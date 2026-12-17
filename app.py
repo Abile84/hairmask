@@ -28,6 +28,11 @@ def index():
     return send_file(STATIC / "index.html", max_age=0)
 
 
+@app.get("/favicon.ico")
+def favicon():
+    return send_file(STATIC / "icon.ico", mimetype="image/x-icon")
+
+
 @app.get("/id")
 def ident():
     return {"app": APP_ID, "pid": os.getpid()}

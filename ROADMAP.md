@@ -33,11 +33,11 @@ Controllo da fare a fine di ogni punto: la barra non si allarga, nessun pannello
 | 8 | ~~Capelli in due toni~~ | medio | fatto |
 | 8A | ~~Colore libero, cursori e selettore HEX~~ | medio | in prova |
 | 8B | Motore di colorazione professionale | grande | dopo le prove di 8A |
-| 9 | Liquify a pennello libero | grande | |
+| 9 | ~~Liquify a pennello libero~~ | grande | in prova · Viso → Libero |
 | 10 | Più visi nella stessa foto | medio | |
 | 11 | Elaborazione in serie | grande | |
-| 12 | Pressione della tavoletta grafica (dimensione e opacità) | medio | priorità bassa |
-| 13 | Splash all'avvio e icona del programma | piccolo | priorità bassa, immagini fornite dall'utente |
+| 12 | ~~Pressione della tavoletta grafica (dimensione e opacità)~~ | medio | fatto per capelli, pelle e iridi · forza liquify al punto 9 |
+| 13 | ~~Splash all'avvio e icona del programma~~ | piccolo | fatto · favicon e collegamento desktop |
 | 14 | Pulizie tecniche | piccolo | |
 
 ---
@@ -199,8 +199,12 @@ Analizzare la distribuzione delle luminosità nella maschera, costruire una curv
 
 ## 9. Liquify a pennello libero
 
+**Protezione dei lineamenti nei cursori Viso (17/12/2026, in prova).** Lo scudo (D) usa i contorni rilevati di occhi, sopracciglia, naso e labbra per attenuare gli spostamenti verso le zone vicine. Attivo sulle nuove foto. Viso intero e pennello Libero mantengono il comportamento precedente. Da verificare su ritratti di tre quarti e di profilo.
+
+Implementato il 17/12/2026. Spingi (P), Gonfia (G) e Sgonfia (S) nella vista Viso. La goccia controlla la risposta della forza alla pressione. Da provare con la Wacom.
+
 **Come.**
-- Campo di spostamento in una texture (metà risoluzione; RG in float se c'è `OES_texture_float`, altrimenti codificato su RGBA8) sommato nel `FS_WARP`: `q = p − disp(q) − campo(q)`.
+- Campo di spostamento in una texture (metà risoluzione; due componenti float con filtro lineare se disponibile, altrimenti RGBA8) sommato nel `FS_WARP`: `q = p − disp(q) − campo(q)`.
 - Strumenti: Spingi, Gonfia, Sgonfia. Tre icone in una nuova scheda **Libero** del pannello Viso; dimensione e durezza dalla barra in basso (stessi cursori del pennello).
 - Ogni pennellata aggiorna il campo con le stesse regole di `dab()`; annulla per rettangoli come la maschera.
 - Il campo va salvato nel progetto.
@@ -225,13 +229,15 @@ Analizzare la distribuzione delle luminosità nella maschera, costruire una curv
 
 ---
 
-## 12. Pressione della tavoletta grafica (priorità bassa)
+## 12. Pressione della tavoletta grafica
+
+**Fatto il 17/12/2026** per capelli, pelle e iridi. Le due opzioni sono attive al primo utilizzo. Taratura e fluidità verificate con penna Wacom su un PC senza GPU dedicata. La pressione regola anche la forza del liquify libero (punto 9).
 
 **Perché.** Con la penna, la pressione deve regolare il tratto: premendo di più il pennello diventa più largo e più coprente, premendo di meno più sottile e trasparente.
 
 **Come.**
 - **Lettura della pressione.** Nei Pointer Events `e.pressure` (0…1) arriva a ogni movimento; con `getCoalescedEvents()` (già usato in `pointermove`) ogni campione porta la sua pressione. Va usata solo se `e.pointerType==='pen'`: il mouse dichiara sempre 0,5 e lì il pennello resta com'è ora. Con Wacom, XP-Pen, Huion serve Windows Ink attivo nel driver.
-- **Curva di risposta.** `p' = p^1.5` (da tarare), così i tratti leggeri restano controllabili.
+- **Curva di risposta.** `p' = p^1.5`, così i tratti leggeri restano controllabili.
 - **Dimensione.** Il cursore Dim diventa la dimensione massima (pressione piena); al minimo il raggio scende al 10%: `r = size/2 · (0.1 + 0.9·p')`. Il passo tra le impronte (`strokeTo`) segue la dimensione corrente.
 - **Opacità.** L'intensità dell'impronta nel buffer della pennellata scala con `p'`: con il composito `lighten` (massimo) già usato, un tocco leggero dà copertura parziale e ripassando più forte sullo stesso punto la copertura sale, senza accumuli a gradino. Le impronte si disegnano con `globalAlpha=p'` sullo stamp, oppure con stamp in scala di grigi a livelli.
 - **Stamp.** Oggi `getStamp()` ne tiene uno per dimensione e durezza: con la pressione la dimensione cambia di continuo, quindi disegnare uno stamp alla dimensione massima e ridurlo con `drawImage` (scala) invece di rigenerarlo.
@@ -241,23 +247,21 @@ Analizzare la distribuzione delle luminosità nella maschera, costruire una curv
 
 ---
 
-## 13. Splash all'avvio e icona del programma (priorità bassa)
+## 13. Splash all'avvio e icona del programma
 
-**Immagini fornite dall'utente.**
-- Splash: un PNG (consigliato 1200 × 800 px circa, sfondo trasparente o scuro come l'app, `#141414`), da mettere in `static/splash.png`.
-- Icona: un PNG quadrato 512 × 512 px (o un `.ico` già pronto), da mettere in `static/icon.png`. Il `.ico` a più dimensioni (16, 32, 48, 256) si ricava con Pillow, già installato nell'ambiente.
+**Fatto il 17/12/2026** con le immagini fornite dall'utente. `static/splash.png` misura 1200 × 800 px. Da `static/icon.png` (512 × 512 px) è stato generato `static/icon.ico` con sette dimensioni da 16 a 256 px.
 
 **Splash.**
-- Sovrapposto al centro dell'area di lavoro mentre i modelli si caricano: compare all'apertura della pagina e sparisce con una dissolvenza breve quando risponde `/info` (lo stesso segnale dell'indicatore in basso a destra).
+- Compare al centro dell'area di lavoro dopo 300 ms e sfuma quando risponde `/info` (lo stesso segnale dell'indicatore in basso a destra).
 - Solo l'immagine, nessun testo, nessuna barra di avanzamento a parole; l'indicatore in basso a destra resta.
 - Se i modelli sono già pronti (`/info` risponde in meno di 300 ms) lo splash non compare, per non avere un lampo a ogni avvio.
 - Non blocca: si può già trascinare o aprire una foto, che resta in coda finché i modelli non sono pronti.
 - La finestra nera del server non può mostrare immagini: le si dà solo il titolo `HairMask` (`title HairMask` in `HairMask.bat`).
 
 **Icona.**
-- Favicon della scheda del browser: route `/favicon.ico` in `app.py` (oggi risponde 404, si vede nel log) che serve `static/icon.ico`, più `<link rel="icon">` in `index.html`.
+- La scheda del browser usa `/favicon.ico`, servita da `app.py` con il file `static/icon.ico`.
 - Collegamento sul desktop con l'icona: `setup.ps1` crea `HairMask.lnk` che avvia `HairMask.bat`, con `IconLocation` sull'`.ico` (oggetto `WScript.Shell`, `CreateShortcut`). Il `.bat` da solo non può avere un'icona.
-- Facoltativo: aprire l'app in una finestra senza barre del browser (`--app=http://127.0.0.1:5077` di Chrome/Edge), così l'icona compare anche nella barra delle applicazioni.
+- L'avvio resta nel browser predefinito. Il parametro `-ShortcutOnly` di `setup.ps1` ricrea il collegamento senza reinstallare l'ambiente.
 
 ---
 

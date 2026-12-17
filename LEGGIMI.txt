@@ -9,7 +9,11 @@ HairMask - installazione su un altro PC
    Alla fine scrive il dispositivo trovato, es.:
      Dispositivo: NVIDIA GeForce RTX 3060 12 GB | ViTMatte base | 1536 px
    Se scrive "CPU" con una GPU NVIDIA installata: aggiorna il driver e rilancia setup.bat.
-5. Avvio: doppio clic su HairMask.bat.
+5. Avvio: doppio clic su HairMask sul desktop oppure su HairMask.bat.
+   Durante il caricamento puoi gia' aprire o trascinare una foto.
+   Se ne scegli diverse, viene aperta l'ultima appena i modelli sono pronti.
+   Per ricreare solo il collegamento, dalla cartella del programma esegui
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -ShortcutOnly
    In basso a destra compare il nome della GPU in verde (o "CPU").
    Se HairMask e' gia' aperto, la nuova copia chiude la vecchia e prende il suo posto:
    per usare una versione aggiornata basta rilanciare HairMask.bat.
@@ -19,6 +23,34 @@ Modelli (cartella "models")
   face_landmarker.task                               viso e iridi (setup.bat lo scarica se manca)
   vitmatte-base, vitmatte-small                      bordi dei capelli (base facoltativo)
 Dopo setup.bat non serve internet.
+
+Tavoletta grafica
+  Con Wacom attiva Windows Ink nel driver. Al primo tocco della penna
+  compaiono due icone accanto a Durezza. I cerchi regolano la risposta
+  della dimensione alla pressione, la goccia quella dell'opacita'.
+  Entrambe sono attive inizialmente. Il browser ricorda le preferenze.
+  Prova a tracciare una linea aumentando la pressione. Dim imposta
+  il diametro massimo, il cerchio azzurro mostra quello corrente.
+  Il cursore Opacita' regola solo la visualizzazione della maschera.
+
+Protezione dei lineamenti
+  In Viso, lo scudo (D) limita le deformazioni dei lineamenti vicini.
+  Prova a modificare il naso e premi D per confrontare occhi e labbra.
+  Con lo scudo attivo, piu' cursori estremi dello stesso lineamento
+  vengono attenuati insieme per mantenere morbidi i bordi.
+  La protezione non interviene su Viso intero o sul pennello Libero.
+  Il progetto salva lo stato dello scudo. I vecchi progetti con
+  deformazioni facciali si riaprono con lo scudo disattivato.
+
+Liquify libero
+  Premi V e scegli Libero nel pannello Viso.
+  P - Spingi: trascina nella direzione voluta.
+  G - Gonfia, S - Sgonfia: tocca o trascina sulla zona da ritoccare.
+  Dim e Durezza regolano il pennello. Con la penna, la goccia
+  fa variare la forza in base alla pressione.
+  Ctrl+Z annulla un gesto. Azzera nella scheda Libero rimuove
+  solo le deformazioni libere. Y mostra il prima/dopo.
+  Salva il progetto .hairmask per poter riprendere il lavoro.
 
 Problemi
   "La porta 5077 e' occupata da un altro programma": chiudi quel programma

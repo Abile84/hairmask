@@ -12,10 +12,23 @@ async function testBrush(){
     cv.dispatchEvent(new PointerEvent('pointerup',pos));
   };
   cv.setPointerCapture=()=>{}; // synthetic pointer events
+  const splashImage=splash.querySelector('img');
+  check(!splash.classList.contains('visible'),'no immediate splash');
   const portrait=await (await fetch('/portrait')).blob();
-  await openFile(new File([portrait],'portrait.jpg',{type:'image/jpeg'}));
+  const photo=new File([portrait],'portrait.jpg',{type:'image/jpeg'});
+  const queued=starting;
+  openAny(photo);
+  if(queued) check(pendingFile===photo && !img,'queue during startup');
+  await splashImage.decode();
+  check(splashImage.naturalWidth===1200 && splashImage.naturalHeight===800,'splash asset');
+  await new Promise(r=>setTimeout(r,350));
+  if(starting){
+    check(getComputedStyle(splash).opacity==='1','slow startup splash');
+    check(getComputedStyle(splash).pointerEvents==='none','nonblocking splash');
+  }
   for(let i=0;i<600 && (busy||!layers.skin||!layers.iris);i++) await new Promise(r=>setTimeout(r,100));
   check(layers.hair&&layers.skin&&layers.iris,'models');
+  check(!starting && !pendingFile && file===photo && !splash.isConnected,'startup complete');
   check(renderColor(),colorErr);
   let project;
   projHandle={createWritable:async()=>({write:b=>project=b,close:async()=>{}})};
@@ -23,14 +36,107 @@ async function testBrush(){
   const legacy=project;
   setSize(14); setHard(60);
   const hair=snapshot('hair'), skin=snapshot('skin'), iris=snapshot('iris');
+  const sample=(pressure,x=24,pointerType='pen')=>({
+    clientX:ox+s*x,clientY:oy+s*24,pointerId:7,button:0,pointerType,pressure
+  });
+  const send=(type,pos)=>cv.dispatchEvent(new PointerEvent('pointer'+type,pos));
+  const tap=pos=>{ send('down',pos); send('up',{...pos,pressure:0}); };
+  const coverage=(x=24)=>sctx.getImageData(x,24,1,1).data[0];
+  const partial=v=>Math.abs(v-90)<=1; // 255 * 0.5^1.5
+  setSize(32); setHard(100);
+  tap(sample(.5,24,'mouse'));
+  check(!$('penSize').offsetWidth && coverage(36)===255,'mouse ignores pressure');
+  doUndo();
+  const barWidth=$('bar').scrollWidth;
+  send('down',sample(.5));
+  check($('bar').scrollWidth<=barWidth,'pen toolbar width');
+  check($('penSize').offsetWidth && $('penOpacity').offsetWidth,'show pen controls');
+  check(partial(coverage()) && !coverage(36),'pressure size and opacity');
+  const move=new PointerEvent('pointermove',sample(.5));
+  move.getCoalescedEvents=()=>[sample(.5,52),sample(.5),sample(.5,52),sample(.5)];
+  cv.dispatchEvent(move);
+  check(partial(coverage(40)) && partial(coverage()),'coalesced passes use maximum');
+  send('move',sample(1));
+  check(coverage(36)===255,'stationary pressure increase');
+  send('up',sample(0)); doUndo();
+  send('down',sample(.2));
+  const ramp=new PointerEvent('pointermove',sample(.2,120));
+  ramp.getCoalescedEvents=()=>[sample(1,72),sample(.2,120)];
+  cv.dispatchEvent(ramp);
+  check(coverage(72)===255 && coverage(24)<coverage(48) && coverage(48)<coverage(72)
+    && coverage(96)>coverage(120),'interpolated pen pressure');
+  send('up',sample(0,120)); doUndo();
+  $('penSize').click(); tap(sample(.5));
+  check(partial(coverage(36)) && localStorage.getItem('hairmask.penSize')==='0','opacity only');
+  doUndo(); $('penSize').click(); $('penOpacity').click();
+  tap(sample(.5));
+  check(coverage()===255 && !coverage(36),'size only');
+  doUndo(); $('penOpacity').click();
+  tap(sample(0)); check(!undo.length && snapshot('hair')===hair,'zero pressure');
+  setSize(14); setHard(60);
   paint(12,12);
   check(alpha('hair',12,12)===255 && undo.length===1,'hair');
   setView('color'); setCTab('skin'); paint(30,30);
   check(alpha('skin',30,30)===255 && undo.length===2,'skin');
+  setMode('sub'); tap({...sample(.5,30),clientY:oy+s*30});
+  check(partial(255-alpha('skin',30,30)),'skin pen removal'); doUndo();
   paint(30,30,'sub'); check(!alpha('skin',30,30),'remove skin'); doUndo();
-  setView('face'); document.querySelector('[data-tab=iris]').click();
+  setView('face'); document.querySelector('[data-tab=nose]').click();
+  check(fv.protect && $('fProtect').classList.contains('on'),'guard default');
+  check($('fpanel').scrollWidth<=$('fpanel').clientWidth,'shield fits panel');
+  const moved=ids=>{
+    const {fwd}=warpFns();
+    return Math.max(...ids.map(i=>{
+      const p=face[i], q=fwd(p);
+      return Math.hypot(q[0]-p[0],q[1]-p[1]);
+    }));
+  };
+  const eyes=[...EYE.R.ring,...EYE.L.ring], adjacent=[...eyes,...LIPS,205,425];
+  const pixels=()=>{
+    colorDirty=true; check(renderColor(),colorErr);
+    const data=new Uint8Array(W*H*4);
+    gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,data);
+    return data;
+  };
+  const originalFace=pixels();
+  const pixelDiff=(data,ids)=>Math.max(...ids.map(i=>{
+    const [x,y]=face[i].map(Math.floor), index=4*((H-1-y)*W+x);
+    return Math.max(...[0,1,2].map(c=>Math.abs(data[index+c]-originalFace[index+c])));
+  }));
+  for(const [k] of FACE_DEF.nose.ctl){
+    for(const v of [-100,100]){
+      fv[k]=v;
+      check(moved(adjacent)<.01,'protect neighbours '+k);
+    }
+    fv[k]=0;
+  }
+  fv.mouthSize=100; check(moved(NOSE)<.01 && moved(LIPS)>1,'mouth guard'); fv.mouthSize=0;
+  fv.eyeSizeR=100; check(moved([...NOSE,...BROWS.flat()])<.01 && moved(eyes)>1,'eye guard'); fv.eyeSizeR=0;
+  fv.noseSize=100;
+  const guarded=pixels(), noseMove=moved(NOSE);
+  check(pixelDiff(guarded,adjacent)<=1 && pixelDiff(guarded,NOSE)>1,'protected pixels');
+  key('d');
+  check(!fv.protect && moved(adjacent)>1 && Math.abs(moved(NOSE)-noseMove)<.1,'guard comparison');
+  check(pixelDiff(pixels(),adjacent)>1,'legacy pixels');
+  doUndo(); check(fv.protect && moved(adjacent)<.01,'undo guard');
+  Object.assign(fv,{noseWidth:100,noseY:-100,noseLen:100});
+  const extreme=warpFns();
+  for(let j=face[6][1];j<face[0][1];j+=2) for(let i=face[129][0];i<face[358][0];i+=2){
+    const q=extreme.inv(extreme.fwd([i,j]));
+    check(Math.hypot(q[0]-i,q[1]-j)<.25,'combined nose inverse');
+  }
+  const combined=pixels();
+  check(pixelDiff(combined,adjacent)<=1,'combined guard');
+  colorDirty=true; renderColor(true);
+  const exported=new Uint8Array(combined.length);
+  gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,exported);
+  check(exported.every((v,i)=>v===combined[i]),'protected export');
+  resetFace();
+  document.querySelector('[data-tab=iris]').click();
   check(!activeLayer(),'handles');
   key('h'); check(activeLayer()===layers.iris,'iris brush');
+  setMode('add'); tap(sample(.5));
+  check(partial(alpha('iris',24,24)),'iris pen'); doUndo();
   paint(40,40);
   check(alpha('iris',40,40)===255 && undo.length===3,'iris');
   paint(40,40,'sub'); check(!alpha('iris',40,40),'remove');
@@ -56,7 +162,9 @@ async function testBrush(){
   check(snapshot('skin')===editedSkin && snapshot('iris')===editedIris && undo.length===4,'recompute hair');
   await saveProject();
   check(project!==legacy,'project save');
+  fv.protect=false;
   await openProject(project);
+  check(fv.protect,'guard project');
   check(!undo.length && !undoBytes && layers.skin?.modified && irisFix,'project load');
   check(snapshot('skin')===editedSkin && snapshot('iris')===editedIris && snapshot('hair')===hair,'roundtrip');
   paint(36,36,'sub'); doUndo(); check(snapshot('iris')===editedIris,'undo after reopen');
@@ -165,6 +273,47 @@ async function testBrush(){
   await openProject(project);
   for(let i=0;i<200 && !layers.skin;i++) await new Promise(r=>setTimeout(r,50));
   check($('hex').value==='#543526' && $('hex2').value==='#101820' && rendered()===blend,'HEX project');
+  setView('face'); key('p'); setSize(90); setHard(60);
+  check(activeLayer()===freeLayer && $('fpanel').scrollWidth<=$('fpanel').clientWidth,'free panel');
+  const baseFace=rendered();
+  const freePoint=(x,p=1)=>({...sample(p,x),clientY:oy+s*220});
+  const push=p=>{
+    send('down',freePoint(200,p)); send('move',freePoint(220,p)); send('up',freePoint(220,0));
+    return fieldAt([210,220])[0];
+  };
+  const gentle=push(.5);
+  doUndo(); check(!field && rendered()===baseFace,'undo push');
+  check(gentle>0 && push(1)>gentle*2,'pressure on push');
+  check(renderColor(),'incremental preview');
+  const preview=glC.toDataURL(), pushed=rendered();
+  check(preview===pushed,'incremental push');
+  toggleSplit(); check(split && rendered()===pushed,'before/after'); toggleSplit();
+  check(pushed!==baseFace && rendered(true)===pushed,'free export');
+  const point=[210,220], map=warpFns(), back=map.inv(map.fwd(point));
+  check(Math.hypot(back[0]-210,back[1]-220)<.1,'free inverse');
+  key('g'); tap(freePoint(210));
+  check(renderColor() && fieldAt([210,235])[1]>0 && glC.toDataURL()!==pushed,'inflate');
+  const inflated=glC.toDataURL();
+  check(rendered()===inflated,'incremental inflate');
+  doUndo();
+  send('down',freePoint(210));
+  for(let n=9;n>0;n--) send('move',freePoint(210,n/10));
+  send('up',freePoint(210,0));
+  check(rendered()===inflated,'pressure release at rest');
+  doUndo(); check(rendered()===pushed,'undo inflate');
+  key('s'); tap(freePoint(210));
+  check(fieldAt([210,235])[1]<0 && rendered()!==pushed,'deflate');
+  doUndo(); check(rendered()===pushed,'undo deflate');
+  projHandle={createWritable:async()=>({write:b=>project=b,close:async()=>{}})};
+  await saveProject();
+  $('fReset').click(); check(rendered()===baseFace,'clear free');
+  doUndo(); check(rendered()===pushed,'undo clear');
+  await openProject(project);
+  for(let i=0;i<200 && !layers.skin;i++) await new Promise(r=>setTimeout(r,50));
+  check(rendered()===pushed,'free project');
+  floatField=false; fieldAllocated=false; fieldDirty={...fieldBox};
+  check(rendered()!==baseFace,'packed free');
+  await openProject(legacy); check(!fieldBox,'no free in legacy');
   check(gl.getError()===gl.NO_ERROR,'WebGL');
   return 'PASS';
 }

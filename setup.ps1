@@ -1,7 +1,30 @@
 ﻿# Installa l'ambiente Python di HairMask (una volta sola per PC).
 # Sceglie PyTorch CUDA se trova una GPU NVIDIA, altrimenti la versione CPU.
+param([switch]$ShortcutOnly)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
+
+function Install-HairMaskShortcut {
+    $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+    $path = Join-Path $desktop 'HairMask.lnk'
+    $target = Join-Path $PSScriptRoot 'HairMask.bat'
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $shell.CreateShortcut($path)
+    if ((Test-Path -LiteralPath $path) -and $shortcut.TargetPath -ne $target) {
+        Write-Warning "Esiste gia' un collegamento HairMask per un altro percorso. Lo lascio invariato."
+        return
+    }
+    $shortcut.TargetPath = $target
+    $shortcut.WorkingDirectory = $PSScriptRoot
+    $shortcut.IconLocation = (Join-Path $PSScriptRoot 'static\icon.ico') + ',0'
+    $shortcut.Save()
+    Write-Host "Collegamento creato: $path"
+}
+
+if ($ShortcutOnly) {
+    Install-HairMaskShortcut
+    exit 0
+}
 
 function Find-Python {
     foreach ($c in @(@("py", "-3.14"), @("py", "-3.15"), @("py", "-3"), (,"python"))) {
@@ -74,4 +97,6 @@ if ($LASTEXITCODE -ne 0) { throw "Installazione dei pacchetti non riuscita" }
 
 Write-Host ""
 & $vpy -c "import segment; c = segment.config(); print('Dispositivo:', c['name'], '| ViTMatte', c['model'], '|', c['size'], 'px')"
+try { Install-HairMaskShortcut }
+catch { Write-Warning "Collegamento non creato: $_" }
 Write-Host "Installazione completata. Avvia HairMask.bat" -ForegroundColor Green

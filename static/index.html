@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="it"><head><meta charset="utf-8"><title>Hair Mask</title>
+<html lang="it"><head><meta charset="utf-8"><title>HairMask</title>
+<link rel="icon" href="/favicon.ico">
 <style>
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:#141414;color:#ddd;font:13px system-ui,sans-serif;overflow:hidden;user-select:none}
@@ -11,6 +12,11 @@
   #drop.over{border-color:#8ab4f8;background:#8ab4f810}
   #drop svg{width:56px;height:56px;stroke:#666}
   #drop.hidden{display:none}
+  #splash{position:fixed;inset:0 0 52px;display:grid;place-items:center;background:#141414;
+          pointer-events:none;opacity:0;transition:opacity 180ms ease-out}
+  #splash.visible{opacity:1;transition:none}
+  #splash img{width:min(1200px,94vw,calc(141vh - 74px));height:auto;display:block}
+  @media (prefers-reduced-motion:reduce){#splash{transition:none}}
   body.dragging #cv{outline:2px dashed #8ab4f8;outline-offset:-8px}
   #bar{position:fixed;left:0;right:0;bottom:0;height:52px;display:flex;align-items:center;gap:6px;padding:0 10px;
        background:#1c1c1c;border-top:1px solid #2c2c2c}
@@ -18,6 +24,10 @@
   button{background:#2a2a2a;color:#eee;border:1px solid #3c3c3c;border-radius:7px;height:32px;padding:0 12px;font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
   #bar button{white-space:nowrap;flex-shrink:0}
   #bar label{flex-shrink:0}
+  #bar .penControls{display:none}
+  #bar.hasPen .penControls{display:inline-flex}
+  #bar.hasPen{gap:4px}
+  #bar.hasPen input[type=range]{width:60px}
   #info{overflow:hidden;text-overflow:ellipsis;min-width:0}
   button.ic{width:34px;padding:0}
   button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -55,7 +65,8 @@
           background:#1c1c1ce8;border:1px solid #2c2c2c;border-radius:9px}
   #fpanel.on{display:flex}
   #fpanel .frow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
-  #fpanel .seg button{padding:0 9px}
+  #fpanel [data-tab]{padding:0 3px}
+  #fpanel [data-side]{padding:0 9px}
   .fctl{display:grid;grid-template-columns:104px 1fr 46px;gap:8px}
   .fctl input[type=range]{width:100%}
   .fctl .val{min-width:0;text-align:right}
@@ -78,6 +89,7 @@
 <div id="drop" title="Apri immagine (Ctrl+O)">
   <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
 </div>
+<div id="splash" aria-hidden="true"><img src="/static/splash.png" alt="" width="1200" height="800" draggable="false"></div>
 <div id="spin"></div>
 <input id="file" type="file" accept="image/*,.hairmask" hidden>
 
@@ -92,6 +104,10 @@
   <button class="ic" id="mSub" title="Rimuovi (E) — Alt o tasto destro: inverti"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 12h8"/></svg></button>
   <label title="Dimensione (Maiusc+rotellina, [ ])">Dim <input type="range" id="size" min="0" max="1000"><span class="val" id="sizeV"></span></label>
   <label title="Durezza (Ctrl+rotellina, Maiusc+[ ])">Durezza <input type="range" id="hard" min="0" max="100"><span class="val" id="hardV"></span></label>
+  <span class="penControls seg">
+    <button class="ic" id="penSize" title="Pressione → dimensione"><svg viewBox="0 0 24 24"><circle cx="7" cy="16" r="2"/><circle cx="15" cy="9" r="6"/></svg></button>
+    <button class="ic" id="penOpacity" title="Pressione → opacità"><svg viewBox="0 0 24 24"><path d="M12 3Q5 11 5 14a7 7 0 0 0 14 0Q19 11 12 3Z"/><path d="M12 3v18a7 7 0 0 0 7-7Q19 11 12 3Z" fill="currentColor"/></svg></button>
+  </span>
   <div class="sep"></div>
   <span class="seg">
     <button class="ic sel" id="vOver" title="Sovrapposta (M)"><svg viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></svg></button><button class="ic" id="vMask" title="Maschera (M)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg></button><button class="ic" id="vColor" title="Colore (C)"><svg viewBox="0 0 24 24"><path d="M12 3.5s6 6.4 6 10.5a6 6 0 01-12 0c0-4.1 6-10.5 6-10.5z"/></svg></button><button class="ic" id="vFace" title="Viso (V)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9 10h.01M15 10h.01M8.5 14.5c1.9 2 5.1 2 7 0"/></svg></button>
@@ -150,6 +166,8 @@
   <tr><td>Maiusc + maniglia</td><td>Ellisse proporzionale</td></tr>
   <tr><td>Colore / Pelle</td><td>Pennello pelle</td></tr>
   <tr><td>H in Iridi</td><td>Maniglie / pennello iridi</td></tr>
+  <tr><td>D</td><td>Viso · Proteggi i lineamenti vicini</td></tr>
+  <tr><td>P / G / S</td><td>Viso · Libero · Spingi / Gonfia / Sgonfia</td></tr>
   <tr><td>R / Maiusc+R</td><td>Volto casuale / varia l'attuale</td></tr>
   <tr><td>Doppio clic dentro l'iride</td><td>Iride automatica</td></tr>
   <tr><td>1–9, 0</td><td>Opacità 10–90%, 100%</td></tr>
@@ -173,6 +191,7 @@ function makeLayer(name,c,A=null){
 }
 function activeLayer(){
   if(!img || busy || showOrig) return null;
+  if(view==='face' && fTab==='free' && gl && !colorErr) return freeLayer;
   if(view==='face') return fTab==='iris' && !irisHandlesOn ? layers.iris : null;
   if(view==='color' && cTab==='mouth') return null;
   return layers[view==='color' && cTab==='skin' ? 'skin' : 'hair'];
@@ -265,7 +284,7 @@ function render(){
   }
   if(showIrisEdit()) drawIrisEdit();
   if(ptr && !pan && !spaceDown && activeLayer() && !nearSplit(ptr.x)){
-    const r=Math.max(1,size/2*s), sub=(stroke?stroke.mode:curMode(ptr.alt))==='sub';
+    const r=Math.max(1,size/2*s), sub=activeLayer()===freeLayer ? freeTool==='deflate' : (stroke?stroke.mode:curMode(ptr.alt))==='sub';
     ctx.lineWidth=3; ctx.strokeStyle='#000a';
     ctx.beginPath(); ctx.arc(ptr.x,ptr.y,r,0,7); ctx.stroke();
     ctx.lineWidth=1.2; ctx.strokeStyle='#fff';
@@ -273,6 +292,10 @@ function render(){
     if(hard>0 && hard<100 && r>6){
       ctx.setLineDash([3,3]); ctx.strokeStyle='#fffa';
       ctx.beginPath(); ctx.arc(ptr.x,ptr.y,r*hard/100,0,7); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if(stroke?.pen && penSize()){
+      ctx.lineWidth=1; ctx.strokeStyle='#8ab4f8';
+      ctx.beginPath(); ctx.arc(ptr.x,ptr.y,r*brushScale(stroke.p),0,7); ctx.stroke();
     }
     ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.beginPath();
     ctx.moveTo(ptr.x-4,ptr.y); ctx.lineTo(ptr.x+4,ptr.y);
@@ -453,23 +476,145 @@ void main(){
   gl_FragColor=vec4(toSrgb(r), 1.0);
 }`;
 const NW=64;
+// Forward displacement in photo pixels, sampled at the centres of a half-size grid.
+const freeLayer={name:'free'};
+let freeTool='push', field=null, fieldBox=null, fieldDirty=null, fw=0, fh=0;
+let texField, floatField, fieldAllocated=false;
+function initField(patch){
+  fw=Math.ceil(W/2); fh=Math.ceil(H/2);
+  field=fieldBox=fieldDirty=null; fieldAllocated=false;
+  if(patch) restoreField(patch);
+}
+function unionBox(a,b){
+  if(!a) return {...b};
+  grow(a,b.x0,b.y0,b.x1,b.y1);
+  return a;
+}
+function copyRect(src,srcWidth,dst,x,y,w,h,write){
+  for(let j=0;j<h;j++){
+    const a=2*((y+j)*srcWidth+x), b=2*j*w;
+    if(write) src.set(dst.subarray(b,b+2*w),a);
+    else dst.set(src.subarray(a,a+2*w),b);
+  }
+}
+function fieldPatch(box){
+  const {x0,y0,x1,y1}=box, w=x1-x0, h=y1-y0;
+  const data=new Float32Array(2*w*h);
+  copyRect(field,fw,data,x0,y0,w,h,false);
+  return {x0,y0,x1,y1,data};
+}
+function restoreField(patch){
+  const {x0,y0,x1,y1,data}=patch;
+  field??=new Float32Array(2*fw*fh);
+  copyRect(field,fw,data,x0,y0,x1-x0,y1-y0,true);
+  fieldBox=unionBox(fieldBox,{x0,y0,x1,y1});
+  fieldDirty=unionBox(fieldDirty,{x0,y0,x1,y1});
+}
+function bindField(){
+  gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D,texField);
+  gl.uniform1i(pWarp.uField,6);
+  gl.uniform1i(pWarp.uFree,warpOn && fieldBox ? (floatField?1:2) : 0);
+  if(!warpOn || !fieldBox) return;
+  const b=fieldBox;
+  gl.uniform4f(pWarp.uRegion,(b.x0-1)*W/fw,(b.y0-1)*H/fh,(b.x1+1)*W/fw,(b.y1+1)*H/fh);
+  if(!fieldDirty) return;
+  const {x0,y0,x1,y1}=fieldAllocated?fieldDirty:{x0:0,y0:0,x1:fw,y1:fh};
+  let data=fieldAllocated?fieldPatch(fieldDirty).data:field;
+  const fmt=floatField?gl.LUMINANCE_ALPHA:gl.RGBA, type=floatField?gl.FLOAT:gl.UNSIGNED_BYTE;
+  if(!floatField){
+    // Two signed fixed-point components. Linear decoding commutes with bilinear filtering.
+    const bytes=new Uint8Array(data.length*2);
+    for(let i=0;i<data.length;i++){
+      const n=Math.max(0,Math.min(65535,Math.round(data[i]*16)+32768));
+      bytes[i*2]=n>>8; bytes[i*2+1]=n&255;
+    }
+    data=bytes;
+  }
+  if(fieldAllocated) gl.texSubImage2D(gl.TEXTURE_2D,0,x0,y0,x1-x0,y1-y0,fmt,type,data);
+  else gl.texImage2D(gl.TEXTURE_2D,0,fmt,fw,fh,0,fmt,type,data);
+  fieldAllocated=true; fieldDirty=null;
+}
+function fieldAt([x,y]){
+  const u=Math.max(0,Math.min(fw-1,x*fw/W-.5)), v=Math.max(0,Math.min(fh-1,y*fh/H-.5));
+  const i=Math.floor(u), j=Math.floor(v), a=u-i, b=v-j;
+  const at=(x,y,k)=>field[2*(Math.min(y,fh-1)*fw+Math.min(x,fw-1))+k];
+  const row=(y,k)=>at(i,y,k)*(1-a)+at(i+1,y,k)*a;
+  return [0,1].map(k=>row(j,k)*(1-b)+row(j+1,k)*b);
+}
+function freeDab(st,x,y,p){
+  const dx=x-st.lastX, dy=y-st.lastY;
+  st.lastX=x; st.lastY=y;
+  const push=st.tool==='push';
+  let strength=penOpacity()?p:1;
+  if(!push){
+    // A pressure ramp at rest counts as one tap, regardless of the pen's sample rate.
+    const spacing=Math.max(.5,size*brushScale(p)*.08);
+    const previous=Math.max(0,st.applied-Math.hypot(dx,dy)/spacing);
+    st.applied=Math.max(previous,strength);
+    strength=st.applied-previous;
+  }
+  if(!strength || (push && !dx && !dy)) return;
+  const r=Math.max(2,size*brushScale(p)/2);
+  const [cx,cy]=st.source([x-dx/2,y-dy/2]);
+  const x0=Math.max(0,Math.floor((cx-r)*fw/W)), x1=Math.min(fw,Math.ceil((cx+r)*fw/W));
+  const y0=Math.max(0,Math.floor((cy-r)*fh/H)), y1=Math.min(fh,Math.ceil((cy+r)*fh/H));
+  if(x0>=x1 || y0>=y1) return;
+  field??=new Float32Array(2*fw*fh);
+  // Snapshot each touched tile only once, including on a looping stroke.
+  for(let j=y0&~31;j<y1;j+=32) for(let i=x0&~31;i<x1;i+=32){
+    const key=j*fw+i;
+    if(!st.tiles.has(key)) st.tiles.set(key,fieldPatch({x0:i,y0:j,x1:Math.min(fw,i+32),y1:Math.min(fh,j+32)}));
+  }
+  const core=.65*hard/100, sign=st.tool==='inflate'?1:-1;
+  const gain=strength*(push ? .26 : .075*sign);
+  for(let j=y0;j<y1;j++) for(let i=x0;i<x1;i++){
+    const ex=(i+.5)*W/fw-cx, ey=(j+.5)*H/fh-cy;
+    const d=Math.sqrt(ex*ex+ey*ey)/r;
+    if(d>=1) continue;
+    // Keep a soft rim even at full hardness to avoid tearing the image.
+    const t=Math.max(0,(d-core)/(1-core)), w=gain*(1-t*t*(3-2*t)), n=2*(j*fw+i);
+    field[n]+=w*(push?dx:ex);
+    field[n+1]+=w*(push?dy:ey);
+  }
+  fieldBox=unionBox(fieldBox,{x0,y0,x1,y1});
+  fieldDirty=unionBox(fieldDirty,{x0,y0,x1,y1});
+}
+
 const FS_WARP=`precision highp float;
+uniform highp sampler2D uField;
+uniform sampler2D uGuard;
+uniform vec3 uGuardMap;
+uniform int uFree;
+uniform vec4 uRegion;
 uniform sampler2D uSrc; uniform vec2 uSize; uniform vec4 uBox; uniform int uN;
 uniform vec4 uC[${NW}]; uniform vec4 uA[${NW}]; uniform vec2 uTr[${NW}];
 varying vec2 vUv;
-vec2 disp(vec2 q){
+vec2 disp(vec2 q,bool local){
   vec2 d=vec2(0.0);
+  vec4 weights=vec4(1.0);
+  if(uGuardMap.z>0.0) weights=texture2D(uGuard,(q-uGuardMap.xy)*uGuardMap.z);
   for(int i=0;i<${NW};i++){
     if(i>=uN) break;
     vec2 e=q-uC[i].xy; float t=dot(e,e)*uC[i].z;   // z = 1/r^2
-    if(t<1.0){ float w=1.0-t; w*=w; d+=w*(mat2(uA[i].x,uA[i].z,uA[i].y,uA[i].w)*e+uTr[i]); }
+    if(t<1.0){
+      float w=1.0-t; w*=w;
+      float g=uC[i].w;
+      if(g>0.0) w*=g==1.0?weights.r:g==2.0?weights.g:g==3.0?weights.b:g==4.0?weights.a:
+        1.0-max(max(weights.r,weights.g),max(weights.b,weights.a));
+      d+=w*(mat2(uA[i].x,uA[i].z,uA[i].y,uA[i].w)*e+uTr[i]);
+    }
+  }
+  if(local){
+    vec4 f=texture2D(uField,q/uSize);
+    d+=uFree==1 ? f.ra : ((f.rb*256.0+f.ga)*255.0-32768.0)/16.0;
   }
   return d;
 }
 void main(){
   vec2 p=vUv*uSize, q=p;
-  if(uN>0 && p.x>uBox.x && p.y>uBox.y && p.x<uBox.z && p.y<uBox.w){
-    for(int k=0;k<8;k++) q=p-disp(q);
+  bool local=uFree!=0 && p.x>uRegion.x && p.y>uRegion.y && p.x<uRegion.z && p.y<uRegion.w;
+  if(local || (uN>0 && p.x>uBox.x && p.y>uBox.y && p.x<uBox.z && p.y<uBox.w)){
+    for(int k=0;k<8;k++) q=mix(q,p-disp(q,local),local?0.8:1.0);
   }
   gl_FragColor=texture2D(uSrc, q/uSize);
 }`;
@@ -490,12 +635,15 @@ function initColor(){
       if(!gl.getProgramParameter(pr,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
       const u={pr}; for(const n of names) u[n]=gl.getUniformLocation(pr,n); u.loc=gl.getAttribLocation(pr,'p'); return u; };
     pColor=prog(VS_FBO,FS_COLOR,['uTipColor','uHairAxis','uTips','uBands','uRetouch','uPhotoSize','uRightEye','uLeftEye','uImg','uMask','uIris','uSkin','uMouth','uMouthBox','uLipAB','uMouthAmt','uT','uIT','uAmt','uOldLift','uIAmt','uSkOn','uSkL','uSkC','uSkR','uSkU','uShow','uSkAB','uSkMean']);
-    pWarp=prog(VS,FS_WARP,['uSrc','uSize','uBox','uN','uC','uA','uTr']);
+    pWarp=prog(VS,FS_WARP,['uGuard','uGuardMap','uField','uFree','uRegion','uSrc','uSize','uBox','uN','uC','uA','uTr']);
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
     const tex=filter=>{ const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t);
       for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,filter],[gl.TEXTURE_MAG_FILTER,filter],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v);
       return t; };
+    floatField=!!(gl.getExtension('OES_texture_float') && gl.getExtension('OES_texture_float_linear'));
+    texField=tex(gl.LINEAR); upload(6,texField,null);
+    texGuard=tex(gl.LINEAR); upload(0,texGuard,null);
     texImg=tex(gl.NEAREST); texMask=tex(gl.NEAREST); texIris=tex(gl.NEAREST); texSkin=tex(gl.NEAREST); texMouth=tex(gl.NEAREST); texMid=tex(gl.LINEAR);
     blurX=prog(VS_FBO,blurShader(true),['uSource','uSkin','uMask','uStep']);
     blurY=prog(VS_FBO,blurShader(false),['uSource','uStep']);
@@ -614,15 +762,31 @@ function renderColor(exporting=false){
     else gl.uniform3f(pColor.uMouthAmt,0,0,0);
     gl.uniform3fv(pColor.uIT,dyeColor(fv.irisHue,fv.irisAmt/100)); gl.uniform1f(pColor.uIAmt,layers.iris?Math.min(1,1.6*fv.irisAmt/100):0);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  }
+  if(colorDirty || (warpOn && fieldDirty)){
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     bindQuad(pWarp);
+    bindField();
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,texMid);
     gl.uniform1i(pWarp.uSrc,3); gl.uniform2f(pWarp.uSize,W,H);
     const w=warpOn&&face ? warpPrims() : null;
+    // The source photo on unit 0 is only used in the colour pass.
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,texGuard);
+    gl.uniform1i(pWarp.uGuard,0);
+    if(w?.guard){
+      const g=w.guard;
+      if(g.pending){
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,GUARD_SIZE,GUARD_SIZE,0,gl.RGBA,gl.UNSIGNED_BYTE,g.data);
+        g.pending=false;
+      }
+      gl.uniform3f(pWarp.uGuardMap,g.x,g.y,1/g.span);
+    }else gl.uniform3f(pWarp.uGuardMap,0,0,0);
     if(w && w.n){
       gl.uniform1i(pWarp.uN,w.n); gl.uniform4fv(pWarp.uC,w.C); gl.uniform4fv(pWarp.uA,w.A); gl.uniform2fv(pWarp.uTr,w.T); gl.uniform4fv(pWarp.uBox,w.box);
     }else gl.uniform1i(pWarp.uN,0);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    gl.bindTexture(gl.TEXTURE_2D,texImg);
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D,texTmp);
     colorDirty=false;
   }
   return true;
@@ -654,6 +818,7 @@ const FACE_DEF={
   nose:{label:'Naso',ctl:[['noseSize','Dimensione'],['noseWidth','Larghezza'],['noseY','Altezza'],['noseLen','Lunghezza'],['noseTip','Punta'],['noseBridge','Dorso'],['nostril','Narici']]},
   mouth:{label:'Bocca',ctl:[['smile','Sorriso'],['mouthSize','Dimensione'],['mouthWidth','Larghezza'],['mouthH','Altezza labbra'],['lipUp','Labbro sup.'],['lipLow','Labbro inf.'],['mouthY','Posizione'],['philtrum','Filtro']]},
   shape:{label:'Struttura',ctl:[['faceWidth','Larghezza viso'],['jaw','Mascella'],['cheekbone','Zigomi'],['cheekY','Zigomi altezza'],['cheeks','Guance'],['chinY','Mento altezza'],['chinW','Mento larghezza'],['forehead','Fronte'],['faceSize','Viso intero']]},
+  free:{label:'Libero',ctl:[]},
 };
 const SIDED=new Set(FACE_DEF.eyes.ctl.map(c=>c[0]));
 /* effect of each liquify slider at ±100: scale factor - 1, rotation in radians, move in units of
@@ -692,40 +857,116 @@ function randomFace(add){
   recordEdit(before); buildFacePanel(); colorDirty=true; draw();
 }
 let fv={}, fTab='eyes', fSide='both';
-function resetFace(){ fv={irisHue:200,irisAmt:0}; for(const g of Object.values(FACE_DEF)) for(const [k,,lo] of g.ctl) if(lo===undefined){ if(SIDED.has(k)){ fv[k+'L']=0; fv[k+'R']=0; } else fv[k]=0; } }
+function resetFace(){ fv={irisHue:200,irisAmt:0,protect:true}; for(const g of Object.values(FACE_DEF)) for(const [k,,lo] of g.ctl) if(lo===undefined){ if(SIDED.has(k)){ fv[k+'L']=0; fv[k+'R']=0; } else fv[k]=0; } }
 resetFace();
 const EYE={ R:{c:[33,133],up:159,lo:145,iris:468,ring:[33,7,163,144,145,153,154,155,133,173,157,158,159,160,161,246],brow:[70,63,105,66,107]},
             L:{c:[263,362],up:386,lo:374,iris:473,ring:[362,382,381,380,374,373,390,249,263,466,388,387,386,385,384,398],brow:[300,293,334,296,336]} };
+// RGBA = eyelids, brows, nose, lips. Compute once per landmark set in photo
+// coordinates so the protection follows head tilt, perspective and face size.
+const GUARD_SIZE=256;
+const BROWS=[[70,63,105,66,107,55,65,52,53,46],[300,293,334,296,336,285,295,282,283,276]];
+const NOSE=[168,193,122,196,3,49,129,64,98,97,2,326,327,294,358,279,248,419,351,417];
+let guardCache=null,texGuard;
+function faceGuard(P,d){
+  if(guardCache?.points===P) return guardCache;
+  const groups=[[EYE.R.ring,EYE.L.ring],BROWS,[NOSE],[LIPS]];
+  const points=groups.flat(2).map(i=>P[i]);
+  const xs=points.map(p=>p[0]), ys=points.map(p=>p[1]);
+  const x=Math.min(...xs)-.4*d, y=Math.min(...ys)-.4*d;
+  const span=Math.max(Math.max(...xs)-x,Math.max(...ys)-y)+.4*d;
+  const n=GUARD_SIZE, data=new Uint8Array(n*n*4);
+  // Distance outside each contour, in units of the iris separation.
+  const distances=groups.map(rings=>{
+    const out=new Float32Array(n*n).fill(1);
+    for(const ring of rings){
+      const poly=ring.map(i=>[(P[i][0]-x)*n/span,(P[i][1]-y)*n/span]);
+      const edges=poly.map(([ax,ay],i)=>{
+        const [bx,by]=poly[(i+1)%poly.length], dx=bx-ax, dy=by-ay;
+        return {ax,ay,by,dx,dy,inv:1/(dx*dx+dy*dy||1)};
+      });
+      const pad=.37*d*n/span, xx=poly.map(p=>p[0]), yy=poly.map(p=>p[1]);
+      const left=Math.max(0,Math.floor(Math.min(...xx)-pad)), right=Math.min(n,Math.max(...xx)+pad);
+      const top=Math.max(0,Math.floor(Math.min(...yy)-pad)), bottom=Math.min(n,Math.max(...yy)+pad);
+      for(let j=top;j<bottom;j++) for(let i=left;i<right;i++){
+        let inside=false, best=Infinity;
+        for(const e of edges){
+          const a=i+.5-e.ax, b=j+.5-e.ay;
+          if((e.ay>j+.5)!==(e.by>j+.5) && a<b*e.dx/e.dy) inside=!inside;
+          const t=Math.max(0,Math.min(1,(a*e.dx+b*e.dy)*e.inv));
+          best=Math.min(best,(a-t*e.dx)**2+(b-t*e.dy)**2);
+        }
+        const k=j*n+i;
+        out[k]=inside?0:Math.min(out[k],Math.sqrt(best)*span/(n*d));
+      }
+    }
+    return out;
+  });
+  const reach=[.32,.29,.26,.35];
+  for(let k=0;k<n*n;k++) for(let c=0;c<4;c++){
+    const own=distances[c][k];
+    if(own>=reach[c]) continue;
+    let other=1;
+    for(let b=0;b<4;b++) if(b!==c) other=Math.min(other,distances[b][k]);
+    // Keep a narrow fixed rim on adjacent features. Blend across the gap
+    // rather than clipping the warp at the edge of the selected feature.
+    const gap=Math.min(.22,Math.max(.04,own+other-.04));
+    const t=Math.max(0,Math.min(1,(reach[c]-own)/(reach[c]-.035),(other-.02)/gap));
+    data[4*k+c]=Math.round(255*t*t*(3-2*t));
+  }
+  return guardCache={points:P,x,y,span,data,pending:true};
+}
+function guardWeights(g,q){
+  const n=GUARD_SIZE, coord=a=>Math.max(0,Math.min(n-1,a*n/g.span-.5));
+  const x=coord(q[0]-g.x), y=coord(q[1]-g.y), i=Math.floor(x), j=Math.floor(y);
+  const at=(u,v,c)=>g.data[4*(Math.min(v,n-1)*n+Math.min(u,n-1))+c];
+  const row=(v,c)=>at(i,v,c)*(1-x+i)+at(i+1,v,c)*(x-i);
+  const w=[0,1,2,3].map(c=>(row(j,c)*(1-y+j)+row(j+1,c)*(y-j))/255);
+  return [1,...w,1-Math.max(...w)];
+}
 function warpPrims(){
   const P=face, pt=i=>P[i], mid=(...ix)=>{ let x=0,y=0; for(const i of ix){ x+=P[i][0]; y+=P[i][1]; } return [x/ix.length,y/ix.length]; };
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   const eR=pt(468), eL=pt(473), d=dist(eR,eL), u=[(eL[0]-eR[0])/d,(eL[1]-eR[1])/d], v=[-u[1],u[0]];
   const C=[], A=[], T=[];
+  let group=0;
   let bx0=1e9, by0=1e9, bx1=-1e9, by1=-1e9;
   const add=(c,r,m,t)=>{ if(C.length/4>=NW) return;
-    C.push(c[0],c[1],1/(r*r),0); A.push(m[0],m[1],m[2],m[3]); T.push(t[0],t[1]);
+    C.push(c[0],c[1],1/(r*r),fv.protect?group:0); A.push(m[0],m[1],m[2],m[3]); T.push(t[0],t[1]);
     bx0=Math.min(bx0,c[0]-r); by0=Math.min(by0,c[1]-r); bx1=Math.max(bx1,c[0]+r); by1=Math.max(by1,c[1]+r); };
   // local frame helpers: scale (su, sv) along u/v, rotation, translation (du, dv) in units of d
   const scale=(c,r,su,sv)=>{ if(su===1&&sv===1) return; const a=su-1, b=sv-1;
     add(c,r,[a*u[0]*u[0]+b*v[0]*v[0], a*u[0]*u[1]+b*v[0]*v[1], a*u[1]*u[0]+b*v[1]*v[0], a*u[1]*u[1]+b*v[1]*v[1]],[0,0]); };
   const rot=(c,r,th)=>{ if(!th) return; const cs=Math.cos(th)-1, sn=Math.sin(th); add(c,r,[cs,-sn,sn,cs],[0,0]); };
   const move=(c,r,du,dv)=>{ if(!du&&!dv) return; add(c,r,[0,0,0,0],[(du*u[0]+dv*v[0])*d,(du*u[1]+dv*v[1])*d]); };
-  const x=(k,b=k)=>(fv[k]||0)/100*FACE_GAIN[b];   // slider -> effect at ±100 (FACE_GAIN)
+  // Several extreme adjustments can fold the narrow transition to a fixed
+  // neighbour. Limit their combined magnitude per feature, never across sides.
+  const limit=(controls,side='')=>fv.protect
+    ? Math.max(100,Math.hypot(...controls.map(([k])=>fv[k+side]||0))) : 100;
+  let range=100;
+  const x=(k,b=k)=>(fv[k]||0)/range*FACE_GAIN[b];
   for(const [S,s] of [['R',-1],['L',1]]){
     const E=EYE[S], ec=mid(...E.c,E.up,E.lo), ew=dist(pt(E.c[0]),pt(E.c[1])), k=n=>x(n+S,n);
+    group=1;
+    range=limit(FACE_DEF.eyes.ctl.filter(([key])=>key.startsWith('eye')),S);
     scale(ec,1.5*ew,1+k('eyeSize'),1+k('eyeSize'));
     scale(ec,1.4*ew,1,1+k('eyeOpen'));
     scale(ec,1.5*ew,1+k('eyeWidth'),1);
     rot(ec,1.4*ew,-s*k('eyeTilt'));
     move(ec,1.8*ew,0,-k('eyeY'));
     move(ec,1.8*ew,s*k('eyeDist'),0);
+    group=2;
+    range=limit(FACE_DEF.eyes.ctl.filter(([key])=>key.startsWith('brow')),S);
     const bc=mid(...E.brow), bw=dist(pt(E.brow[0]),pt(E.brow[4]));
     move(bc,1.1*bw,0,-k('browY'));
     move(pt(E.brow[0]),0.6*bw,0,-k('browTilt'));
+    group=1;
+    range=100;
     const ir=P[E.iris], rr=dist(ir,P[E.iris+1]);
     scale(ir,2.2*rr,1+x('irisSize'),1+x('irisSize'));
   }
   // nose
+  group=3;
+  range=limit(FACE_DEF.nose.ctl);
   const nw=dist(pt(129),pt(358)), nb=mid(129,358), nc=mid(6,2), nl=dist(pt(6),pt(2));
   scale(nc,1.2*nl,1+x('noseSize'),1+x('noseSize'));
   scale(nb,1.1*nw,1+x('noseWidth'),1);
@@ -736,6 +977,8 @@ function warpPrims(){
   scale(pt(98),0.35*nw,1+x('nostril'),1+x('nostril'));
   scale(pt(327),0.35*nw,1+x('nostril'),1+x('nostril'));
   // mouth (smile: corners up, and out by 0.3 of that)
+  group=4;
+  range=limit(FACE_DEF.mouth.ctl);
   const mw=dist(pt(61),pt(291)), mc=mid(13,14);
   move(pt(61),0.5*mw,-0.3*x('smile'),-x('smile'));
   move(pt(291),0.5*mw,0.3*x('smile'),-x('smile'));
@@ -747,6 +990,8 @@ function warpPrims(){
   move(mc,1.0*mw,0,-x('mouthY'));
   move(pt(164),0.3*d,0,x('philtrum'));
   // structure
+  group=5;
+  range=100;
   for(const [s,side,jaw,cb,ck] of [[-1,132,172,116,205],[1,361,397,345,425]]){
     move(pt(side),0.85*d,s*x('faceWidth'),0);
     move(pt(jaw),0.6*d,s*x('jaw'),0);
@@ -758,10 +1003,11 @@ function warpPrims(){
   scale(pt(152),0.6*d,1+x('chinW'),1);
   move(pt(10),0.9*d,0,-x('forehead'));
   const fc=mid(10,152,234,454), fsz=dist(pt(10),pt(152));
+  group=0; // whole-face scaling intentionally moves every feature
   scale(fc,1.1*fsz,1+x('faceSize'),1+x('faceSize'));
   const n=C.length/4;
   const pad=0.15*d;
-  return {n, C:new Float32Array(C), A:new Float32Array(A), T:new Float32Array(T),
+  return {n, guard:n && fv.protect ? faceGuard(P,d) : null, C:new Float32Array(C), A:new Float32Array(A), T:new Float32Array(T),
           box:new Float32Array([bx0-pad,by0-pad,bx1+pad,by1+pad])};
 }
 /* The landmark iris circle is only a start: it is often 10-20% too large and a little off
@@ -949,13 +1195,15 @@ function resetIrisGeom(S){
 /* handles: drawn and grabbed on the liquified image, so map with the same warp */
 function warpFns(){
   const w=warpOn&&face ? warpPrims() : null;
-  if(!w || !w.n) return {fwd:p=>p, inv:p=>p};
-  const disp=q=>{ let dx=0, dy=0;
-    for(let i=0;i<w.n;i++){ const ex=q[0]-w.C[4*i], ey=q[1]-w.C[4*i+1], t=(ex*ex+ey*ey)*w.C[4*i+2];
-      if(t<1){ const f=(1-t)*(1-t); dx+=f*(w.A[4*i]*ex+w.A[4*i+1]*ey+w.T[2*i]); dy+=f*(w.A[4*i+2]*ex+w.A[4*i+3]*ey+w.T[2*i+1]); } }
+  const free=warpOn && (fieldBox || fTab==='free');
+  if(!free && !w?.n) return {fwd:p=>p, inv:p=>p};
+  const disp=q=>{ let [dx,dy]=free && field?fieldAt(q):[0,0];
+    const weights=w?.guard && guardWeights(w.guard,q);
+    for(let i=0;i<(w?.n||0);i++){ const ex=q[0]-w.C[4*i], ey=q[1]-w.C[4*i+1], t=(ex*ex+ey*ey)*w.C[4*i+2];
+      if(t<1){ const f=(1-t)*(1-t)*(weights?weights[w.C[4*i+3]]:1); dx+=f*(w.A[4*i]*ex+w.A[4*i+1]*ey+w.T[2*i]); dy+=f*(w.A[4*i+2]*ex+w.A[4*i+3]*ey+w.T[2*i+1]); } }
     return [dx,dy]; };
   return { fwd:p=>{ const d=disp(p); return [p[0]+d[0],p[1]+d[1]]; },
-           inv:p=>{ let q=p; for(let k=0;k<8;k++){ const d=disp(q); q=[p[0]-d[0],p[1]-d[1]]; } return q; } };
+           inv:p=>{ let q=p; for(let k=0;k<8;k++){ const d=disp(q); q=free?[.2*q[0]+.8*(p[0]-d[0]),.2*q[1]+.8*(p[1]-d[1])]:[p[0]-d[0],p[1]-d[1]]; } return q; } };
 }
 /* Iris: blue handles on its rim set width/height, dragging inside the ring moves it (and the pupil).
    Pupil: white handles on its rim, dragging inside it moves only the pupil. */
@@ -1032,11 +1280,30 @@ async function runFace(){
   if(f===file){ buildFacePanel(); buildSkin(); if((view==='face'||(view==='color'&&cTab==='mouth'))&&faceErr) setErr(faceErr); if(view==='face'&&face) fitFace(); draw(); updButtons(); }
 }
 function sideKeys(k){ return !SIDED.has(k) ? [k] : fSide==='both' ? [k+'L',k+'R'] : [k+(fSide==='left'?'R':'L')]; }
+const freeTools={
+  push:['Spingi (P)','M3 12h18m-7-7 7 7-7 7'],
+  inflate:['Gonfia (G)','M4 10V4h6M4 4l6 6m10 4v6h-6m6 0-6-6M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6'],
+  deflate:['Sgonfia (S)','M4 4l6 6m-6 0h6V4m10 16-6-6m6 0h-6v6M20 4l-6 6m6 0h-6V4M4 20l6-6m-6 0h6v6']
+};
+function selectFree(tool){
+  if(stroke) endStroke();
+  freeTool=tool; fTab='free'; buildFacePanel(); colorDirty=true; draw();
+}
+function toggleProtection(){
+  if(stroke || irisDrag || fTab==='free') return;
+  const before=editState();
+  fv.protect=!fv.protect;
+  recordEdit(before); buildFacePanel(); colorDirty=true; draw();
+}
 function buildFacePanel(){
   const p=$('fpanel'), g=FACE_DEF[fTab];
   let h='<div class="frow"><span class="seg">'+Object.entries(FACE_DEF).map(([k,t])=>`<button data-tab="${k}" class="${k===fTab?'sel':''}">${t.label}</button>`).join('')+
-    `</span><span style="display:flex;gap:6px"><button class="ic" id="fRand" title="Volto casuale (R) · Maiusc: varia l'attuale"${face?'':' disabled'}><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" stroke-width="3"/></svg></button>`+
+    '</span><span style="display:flex;gap:3px">'+
+    (fTab==='free'?'':`<button class="ic${fv.protect?' on':''}" id="fProtect" title="Proteggi i lineamenti vicini (D)" aria-pressed="${fv.protect}"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6"/></svg></button>`)+
+    `<button class="ic" id="fRand" title="Volto casuale (R) · Maiusc: varia l'attuale"${face?'':' disabled'}><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" stroke-width="3"/></svg></button>`+
     '<button class="ic" id="fReset" title="Azzera tutto"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></span></div>';
+  if(fTab==='free') h+='<div style="display:flex;gap:6px">'+Object.entries(freeTools).map(([k,[title,path]])=>
+    `<button class="ic${freeTool===k?' on':''}" data-free="${k}" title="${title}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`).join('')+'</div>';
   if(fTab==='iris') h+=`<div class="frow"><button class="ic${irisHandlesOn?' on':''}" id="fHandles" title="Maniglie / pennello iridi (H)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`;
   if(g.side) h+='<div class="frow"><span class="seg">'+[['both','Entrambi'],['left','Sinistro'],['right','Destro']].map(([k,t])=>`<button data-side="${k}" class="${k===fSide?'sel':''}">${t}</button>`).join('')+'</span></div>';
   for(const [k,t,lo,hi] of g.ctl){
@@ -1046,16 +1313,30 @@ function buildFacePanel(){
   if(faceErr) h+=`<div class="ferr">${faceErr}</div>`;
   else if(!face) h+='<div class="ferr"><span class="mini"></span></div>';
   p.innerHTML=h;
+  p.querySelectorAll('[data-free]').forEach(b=>b.onclick=()=>selectFree(b.dataset.free));
   p.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ fTab=b.dataset.tab; buildFacePanel(); colorDirty=true; draw(); });
   p.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{ fSide=b.dataset.side; buildFacePanel(); });
   if($('fHandles')) $('fHandles').onclick=toggleIrisHandles;
+  if($('fProtect')) $('fProtect').onclick=toggleProtection;
   $('fRand').onclick=e=>{ randomFace(e.shiftKey); $('fRand')?.blur(); };
-  $('fReset').onclick=()=>{ const before=editState(); resetFace(); if(irisGeom) resetIrisGeom(); recordEdit(before); buildFacePanel(); colorDirty=true; draw(); };
+  $('fReset').title=fTab==='free'?'Azzera liquify libero':'Azzera regolazioni viso e iridi';
+  $('fReset').onclick=()=>{
+    if(fTab==='free'){
+      if(!fieldBox) return;
+      pushUndo({kind:'free',box:fieldBox,patches:[fieldPatch(fieldBox)]});
+      initField(); colorDirty=true; touch(); draw(); return;
+    }
+    const before=editState(); resetFace(); if(irisGeom) resetIrisGeom(); recordEdit(before); buildFacePanel(); colorDirty=true; draw(); };
   p.querySelectorAll('input[data-k]').forEach(el=>{
     const k=el.dataset.k, sv=el.nextElementSibling, unit=k==='irisHue'?'°':k==='irisAmt'?'%':'';
     bindSlider(el,v=>{ for(const key of sideKeys(k)) fv[key]=v; sv.textContent=v+unit; colorDirty=true; draw(); if(k==='irisHue') tintHue(); });
   });
-  tintHue();
+  syncFreeControls(); tintHue();
+}
+function syncFreeControls(){
+  const free=view==='face' && fTab==='free';
+  $('penOpacity').title=free?'Pressione → forza':'Pressione → opacità';
+  $('mAdd').disabled=$('mSub').disabled=free;
 }
 function tintHue(){ const e=$('ihue'); if(!e) return; const [r,g,b]=hsv(fv.irisHue,0.9).map(c=>Math.round(c*255)); e.style.setProperty('--c',`rgb(${r},${g},${b})`); }
 
@@ -1144,8 +1425,7 @@ function buildSkin(){
   g.putImageData(d,0,0);
   if(face){   // eyes, brows, lips are not skin
     const iod=Math.hypot(face[473][0]-face[468][0],face[473][1]-face[468][1]);
-    const polys=[EYE.R.ring,EYE.L.ring,[70,63,105,66,107,55,65,52,53,46],[300,293,334,296,336,285,295,282,283,276],
-                 LIPS];
+    const polys=[EYE.R.ring,EYE.L.ring,...BROWS,LIPS];
     g.save(); g.globalCompositeOperation='destination-out'; g.filter=`blur(${Math.max(1,0.025*iod)}px)`;
     g.fillStyle=g.strokeStyle='#000'; g.lineJoin='round'; g.lineWidth=Math.max(2,0.05*iod);
     for(const P of polys){ g.beginPath(); P.forEach((i,j)=>j?g.lineTo(face[i][0],face[i][1]):g.moveTo(face[i][0],face[i][1])); g.closePath(); g.fill(); g.stroke(); }
@@ -1232,7 +1512,32 @@ $('skinShow').onclick=toggleSkinShow;
 /* ---------- brush ----------
    Dabs go into a grayscale stroke buffer with 'lighten' (max), not on top of each other:
    stacked semi-transparent dabs would add up to a hard edge whatever the hardness. */
+function penToggle(id){
+  const button=$(id), key='hairmask.'+id;
+  let enabled=true;
+  try{ enabled=localStorage.getItem(key)!=='0'; }catch{}
+  function sync(){
+    button.classList.toggle('on',enabled);
+    button.setAttribute('aria-pressed',String(enabled));
+  }
+  sync();
+  button.onclick=()=>{
+    enabled=!enabled; sync();
+    try{ localStorage.setItem(key,enabled?'1':'0'); }catch{}
+    draw();
+  };
+  return ()=>enabled;
+}
+const penSize=penToggle('penSize'), penOpacity=penToggle('penOpacity');
+document.addEventListener('pointerdown',function detectPen(e){
+  if(e.pointerType!=='pen') return;
+  $('bar').classList.add('hasPen');
+  document.removeEventListener('pointerdown',detectPen,true);
+},true);
+const pressure=e=>e.pointerType==='pen'?e.pressure**1.5:1;
+const brushScale=p=>penSize()?0.1+0.9*p:1;
 let stamp=null, stampKey='';
+const shade=document.createElement('canvas').getContext('2d',{alpha:false});
 function getStamp(){
   const key=size+'|'+hard;
   if(key===stampKey) return stamp;
@@ -1250,9 +1555,22 @@ function getStamp(){
   stamp=c; stampKey=key; return c;
 }
 function grow(b,x0,y0,x1,y1){ b.x0=Math.min(b.x0,x0); b.y0=Math.min(b.y0,y0); b.x1=Math.max(b.x1,x1); b.y1=Math.max(b.y1,y1); }
-function dab(x,y){
-  const st=getStamp(), o=st.width/2;
-  sctx.drawImage(st,x-o,y-o);
+function dab(x,y,p){
+  if(stroke.layer===freeLayer) return freeDab(stroke,x,y,p);
+  const opacity=penOpacity()?Math.round(255*p):255;
+  if(!opacity) return;
+  const st=getStamp(), d=st.width*brushScale(p), o=d/2;
+  if(opacity===255) sctx.drawImage(st,x-o,y-o,d,d);
+  else{
+    // Lighten needs opaque gray. Applying alpha directly would build up on repeated passes.
+    const n=Math.ceil(d);
+    if(shade.canvas.width<n || shade.canvas.height<n) shade.canvas.width=shade.canvas.height=st.width;
+    shade.drawImage(st,0,0,n,n);
+    shade.globalAlpha=1-opacity/255;
+    shade.fillRect(0,0,n,n);
+    shade.globalAlpha=1;
+    sctx.drawImage(shade.canvas,0,0,n,n,x-o,y-o,d,d);
+  }
   grow(stroke,x-o,y-o,x+o,y+o);
   if(!stroke.dirty) stroke.dirty={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};
   grow(stroke.dirty,x-o,y-o,x+o,y+o);
@@ -1287,17 +1605,25 @@ function alphaImage(layer,x,y,w,h){
   for(let j=0,p=0;j<h;j++) for(let i=0,bi=(y+j)*W+x;i<w;i++,bi++,p+=4){ o[p]=o[p+1]=o[p+2]=255; o[p+3]=layer.A[bi]; }
   return im;
 }
-function strokeTo(x,y){
-  const st=stroke, dx=x-st.x, dy=y-st.y, dist=Math.hypot(dx,dy), sp=Math.max(0.5,size*0.08);
-  let t=sp-st.rem;
-  while(t<=dist){ dab(st.x+dx*t/dist, st.y+dy*t/dist); t+=sp; }
-  st.rem=dist-(t-sp); st.x=x; st.y=y;
+function strokeTo(x,y,p){
+  const st=stroke, dx=x-st.x, dy=y-st.y, dist=Math.hypot(dx,dy);
+  const step=v=>Math.max(0.5,size*brushScale(v)*0.08);
+  let t=-st.rem, sp=step(st.p);
+  while(dist>0 && t+sp<=dist){
+    t+=sp;
+    const f=t/dist, v=st.p+(p-st.p)*f;
+    dab(st.x+dx*f,st.y+dy*f,v);
+    sp=step(v);
+  }
+  // A stationary pen can change pressure without travelling a full step.
+  if(p!==st.p && t<dist){ dab(x,y,p); t=dist; }
+  st.rem=dist-t; st.x=x; st.y=y; st.p=p;
 }
 function curMode(inv){ return inv ? (mode==='add'?'sub':'add') : mode; }
 function toImg(e){ const r=cv.getBoundingClientRect(); const px=e.clientX-r.left, py=e.clientY-r.top; return [px,py,(px-ox)/s,(py-oy)/s]; }
 
 cv.addEventListener('pointerdown',e=>{
-  if(!img) return;
+  if(!img || stroke) return;
   const [px,py,ix,iy]=toImg(e);
   if(e.button===1 || spaceDown){ e.preventDefault(); zoomAnim++; pan={x:px,y:py,ox,oy}; cv.setPointerCapture(e.pointerId); cv.className='pan'; return; }
   if(e.button===0 && nearSplit(px)){ splitDrag=true; cv.setPointerCapture(e.pointerId); return; }
@@ -1308,7 +1634,16 @@ cv.addEventListener('pointerdown',e=>{
     cv.setPointerCapture(e.pointerId); return;
   }
   const layer=activeLayer();
-  if(!layer || stroke || (e.button!==0 && e.button!==2)) return;
+  if(!layer || (e.button!==0 && e.button!==2)) return;
+  if(layer===freeLayer){
+    if(e.button!==0) return;
+    cv.setPointerCapture(e.pointerId);
+    ptr={x:px,y:py,alt:false};
+    stroke={layer,tool:freeTool,applied:0,x:ix,y:iy,lastX:ix,lastY:iy,rem:0,p:pressure(e),
+      pen:e.pointerType==='pen',id:e.pointerId,inv:p=>p,source:warpFns().inv,
+      box:fieldBox && {...fieldBox},tiles:new Map()};
+    dab(ix,iy,stroke.p); draw(); return;
+  }
   if(!layer.A){
     layer.A=new Uint8Array(W*H);
     if(layer.name==='iris') readIrisAlpha(); else readAlpha(layer,0,0,W,H);
@@ -1318,10 +1653,13 @@ cv.addEventListener('pointerdown',e=>{
   cv.setPointerCapture(e.pointerId);
   sctx.globalCompositeOperation='source-over'; sctx.fillStyle='#000'; sctx.fillRect(0,0,W,H);
   sctx.globalCompositeOperation='lighten';
-  stroke={layer,inv,x,y,rem:0,mode:curMode(e.button===2||e.altKey),x0:1e9,y0:1e9,x1:-1e9,y1:-1e9,dirty:null};
-  dab(x,y); flush(); draw();
+  ptr={x:px,y:py,alt:e.altKey};
+  stroke={layer,inv,x,y,rem:0,p:pressure(e),pen:e.pointerType==='pen',id:e.pointerId,
+    mode:curMode(e.button===2||e.altKey),x0:1e9,y0:1e9,x1:-1e9,y1:-1e9,dirty:null};
+  dab(x,y,stroke.p); flush(); draw();
 });
 cv.addEventListener('pointermove',e=>{
+  if(stroke && stroke.id!==e.pointerId) return;
   const [px,py]=toImg(e);
   ptr={x:px,y:py,alt:e.altKey};
   if(pan){ ox=pan.ox+px-pan.x; oy=pan.oy+py-pan.y; draw(); return; }
@@ -1333,12 +1671,13 @@ cv.addEventListener('pointermove',e=>{
   }
   if(stroke){
     const evs=e.getCoalescedEvents?.();
-    for(const ev of (evs&&evs.length?evs:[e])){ const [,,ix,iy]=toImg(ev); strokeTo(...stroke.inv([ix,iy])); }
+    for(const ev of (evs&&evs.length?evs:[e])){ const [,,ix,iy]=toImg(ev); strokeTo(...stroke.inv([ix,iy]),pressure(ev)); }
     flush();
   }
   draw();
 });
-function endStroke(){
+function endStroke(e){
+  if(e && stroke && stroke.id!==e.pointerId) return;
   if(pan){ pan=null; setCursor(); }
   splitDrag=false;
   if(irisDrag && !irisDrag.moved && (irisDrag.kind==='move'||irisDrag.kind==='pmove')){
@@ -1352,6 +1691,16 @@ function endStroke(){
   if(!stroke) return;
   flush();
   const b=stroke; stroke=null;
+  if(b.layer===freeLayer){
+    if(b.tool==='push' && (b.x!==b.lastX || b.y!==b.lastY)){
+      freeDab(b,b.x,b.y,b.p);
+    }
+    if(b.tiles.size){
+      pushUndo({kind:'free',box:b.box,patches:[...b.tiles.values()]});
+      touch();
+    }
+    draw(); return;
+  }
   const x0=Math.max(0,Math.floor(b.x0)), y0=Math.max(0,Math.floor(b.y0));
   const x1=Math.min(W,Math.ceil(b.x1)), y1=Math.min(H,Math.ceil(b.y1));
   if(x1>x0 && y1>y0){
@@ -1394,6 +1743,7 @@ function editState(){
   return {kind:'state',fv:{...fv},sk:{...sk},mouth:{...mouth},hair:{...roots,tips:{...tips}},iris:irisValues()};
 }
 function undoCost(entry){
+  if(entry.kind==='free') return entry.patches.reduce((n,p)=>n+p.data.byteLength,0);
   return entry.kind==='mask' ? entry.d.data.byteLength : 4096;
 }
 function pushUndo(entry){
@@ -1438,6 +1788,14 @@ function doUndo(){
   if(irisDrag || stroke) endStroke();
   const u=undo.pop(); if(!u) return;
   undoBytes-=undoCost(u);
+  if(u.kind==='free'){
+    if(!u.box) initField();
+    else{
+      for(const patch of u.patches) restoreField(patch);
+      fieldBox=u.box;
+    }
+    colorDirty=true; touch(); updButtons(); draw(); return;
+  }
   if(u.kind==='state'){
     fv=u.fv; sk=u.sk; mouth=u.mouth;
     restoreHair(u.hair);
@@ -1471,10 +1829,12 @@ function setHard(v){ hard=Math.max(0,Math.min(100,Math.round(v))); $('hard').val
 function setOpac(v){ opac=Math.max(0,Math.min(1,v)); $('opac').value=Math.round(opac*100); $('opacV').textContent=Math.round(opac*100)+'%'; draw(); }
 function setMode(m){ mode=m; $('mAdd').classList.toggle('on',m==='add'); $('mSub').classList.toggle('on',m==='sub'); draw(); }
 function setView(v){
+  if(stroke?.layer===freeLayer) endStroke();
   view=v; for(const [id,n] of [['vOver','over'],['vMask','mask'],['vColor','color'],['vFace','face']]) $(id).classList.toggle('sel',v===n);
   $('cpanel').classList.toggle('on',v==='color');
   if(v==='color' && cTab==='skin' && skinErr) setErr(skinErr);
   $('fpanel').classList.toggle('on',v==='face');
+  syncFreeControls();
   if(v==='face' && !warpOn){ preFaceView={s,ox,oy}; fitFace(); }      // entering: remember the view, frame the face
   else if(v!=='face' && warpOn && img){   // leaving: back to it (whole image if the photo was opened in this view)
     let p=preFaceView; preFaceView=null;
@@ -1650,6 +2010,8 @@ addEventListener('keydown',e=>{
   else if(k==='a' && view==='color' && cTab==='skin') toggleSkinShow();
   else if(k==='a' && view==='face' && fTab==='iris' && !irisHandlesOn){ irisShow=!irisShow; colorDirty=true; draw(); }
   else if(k==='h' && view==='face' && fTab==='iris') toggleIrisHandles();
+  else if(view==='face' && ['p','g','s'].includes(k)) selectFree({p:'push',g:'inflate',s:'deflate'}[k]);
+  else if(k==='d' && view==='face') toggleProtection();
   else if(k==='r' && view==='face') randomFace(e.shiftKey);
   else if(k==='y') toggleSplit();
   else if(e.code==='BracketLeft'||k==='[') e.shiftKey?setHard(hard-10):setSize(Math.min(size-1,size/1.15));
@@ -1671,7 +2033,9 @@ $('file').onchange=()=>{ const f=$('file').files[0]; $('file').value=''; if(f) o
 addEventListener('beforeunload',e=>{ if(dirty||edited){ e.preventDefault(); e.returnValue=''; } });
 
 function confirmLoss(){ return !(dirty||edited) || confirm('Le modifiche andranno perse.'); }
+let starting=true, pendingFile=null;
 function openAny(f){
+  if(starting){ pendingFile=f; return; }
   if(!confirmLoss()) return;
   if(/\.hairmask$/i.test(f.name)) openProject(f); else openFile(f);
 }
@@ -1688,10 +2052,12 @@ async function openFile(f,proj=null){
   img=bm; W=bm.width; H=bm.height;
   layers={}; irisFix=null; skinBm=null; stroke=irisDrag=lastCentre=null; job++;
   strokeC=document.createElement('canvas'); strokeC.width=W; strokeC.height=H; sctx=strokeC.getContext('2d',{willReadFrequently:true});
+  initField(proj?.field);
   initColor();
   mouthBox=null;
   if(gl && !colorErr) upload(5,texMouth,null);
   if(proj) applySettings(proj.meta);
+  else fv.protect=true;
   if(proj?.irisFix){
     const {x,y}=proj.meta.irisFix, patch=proj.irisFix;
     irisFix=irisPatch(x,y,patch.width,patch.height);
@@ -1760,7 +2126,11 @@ function applySettings(m){
   document.querySelectorAll('.seg button[data-p]').forEach(x=>x.classList.toggle('sel',+x.dataset.p===precise));
   restoreHair(m.hair);
   resetSkin(); Object.assign(sk,m.skin); mouth={...emptyMouth(),...m.mouth}; buildColorPanels();
-  resetFace(); Object.assign(fv,m.face.values); buildFacePanel();
+  resetFace();
+  // Older projects with existing warps must reopen with the original falloff.
+  const values=m.face.values;
+  if(values && values.protect===undefined && Object.keys(values).some(k=>k!=='irisHue' && k!=='irisAmt' && values[k])) fv.protect=false;
+  Object.assign(fv,values); buildFacePanel();
 }
 function pngBlob(c){
   return new Promise((resolve,reject)=>c.toBlob(blob=>{
@@ -1785,6 +2155,11 @@ async function saveProject(){
       hair:{...roots,tips:{...tips}},skin:{...sk},mouth:{...mouth},face:{values:{...fv},points:face,iris},
       parts:[['image',file.size],['mask',mask.size]]};
     const parts=[file,mask];
+    if(fieldBox){
+      const {data,...box}=fieldPatch(fieldBox);
+      meta.field=box;
+      meta.parts.push(['field',data.byteLength]); parts.push(data);
+    }
     if(layers.skin?.modified){
       const skin=await pngBlob(layers.skin.c);
       meta.parts.push(['skinMask',skin.size]); parts.push(skin);
@@ -1816,6 +2191,15 @@ async function openProject(f){
     for(const [k,size] of meta.parts){ part[k]=f.slice(o,o+size); o+=size; }
     if(o>f.size) throw new Error('Progetto incompleto: il file è troncato.');
     const proj={meta};
+    if(part.field){
+      const {x0,y0,x1,y1}=meta.field||{};
+      if(![x0,y0,x1,y1].every(Number.isInteger) || x0<0 || y0<0 || x1<=x0 || y1<=y0 ||
+         x1>Math.ceil(meta.w/2) || y1>Math.ceil(meta.h/2) || part.field.size!==8*(x1-x0)*(y1-y0))
+        throw new Error('Campo liquify non valido.');
+      const data=new Float32Array(await part.field.arrayBuffer());
+      if(!data.every(Number.isFinite)) throw new Error('Spostamenti liquify non validi.');
+      proj.field={x0,y0,x1,y1,data};
+    }
     for(const key of ['mask','skinMask','irisFix']){
       if(!part[key] && key!=='mask') continue;
       const bm=await createImageBitmap(part[key]);
@@ -1845,9 +2229,20 @@ async function save(){
 }
 
 // /info runs on the model worker after the preload: it answers only when the models are ready
-fetch('/info').then(r=>r.json()).then(c=>{
+const splash=$('splash');
+const splashDelay=setTimeout(()=>splash.classList.add('visible'),300);
+fetch('/info').then(r=>{
+  if(!r.ok) throw new Error('Informazioni dispositivo non disponibili.');
+  return r.json();
+}).then(c=>{
   const d=$('dev'); d.textContent=c.device==='cuda'?c.name:'CPU'; d.classList.toggle('gpu',c.device==='cuda');
   d.title=`ViTMatte ${c.model} · ${c.size} px`;
-}).catch(()=>{ $('dev').textContent=''; $('dev').title=''; });
+}).catch(()=>{ $('dev').textContent=''; $('dev').title=''; }).finally(()=>{
+  clearTimeout(splashDelay);
+  splash.classList.remove('visible');
+  setTimeout(()=>splash.remove(),200);
+  starting=false;
+  if(pendingFile){ const f=pendingFile; pendingFile=null; openAny(f); }
+});
 buildFacePanel(); buildColorPanels(); setSize(size); setHard(hard); setOpac(opac); setMode('add'); setView('over'); updButtons();
 </script></body></html>
