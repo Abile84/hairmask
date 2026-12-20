@@ -205,6 +205,35 @@ async function testBrush(){
   adjust('hue',330); adjust('amount',70);
   const lipstick=rendered();
   check(lipstick!==original,'lip colour');
+  setCTab('makeup');
+  $('makeupZone').value='lips';
+  $('makeupZone').dispatchEvent(new Event('change'));
+  const slide=(id,value)=>{
+    $(id).value=value; $(id).dispatchEvent(new Event('input'));
+  };
+  check($('shape_finish').offsetHeight && !$('shape_x').offsetHeight &&
+    $('cpanel').scrollWidth<=$('cpanel').clientWidth && $('cpanel').offsetWidth<=400,'lip controls');
+  slide('makeupAmount',90);
+  const tint=rendered();
+  check(tint!==lipstick,'lip overlay');
+  for(const field of Object.keys(LIP_CONTROLS)){
+    for(const n of field==='coverage'?[80]:[-80,80]){
+      slide('shape_'+field,n);
+      check(rendered()!==tint && rendered()===rendered(true),'lip '+field+' '+n);
+      doUndo(); check(rendered()===tint,'undo lip '+field);
+    }
+  }
+  slide('shape_finish',100);
+  adjust('gloss',100);
+  const glossy=rendered();
+  slide('shape_finish',0);
+  check(rendered()===glossy,'no double gloss');
+  slide('shape_finish',-100);
+  check(rendered()!==glossy,'matte over gloss');
+  $('makeupReset').click();
+  adjust('gloss',0);
+  check(rendered()===lipstick,'preserve mouth tint');
+  setCTab('mouth');
   adjust('gloss',100); check(rendered()!==lipstick,'gloss');
   doUndo(); check(rendered()===lipstick,'undo gloss');
   adjust('teeth',100);
@@ -262,9 +291,6 @@ async function testBrush(){
   check(rendered()===skinResult,'clear moles');
   check($('twoTone').classList.contains('hide'),'hair only');
   setCTab('hair');
-  const slide=(id,value)=>{
-    $(id).value=value; $(id).dispatchEvent(new Event('input'));
-  };
   setSize(30); paint(35,H-45);
   const single=rendered();
   $('twoTone').click();
@@ -382,8 +408,48 @@ async function testBrush(){
   const cheeks=rendered();
   check(cheeks!==pushed && makeup.cheeks.hex==='#af3053','cheek pigment');
   zone('lids'); slide('makeupAmount',60);
-  const both=rendered();
+  let both=rendered();
   check(both!==cheeks && both===rendered(true),'combined makeup export');
+  check(!$('shape_x').offsetHeight,'hide shape on lids');
+  zone('lips');
+  slide('makeupAmount',75);
+  slide('shape_coverage',65);
+  slide('shape_edge',-40);
+  slide('shape_finish',50);
+  both=rendered();
+  for(const product of PRODUCTS){
+    zone(product);
+    const beforeShadow=CONTOURS.includes(product)?pixels():null;
+    check($('shape_x').offsetHeight && $('cpanel').offsetWidth<=400 &&
+      $('cpanel').scrollWidth<=$('cpanel').clientWidth,'product controls '+product);
+    slide('makeupAmount',75);
+    check(rendered()!==both,'apply '+product);
+    if(beforeShadow){
+      const after=pixels();
+      let darkened=0;
+      for(let i=0;i<after.length;i+=4){
+        const change=beforeShadow[i]+beforeShadow[i+1]+beforeShadow[i+2]
+          -after[i]-after[i+1]-after[i+2];
+        if(change>9) darkened++;
+      }
+      check(darkened>20,'visible shadow '+product);
+      key('a');
+      check(rendered()!==rendered(true),'exclude contour preview '+product);
+      key('a');
+    }
+    for(const field in SHAPE_CONTROLS){
+      const before=rendered();
+      slide('shape_'+field,35);
+      check(rendered()!==before,'adjust '+product+' '+field);
+      doUndo(); check(rendered()===before,'undo '+field);
+      slide('shape_'+field,-25);
+    }
+    both=rendered();
+    check(both===rendered(true),'export '+product);
+    $('shape_size').dispatchEvent(new MouseEvent('dblclick'));
+    check(makeup[product].size===0 && makeup[product].soft===-25,'reset size '+product);
+    doUndo(); check(rendered()===both,'undo size reset '+product);
+  }
   slide('makeupTotal',0); check(rendered()===pushed,'total zero');
   doUndo(); check(rendered()===both,'undo total');
   $('makeupBypass').click();
@@ -392,12 +458,17 @@ async function testBrush(){
   await saveProject(); await openProject(project);
   for(let i=0;i<200 && !layers.skin;i++) await new Promise(r=>setTimeout(r,50));
   check(!makeupBypass && rendered()===both,'makeup roundtrip');
+  check(makeup.lips.coverage===65 && makeup.lips.edge===-40 && makeup.lips.finish===50,'lip settings');
+  const oldLips=makeupSettings({lips:{hex:'#aa3366',amount:45}}).lips;
+  check(oldLips.amount===45 && oldLips.hex==='#aa3366' &&
+    Object.keys(LIP_CONTROLS).every(k=>oldLips[k]===0),'legacy lips');
   $('makeupReset').click(); check(rendered()===pushed,'reset makeup');
   doUndo(); check(rendered()===both,'undo makeup reset');
   $('makeupReset').click(); setView('face');
   floatField=false; fieldAllocated=false; fieldDirty={...fieldBox};
   check(rendered()!==baseFace,'packed free');
   await openProject(legacy); check(!fieldBox,'no free in legacy');
+  check(PRODUCTS.every(k=>makeup[k].amount===0 && makeup[k].size===0),'legacy makeup');
   check(gl.getError()===gl.NO_ERROR,'WebGL');
   return 'PASS';
 }

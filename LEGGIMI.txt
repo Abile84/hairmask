@@ -33,7 +33,7 @@ Tavoletta grafica
   il diametro massimo, il cerchio azzurro mostra quello corrente.
   Il cursore Opacita' regola solo la visualizzazione della maschera.
 
-Trucco (7B.1)
+Trucco (7B.1 - 7B.6)
   Premi T oppure scegli Colore > Trucco. Seleziona una zona e premi
   A per vedere in verde dove verra' applicato il pigmento. Premi
   ancora A per nascondere la maschera.
@@ -48,6 +48,62 @@ Trucco (7B.1)
   Le maschere seguono il viso rilevato e le modifiche del liquify.
   Per correggere la copertura sulla pelle usa il pennello in Pelle.
   Labbra e sopracciglia hanno maschere proprie.
+
+Blush, Bronzer e Illuminante
+  Premi T e scegli il prodotto dal menu delle zone. Prova con
+  Intensita' zona al 30% e usa A per controllare la copertura.
+  Blush colora le guance, Bronzer scalda e scurisce guance e tempie,
+  Illuminante schiarisce gli zigomi e il dorso del naso.
+  Orizzontale sposta i due lati verso il centro (valori negativi)
+  o verso l'esterno (positivi). Il punto luce sul naso resta centrato.
+  Verticale sposta in alto (-) o in basso (+).
+  Estensione regola la dimensione, Sfumatura ammorbidisce i bordi.
+  Ogni prodotto conserva le sue regolazioni. Un doppio clic su uno
+  dei quattro cursori ripristina la forma iniziale per quel parametro.
+
+Contouring
+  Premi T e apri il menu delle zone. Nel gruppo Contouring scegli
+  Ombra zigomi, Ombra mandibola oppure Ombra naso.
+  Premi A per vedere la posizione delle ombre e di nuovo A per
+  nascondere la guida. Parti con Intensita' zona al 25%.
+  Orizzontale avvicina o allontana le due ombre dal centro del viso.
+  Verticale le alza o abbassa. Estensione regola lo spessore del tratto
+  e Sfumatura ne ammorbidisce i bordi. Il pigmento colora l'ombra.
+  Sui visi di tre quarti le ombre di zigomi e mandibola si attenuano
+  sul lato meno visibile. Per dare luce al centro del naso puoi
+  abbinare Ombra naso e Illuminante.
+
+Ombretto e punto luce
+  Premi T e scegli Ombretto nel gruppo Occhi. Aumenta Intensita' zona
+  per colorare la palpebra superiore. Prova il 40% e regola Sfumatura.
+  Scegli Punto luce per schiarire l'angolo interno di ciascun occhio.
+  I due effetti hanno colori e regolazioni separati.
+  Orizzontale sposta verso il naso (-) o la tempia (+). Verticale
+  sposta verso il sopracciglio (-) o in basso (+). Estensione regola
+  la dimensione. Premi A per controllare la copertura su entrambi gli occhi.
+  Il colore della zona Palpebre si somma all'ombretto. Per provare
+  solo l'ombretto, porta a zero l'intensita' di Palpebre.
+
+Eyeliner e matita
+  Premi T e scegli Eyeliner per le ciglia superiori oppure Matita
+  per quelle inferiori nel gruppo Occhi. Prova il 70% per l'eyeliner
+  e il 40% per la matita. Premi A per controllare i tratti.
+  Lunghezza accorcia il tratto dal lato esterno (-) o aggiunge
+  una coda verso la tempia (+). Distanza avvicina il tratto alle
+  ciglia (-) o lo allontana (+). Spessore e Sfumatura regolano
+  la larghezza e la morbidezza dei bordi. Se il tratto scompare
+  vicino all'occhio, aumenta Distanza per riportarlo sulla pelle.
+
+Rossetto
+  Premi T e scegli Rossetto (prima Labbra). Scegli il pigmento e
+  prova Intensita' zona al 70%. Premi A per controllare il contorno.
+  Coprenza avvicina le labbra al colore scelto. Bordo sfuma il
+  contorno verso l'interno (-) o lo rende piu' definito (+).
+  Finitura attenua i riflessi (-) o li accentua (+). Se Lucido
+  in Bocca e' gia' al massimo, la finitura positiva non aggiunge luce.
+  Tinta e lucido della scheda Bocca restano la base. Il confronto
+  senza trucco e Trucco totale a zero conservano queste regolazioni.
+  Per provare solo il rossetto, azzera Intensita' e Lucido in Bocca.
 
 Occhi e proporzioni del viso
   In Viso > Iridi, Tonalita' e Intensita' cambiano il pigmento

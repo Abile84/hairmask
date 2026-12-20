@@ -1,6 +1,6 @@
 # HairMask — cose da implementare
 
-Stato al 17/12/2026. Motore del trucco e maschere automatiche in prova. Prossimo punto 7B.2.
+Stato al 21/12/2026. Rossetto avanzato in prova. Prossimo punto 7B.7.
 
 Fatto finora: maschera capelli (MediaPipe + ViTMatte), pennello con durezza, ricolore di capelli, iridi, incarnato e labbra, lucido e sbiancamento denti, liquify del viso a cursori, ellissi delle iridi, prima/dopo, progetti `.hairmask`, una sola copia attiva, setup aggiornato.
 
@@ -28,7 +28,12 @@ Controllo da fare a fine di ogni punto: la barra non si allarga, nessun pannello
 |---|-------|------|------|
 | 7A | Iridi, angoli degli occhi, proporzioni del viso e pelle | medio | implementato, in prova |
 | 7B.1 | Motore del trucco e maschere facciali | grande | implementato, in prova |
-| 7B.2 | Blush, bronzer e illuminante | medio | prossimo intervento |
+| 7B.2 | Blush, bronzer e illuminante | medio | implementato, in prova |
+| 7B.3 | Contouring di zigomi, mandibola e naso | medio | implementato, in prova |
+| 7B.4 | Ombretto e punto luce | medio | implementato, in prova |
+| 7B.5 | Eyeliner e matita | medio | implementato, in prova |
+| 7B.6 | Rossetto avanzato | medio | implementato, in prova |
+| 7B.7 | Definizione e riempimento delle sopracciglia | medio | prossimo intervento |
 | 1 | ~~Ridurre l'escursione dei cursori del viso~~ | piccolo | fatto |
 | 2 | ~~Pulsante "volto casuale" con micro variazioni~~ | piccolo | fatto (Ctrl+Z annulla) |
 | 3 | ~~Annulla esteso (cursori, ellissi, casuale)~~ | medio | fatto, un passo per gesto |
@@ -183,13 +188,30 @@ In **Colore → Trucco** (T), ogni zona ha un pigmento HEX e un'intensità. Il c
 
 Il modulo `static/makeup.js` prepara le maschere di incarnato, guance, zigomi, tempie, mandibola, naso, palpebre e sopracciglia. Per le labbra riutilizza la maschera della scheda Bocca. I pigmenti si combinano in Oklab prima di applicare il liquify. Il progetto memorizza le regolazioni per zona e i punti del viso da cui ricostruire le maschere.
 
+### 7B.2. Blush, bronzer e illuminante
+
+Tre voci indipendenti in **Colore → Trucco** con pigmento, intensità, posizione orizzontale e verticale, estensione e sfumatura. Le maschere seguono l'inclinazione del viso e vengono ritagliate sulla pelle prima del liquify. I progetti precedenti mantengono le zone originali e aprono i tre prodotti a intensità zero.
+
+### 7B.3. Contouring di zigomi, mandibola e naso
+
+Il gruppo **Contouring** in **Colore → Trucco** offre tre ombre indipendenti con pigmento, intensità, posizione, spessore e sfumatura. Zigomi e mandibola seguono il profilo visibile del viso e si attenuano sul lato meno esposto. Le due ombre del naso seguono i punti ai lati del dorso. La guida verde si attiva con A.
+
+### 7B.4. Ombretto e punto luce
+
+In **Colore → Trucco → Occhi**, l'ombretto segue la curva della palpebra superiore e il punto luce parte dall'angolo interno. Ogni effetto ha pigmento, intensità, posizione, estensione e sfumatura indipendenti. La zona Palpebre resta disponibile per i progetti precedenti.
+
+### 7B.5. Eyeliner e matita
+
+In **Colore → Trucco → Occhi**, l'eyeliner segue le ciglia superiori e la matita quelle inferiori. Ogni tratto ha pigmento, intensità, lunghezza, distanza dalle ciglia, spessore e sfumatura indipendenti. Lunghezza positiva aggiunge una coda affusolata verso la tempia.
+
+### 7B.6. Rossetto avanzato
+
+In **Colore → Trucco → Rossetto**, la precedente zona Labbra aggiunge coprenza, bordo e finitura. I tre valori partono da zero anche nei progetti precedenti. Il pigmento si applica sopra la tinta di Bocca. La finitura usa la stessa mappa dei riflessi di Lucido e può attenuarli o aumentarli fino al massimo della scheda Bocca.
+
+Per le prove del make-up usare `test/make-up test 1.png`, `test/make-up test 2.jpg` e `test/make-up test 3.jpg`. Eseguire `.venv\Scripts\python.exe tests\brush.py --makeup` per i controlli su occhi e labbra.
+
 ### Fasi successive
 
-- **7B.2** Blush, bronzer e illuminante con posizione, estensione e sfumatura regolabili.
-- **7B.3** Contouring di zigomi, mandibola e naso.
-- **7B.4** Ombretto e punto luce.
-- **7B.5** Eyeliner e matita.
-- **7B.6** Rossetto avanzato integrato con tinta e lucido della scheda Bocca.
 - **7B.7** Definizione e riempimento delle sopracciglia.
 - **7B.8** Fondotinta e finiture della pelle.
 - **7B.9** Lentiggini e dettagli estetici.

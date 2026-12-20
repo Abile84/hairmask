@@ -1,4 +1,4 @@
-r"""Run from the repository root with .venv\Scripts\python.exe tests\brush.py."""
+r"""Run .venv\Scripts\python.exe tests\brush.py or add --makeup for the three local portraits."""
 import os
 from pathlib import Path
 import subprocess
@@ -15,11 +15,20 @@ from app import app
 
 done = threading.Event()
 result = []
+makeup_tests = "--makeup" in sys.argv
+portraits = ("make-up test 1.png", "make-up test 2.jpg", "make-up test 3.jpg")
 
 
 @app.get("/portrait")
 def portrait():
     return send_file(Path(sys.prefix) / "Lib/site-packages/matplotlib/mpl-data/sample_data/grace_hopper.jpg")
+
+
+@app.get("/makeup-photo/<int:index>")
+def makeup_photo(index):
+    if not makeup_tests or index >= len(portraits):
+        return "", 404
+    return send_file(ROOT / "test" / portraits[index])
 
 
 @app.post("/result")
@@ -31,8 +40,9 @@ def report():
 
 @app.get("/brush")
 def test_page():
-    js = Path(__file__).with_suffix(".js").read_text(encoding="utf8")
-    js += "\ntestBrush().catch(e=>e.stack).then(body=>fetch('/result',{method:'POST',body}))"
+    script, entry = ("makeup.js", "testMakeup") if makeup_tests else ("brush.js", "testBrush")
+    js = Path(__file__).with_name(script).read_text(encoding="utf8")
+    js += "\n" + entry + "().catch(e=>e.stack).then(body=>fetch('/result',{method:'POST',body}))"
     html = (ROOT / "static/index.html").read_text(encoding="utf8")
     return html.replace("</body>", "<script>" + js + "</script></body>")
 
