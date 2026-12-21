@@ -33,6 +33,29 @@ Tavoletta grafica
   il diametro massimo, il cerchio azzurro mostra quello corrente.
   Il cursore Opacita' regola solo la visualizzazione della maschera.
 
+Capelli - colorazione adattiva (8B.1 e 8B.2)
+  Premi C e scegli Capelli. Seleziona un colore o inserisci un HEX.
+  Alterna Libera e Adattiva per confrontare la stessa tinta alla
+  stessa intensita'. Adattiva usa la distribuzione della luce nella
+  maschera dei capelli per regolare ombre, mezzitoni e luci.
+  Prova #543526 su una base chiara o #EBCE95 su una base scura.
+  Con la goccia attiva scegli il motore per radici e punte in modo
+  indipendente. Passaggio e Sfumatura regolano la transizione.
+  Dopo una pennellata la tinta si adatta alla maschera aggiornata.
+  Ctrl+Z annulla il cambio di motore. I progetti precedenti usano
+  Libera. La simulazione non prevede il risultato chimico della tinta.
+
+Capelli - ombre, luci e dettaglio
+  Scegli Adattiva e aumenta Intensita' per vedere le regolazioni.
+  Ombre schiarisce (+) o scurisce (-) le zone scure. Luci agisce
+  sulle zone chiare. Lucentezza accentua (+) o attenua (-) i
+  riflessi stimati sulla foto originale. Dettaglio rende piu' nette
+  (+) o piu' morbide (-) le differenze tra ciocche vicine.
+  Su una tinta scura prova Ombre +20%, Lucentezza +25% e
+  Dettaglio +15%. Controlla il risultato a zoom 100%.
+  Doppio clic per azzerare un cursore. Libera conserva i valori
+  senza applicarli. Le punte hanno regolazioni indipendenti.
+
 Trucco (7B.1 - 7B.11)
   Premi T oppure scegli Colore > Trucco. Seleziona una zona e premi
   A per vedere in verde dove verra' applicato il pigmento. Premi

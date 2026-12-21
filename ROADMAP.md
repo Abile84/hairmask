@@ -1,6 +1,6 @@
 # HairMask — cose da implementare
 
-Stato al 21/12/2026. Punti 7A e 7B.1–7B.11 implementati, in prova.
+Stato al 21/12/2026. Punti 7A, 7B.1–7B.11 e 8B.1–8B.2 implementati, in prova.
 
 Fatto finora: maschera capelli (MediaPipe + ViTMatte), pennello con durezza, ricolore di capelli, iridi, incarnato e labbra, lucido e sbiancamento denti, liquify del viso a cursori, ellissi delle iridi, prima/dopo, progetti `.hairmask`, una sola copia attiva, setup aggiornato.
 
@@ -46,7 +46,9 @@ Controllo da fare a fine di ogni punto: la barra non si allarga, nessun pannello
 | 7 | ~~Pelle avanzata: levigatura, dettaglio e occhiaie~~ | medio | fatto |
 | 8 | ~~Capelli in due toni~~ | medio | fatto |
 | 8A | ~~Colore libero, cursori e selettore HEX~~ | medio | in prova |
-| 8B | Motore di colorazione professionale | grande | dopo le prove di 8A |
+| 8B.1 | Analisi dei capelli e colorazione adattiva | grande | implementato, in prova |
+| 8B.2 | Ombre, luci, riflessi e texture | grande | implementato, in prova |
+| 8B.3 | Cartella colori professionale | medio | prossimo intervento |
 | 9 | ~~Liquify a pennello libero~~ | grande | in prova · Viso → Libero |
 | 10 | Più visi nella stessa foto | medio | |
 | 11 | Elaborazione in serie | grande | |
@@ -260,9 +262,29 @@ Nella scheda Capelli, la goccia attiva il secondo tono. Ogni zona ha i propri co
 
 ---
 
-## 8B. Motore di colorazione professionale (da sviluppare)
+## 8B. Motore di colorazione professionale (in sviluppo)
 
-Dopo le prove di 8A, valutare un motore comune per radici e punte con tre modalità.
+### 8B.1. Analisi e motore cromatico (in prova)
+
+In **Colore → Capelli**, Libera conserva la resa precedente. Adattiva permette il confronto a parità di colore e intensità. La scelta si salva separatamente per radici e punte. I progetti senza questa impostazione usano Libera.
+
+La prima applicazione di Adattiva campiona la foto originale nella maschera dei capelli, con peso ridotto sui bordi semitrasparenti. Il profilo comune usa i percentili 5, 25, 50, 75 e 95 della luminosità Oklab. Con i due estremi formano una LUT di sette punti per ciascuna tinta, interpolata in WebGL. Le modifiche alla maschera invalidano il profilo a fine pennellata. Le modifiche al colore aggiornano solo le curve.
+
+### 8B.2. Ombre, luci, riflessi e texture (in prova)
+
+In **Adattiva**, Ombre e Luci usano la distribuzione della luminosità originale. Lucentezza stima i riflessi dalle zone chiare poco sature e dai picchi locali. Dettaglio regola il contrasto fine rispetto ai quattro pixel adiacenti, pesati con la maschera dei capelli. Ogni tono conserva i quattro valori indipendentemente. A zero si mantiene la resa di 8B.1.
+
+Con `.venv\Scripts\python.exe tests\brush.py --hair` verificare la risposta su campioni sintetici e i bordi della maschera. Senza opzioni verificare il ritratto, il confronto fra motori, l'annullamento, la riapertura e l'esportazione.
+
+### Fasi successive
+
+- **8B.3–8B.4** Cartella professionale e riflessi primari e secondari.
+- **8B.5** Acquisizione del colore da una fotografia di riferimento.
+- **8B.6** Integrazione delle nuove modalità su radici e punte.
+- **8B.7** Preset colore.
+- **8B.8** Calibrazione e ottimizzazione.
+
+Modalità previste per il motore completo
 
 - **Libera** mantiene i controlli di 8A.
 - **Professionale** offre una cartella di altezze di tono e riflessi. Ogni tinta definisce colori per ombre, mezzitoni e luci, calibrati su campioni di ciocche.

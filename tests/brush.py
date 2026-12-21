@@ -1,4 +1,4 @@
-r"""Run .venv\Scripts\python.exe tests\brush.py or add --makeup for the three local portraits or --makeup-sample for the bundled portrait."""
+r"""Run .venv\Scripts\python.exe tests\brush.py or add --hair for synthetic hair samples, --makeup for the three local portraits or --makeup-sample for the bundled portrait."""
 import os
 from pathlib import Path
 import subprocess
@@ -44,6 +44,8 @@ def report():
 @app.get("/brush")
 def test_page():
     script, entry = ("makeup.js", "testMakeup") if makeup_tests else ("brush.js", "testBrush")
+    if "--hair" in sys.argv:
+        script, entry = "hair.js", "testHair"
     js = Path(__file__).with_name(script).read_text(encoding="utf8")
     args = "1" if sample else ""
     js += "\n" + entry + "(" + args + ").catch(e=>e.stack).then(body=>fetch('/result',{method:'POST',body}))"
