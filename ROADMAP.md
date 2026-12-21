@@ -1,6 +1,6 @@
 # HairMask — cose da implementare
 
-Stato al 21/12/2026. Punti 7A, 7B.1–7B.11 e 8B.1–8B.2 implementati, in prova.
+Stato al 21/12/2026. Punti 7A, 7B.1–7B.11 e 8B.1–8B.3 implementati, in prova.
 
 Fatto finora: maschera capelli (MediaPipe + ViTMatte), pennello con durezza, ricolore di capelli, iridi, incarnato e labbra, lucido e sbiancamento denti, liquify del viso a cursori, ellissi delle iridi, prima/dopo, progetti `.hairmask`, una sola copia attiva, setup aggiornato.
 
@@ -23,6 +23,14 @@ Controllo da fare a fine di ogni punto: la barra non si allarga, nessun pannello
 ---
 
 ## Priorità
+
+**M1 · Maschere capelli** implementata e provata sui cinque ritratti locali.
+Veloce e Precisa proteggono la pelle del viso quando Selfie Multiclass
+indica pelle con probabilità superiore al 65% e capelli sotto il 20%.
+Se il filtro produce valori non validi, ripete il passaggio con RGB
+normalizzato e conserva la stima precedente nei pixel ancora instabili.
+Test con `.venv\Scripts\python.exe tests\hair_mask.py -v`. Senza le foto
+locali vengono eseguiti solo i controlli sintetici.
 
 | # | Punto | Peso | Note |
 |---|-------|------|------|
@@ -48,7 +56,8 @@ Controllo da fare a fine di ogni punto: la barra non si allarga, nessun pannello
 | 8A | ~~Colore libero, cursori e selettore HEX~~ | medio | in prova |
 | 8B.1 | Analisi dei capelli e colorazione adattiva | grande | implementato, in prova |
 | 8B.2 | Ombre, luci, riflessi e texture | grande | implementato, in prova |
-| 8B.3 | Cartella colori professionale | medio | prossimo intervento |
+| 8B.3 | Cartella colori professionale | medio | implementato, in prova |
+| 8B.4 | Riflessi primari e secondari | medio | prossimo intervento |
 | 9 | ~~Liquify a pennello libero~~ | grande | in prova · Viso → Libero |
 | 10 | Più visi nella stessa foto | medio | |
 | 11 | Elaborazione in serie | grande | |
@@ -276,9 +285,13 @@ In **Adattiva**, Ombre e Luci usano la distribuzione della luminosità originale
 
 Con `.venv\Scripts\python.exe tests\brush.py --hair` verificare la risposta su campioni sintetici e i bordi della maschera. Senza opzioni verificare il ritratto, il confronto fra motori, l'annullamento, la riapertura e l'esportazione.
 
+### 8B.3. Cartella colori professionale (in prova)
+
+In **Professionale** la serie Naturali offre dieci altezze di tono da 1.0 a 10.0. Ogni tinta associa tre colori ai percentili 5, 50 e 95 della luminosità dei capelli. Il motore interpola in Oklab e conserva le regolazioni di finitura. I colori sono indicativi, da calibrare su campioni reali di ciocche nella fase 8B.8.
+
 ### Fasi successive
 
-- **8B.3–8B.4** Cartella professionale e riflessi primari e secondari.
+- **8B.4** Riflessi primari e secondari.
 - **8B.5** Acquisizione del colore da una fotografia di riferimento.
 - **8B.6** Integrazione delle nuove modalità su radici e punte.
 - **8B.7** Preset colore.

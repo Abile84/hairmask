@@ -49,5 +49,12 @@ async function testHair(){
   tips.enabled=false;
   const free=row();
   check(row({shadows:90,shine:80,strand:85})(30)===free(30),'free colour unchanged');
+  let previous=-1;
+  for(let level=1;level<=10;level++){
+    const tone=row({adaptive:true,professional:true,level});
+    check(tone(15)===255 && tone(30)<tone(61) && tone(61)<tone(120),'natural range '+level);
+    check(tone(61)>previous,'level progression '+level);
+    previous=tone(61);
+  }
   return 'PASS';
 }

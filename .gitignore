@@ -10,5 +10,6 @@ models/
 test/
 original.png
 mask.png
+/mask-check.png
 *_mask.png
 *_edit.png

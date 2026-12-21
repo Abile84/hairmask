@@ -1,7 +1,7 @@
 """Hair mask generation.
 
 fast:    head located with MediaPipe Selfie Multiclass, then on a square crop around it
-         max(Hair Segmenter, Selfie Multiclass hair class) + guided-filter edge refinement.
+         fuse hair probabilities with face protection, then refine edges by guided filtering.
 precise: fast mask -> automatic trimap (with MediaPipe Selfie Multiclass to keep
          skin/clothes out) -> ViTMatte alpha matting on the hair region (~15 s on CPU).
 
@@ -184,13 +184,15 @@ def _bbox(mask: np.ndarray):
 
 
 def _hair_probs(crop_small: np.ndarray):
-    """(hair, person) probabilities on a crop: hair = max of the two MediaPipe models
-    (Hair Segmenter misses very light hair, Selfie Multiclass misses fine strands);
-    person = skin + face skin + clothes."""
+    """Return hair and combined skin/clothes probabilities on the same crop."""
     size = crop_small.shape[1], crop_small.shape[0]
     hair = _confidences(HAIR_MODEL, crop_small, size)[..., -1]
     sel = _confidences(SELFIE_MODEL, crop_small, size)
-    return np.maximum(hair, sel[..., 1]), sel[..., 2:5].sum(-1)
+    # Keep fine strands from either model except where Selfie confidently
+    # identifies facial skin (including ears) and sees little evidence of hair.
+    face = (sel[..., 3] > 0.65) & (sel[..., 1] < 0.20)
+    combined = np.where(face, sel[..., 1], np.maximum(hair, sel[..., 1]))
+    return combined, sel[..., 2:5].sum(-1)
 
 
 def _fast(rgb: np.ndarray, small: np.ndarray, work_size: int = 2048):
@@ -228,15 +230,7 @@ def _fast(rgb: np.ndarray, small: np.ndarray, work_size: int = 2048):
     bw, bh = box[2] - box[0], box[3] - box[1]
     person_full[box[1]:box[3], box[0]:box[2]] = cv2.resize(person, (bw, bh), interpolation=cv2.INTER_AREA)
 
-    # Coarse-to-fine guided filtering: snaps the low-res model mask to the real
-    # hair edges of the photo, with a contrast stretch after each pass.
-    guide = _resize_long(crop, work_size)
-    gh, gw = guide.shape[:2]
-    p = cv2.resize(p, (gw, gh), interpolation=cv2.INTER_LINEAR)
-    for r_div, eps in ((80, 1e-2), (300, 1e-4), (800, 1e-5)):
-        r = max(2, round(max(gw, gh) / r_div))
-        p = cv2.ximgproc.guidedFilter(guide, p, radius=r, eps=eps)
-        p = np.clip((p - 0.2) / 0.6, 0.0, 1.0)
+    p = _refine(crop, p, work_size, retry_normalized=True)
     alpha = np.zeros((h, w), np.float32)
     alpha[Y0:Y1, X0:X1] = np.clip(cv2.resize(p, (X1 - X0, Y1 - Y0), interpolation=cv2.INTER_CUBIC), 0, 1)
     return alpha, person_full
@@ -313,7 +307,8 @@ def hair_mask(rgb: np.ndarray, precise: bool = False) -> np.ndarray:
     return (alpha * 255 + 0.5).astype(np.uint8)
 
 
-def _refine(guide_rgb: np.ndarray, p: np.ndarray, work_size: int = 2048) -> np.ndarray:
+def _refine(guide_rgb: np.ndarray, p: np.ndarray, work_size: int = 2048, *,
+            retry_normalized: bool = False) -> np.ndarray:
     """Snap a low-res probability map to the photo edges (coarse-to-fine guided filter), at guide size."""
     guide = _resize_long(guide_rgb, work_size)
     gh, gw = guide.shape[:2]
@@ -321,8 +316,11 @@ def _refine(guide_rgb: np.ndarray, p: np.ndarray, work_size: int = 2048) -> np.n
     for r_div, eps in ((80, 1e-2), (300, 1e-4), (800, 1e-5)):
         r = max(2, round(max(gw, gh) / r_div))
         refined = cv2.ximgproc.guidedFilter(guide, p, radius=r, eps=eps)
-        # Flat borders can produce NaNs. Retain the previous skin estimate
-        # there so invalid values cannot spread in the next filter pass.
+        # A nearly flat RGB region can destabilize the filter across a whole
+        # scanline. Retry that pass before the next radius spreads the NaNs.
+        if retry_normalized and not np.isfinite(refined).all():
+            refined = cv2.ximgproc.guidedFilter(guide.astype(np.float32) / 255, p, radius=r, eps=eps)
+        # Preserve the previous estimate wherever the output is still invalid.
         np.copyto(refined, p, where=~np.isfinite(refined))
         p = refined
         p = np.clip((p - 0.2) / 0.6, 0.0, 1.0)

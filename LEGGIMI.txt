@@ -18,6 +18,14 @@ HairMask - installazione su un altro PC
    Se HairMask e' gia' aperto, la nuova copia chiude la vecchia e prende il suo posto:
    per usare una versione aggiornata basta rilanciare HairMask.bat.
 
+Maschera capelli (M1)
+  Veloce e Precisa usano la stima della pelle del viso per ridurre
+  il colore sulle orecchie. Se il filtro dei bordi produce valori
+  non validi, il programma ripete il passaggio automaticamente.
+  Non servono nuovi modelli. Rilancia HairMask.bat e riapri la foto
+  originale per calcolare la nuova maschera. I progetti .hairmask
+  conservano la maschera salvata e i tuoi ritocchi.
+
 Modelli (cartella "models")
   hair_segmenter.tflite, selfie_multiclass.tflite   capelli, pelle, persona
   face_landmarker.task                               viso e iridi (setup.bat lo scarica se manca)
@@ -45,8 +53,17 @@ Capelli - colorazione adattiva (8B.1 e 8B.2)
   Ctrl+Z annulla il cambio di motore. I progetti precedenti usano
   Libera. La simulazione non prevede il risultato chimico della tinta.
 
+Capelli - cartella colori professionale (8B.3)
+  Premi C e scegli Capelli > Professionale. Clicca su un campione
+  della serie Naturali, da 1.0 Nero a 10.0 Biondo platino.
+  Se l'intensita' e' a zero, la selezione la porta al 100%.
+  Con la goccia attiva scegli due toni diversi per radici e punte.
+  Tornando a Libera o Adattiva ritrovi il colore manuale.
+  Ctrl+Z annulla la scelta. Il progetto conserva i toni selezionati.
+  I colori sono indicativi, ancora da calibrare su ciocche reali.
+
 Capelli - ombre, luci e dettaglio
-  Scegli Adattiva e aumenta Intensita' per vedere le regolazioni.
+  Scegli Adattiva o Professionale e aumenta Intensita'.
   Ombre schiarisce (+) o scurisce (-) le zone scure. Luci agisce
   sulle zone chiare. Lucentezza accentua (+) o attenua (-) i
   riflessi stimati sulla foto originale. Dettaglio rende piu' nette

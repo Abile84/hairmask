@@ -9,6 +9,39 @@ function hairFinish(t,s){
   });
 }
 
+// Natural series. Illustrative sRGB anchors pending calibration on real swatches.
+const HAIR_CHART=[
+  ['Nero',                 '#09090c','#19181b','#514e51'],
+  ['Bruno',                '#110e0e','#281f1e','#635551'],
+  ['Castano scuro',        '#1c1411','#392923','#786259'],
+  ['Castano',              '#291c16','#50372b','#917462'],
+  ['Castano chiaro',       '#39261c','#694a36','#ac8b70'],
+  ['Biondo scuro',         '#493326','#846348','#c6a485'],
+  ['Biondo',               '#5c4430','#a5825d','#dbbd97'],
+  ['Biondo chiaro',        '#765a3e','#c5a475','#ecd3aa'],
+  ['Biondo chiarissimo',   '#947550','#dfc394','#f8e6c6'],
+  ['Biondo platino',       '#ac916f','#efddba','#fff6e5']
+].map(([name,dark,mid,light],i)=>({level:i+1,name,dark,mid,light}));
+
+function hairShade(t){
+  return t.professional && HAIR_CHART.find(c=>c.level===t.level);
+}
+
+function dyeCurve(profile,t,s){
+  const shade=hairShade(t);
+  if(!shade) return hairCurve(profile,hairRGB(t,s));
+  const anchors=[shade.dark,shade.mid,shade.light].map(hex=>
+    lab(...hex.slice(1).match(/../g).map(pair=>parseInt(pair,16))));
+  const out=[0,0,0,0];
+  // Place anchors at P5, P50 and P95. Preserve relative lightness in between.
+  profile.forEach((x,i)=>{
+    const j=i<2?0:1;
+    const f=(x-profile[2*j])/(profile[2*j+2]-profile[2*j]);
+    out.push(x,...anchors[j].map((v,k)=>v+f*(anchors[j+1][k]-v)));
+  });
+  return out.concat(1,1,0,0);
+}
+
 // Analyse the original photo once per mask, independently of the dye.
 // Sample the centres of the same pixels in the image and the alpha array.
 function hairProfile(layer){
@@ -79,10 +112,11 @@ function bindHairCurves(){
   gl.uniform2f(pColor.uPhotoSize,W,H);
   gl.uniform4fv(pColor.uRootFinish,first?hairFinish(roots,''):[0,0,0,0]);
   gl.uniform4fv(pColor.uTipFinish,second?hairFinish(tips,'2'):[0,0,0,0]);
-  const key=[first,second,roots.hue,roots.sat,roots.light,tips.hue2,tips.sat2,tips.light2].join(',');
+  const key=[first,second,roots.hue,roots.sat,roots.light,tips.hue2,tips.sat2,tips.light2,
+    hairShade(roots)?.level,hairShade(tips)?.level].join(',');
   if(layer.curveKey===key) return;
-  if(first) gl.uniform4fv(pColor['uRootsCurve[0]'],hairCurve(profile,hairRGB(roots)));
-  if(second) gl.uniform4fv(pColor['uEndsCurve[0]'],hairCurve(profile,hairRGB(tips,'2')));
+  if(first) gl.uniform4fv(pColor['uRootsCurve[0]'],dyeCurve(profile,roots,''));
+  if(second) gl.uniform4fv(pColor['uEndsCurve[0]'],dyeCurve(profile,tips,'2'));
   layer.curveKey=key;
 }
 

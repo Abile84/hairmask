@@ -375,6 +375,26 @@ async function testBrush(){
   await openProject(project);
   for(let i=0;i<200 && !layers.skin;i++) await new Promise(r=>setTimeout(r,50));
   check(roots.adaptive && tips.adaptive && rendered()===adaptive,'adaptive project');
+  setCTab('hair');
+  engine('','professional');
+  const natural=rendered();
+  check(natural!==adaptive && $('chart').offsetHeight && !$('hex').offsetHeight &&
+    $('hex2').offsetHeight && $('cpanel').scrollWidth<=$('cpanel').clientWidth,'natural chart');
+  $('levels').lastElementChild.click();
+  check(rendered()!==natural && roots.level===10,'change level');
+  doUndo(); check(rendered()===natural,'undo level');
+  engine('2','professional');
+  $('levels2').firstElementChild.click();
+  const chartResult=rendered();
+  check(chartResult!==natural && rendered(true)===chartResult,'natural tips and export');
+  projHandle={createWritable:async()=>({write:b=>project=b,close:async()=>{}})};
+  await saveProject();
+  engine('','free'); engine('2','free');
+  await openProject(project);
+  for(let i=0;i<200 && !layers.skin;i++) await new Promise(r=>setTimeout(r,50));
+  check(roots.level===5 && tips.level===1 && rendered()===chartResult,'natural project');
+  engine('','adaptive'); engine('2','adaptive');
+  check(rendered()===adaptive,'restore custom shades');
   engine('','free'); engine('2','free');
   check(rendered()===blend,'return to free colour');
   projHandle={createWritable:async()=>({write:b=>project=b,close:async()=>{}})};

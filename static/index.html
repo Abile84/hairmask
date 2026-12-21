@@ -59,6 +59,11 @@
   #cpanel.on{display:flex;max-height:calc(100vh - 72px);overflow-y:auto}
   #cpanel .frow{display:flex;align-items:center;justify-content:space-between;gap:8px}
   #cpanel .seg button{padding:0 9px}
+  .hairChart{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;padding:3px}
+  .hairChart button{padding:0;height:38px;display:grid;place-items:end center;font-size:11px;
+    color:white;text-shadow:0 1px 3px black;border:1px solid #ffffff36}
+  .hairChart button[aria-pressed=true]{outline:2px solid #8ab4f8;outline-offset:1px}
+  .hairChart button:hover,.hairChart button:focus-visible{border-color:white}
   #chair,#roots,#ends,#tips,#cskin,#cmouth,#cmakeup{display:flex;flex-direction:column;gap:6px}
   #makeupZone{flex:1;min-width:0;background:#292929;color:#eee;font:inherit;border:1px solid #444;border-radius:6px;height:32px;padding:0 6px}
   canvas.freckles{cursor:crosshair}
@@ -226,8 +231,8 @@ function activeLayer(){
   return layers[view==='color' && cTab==='skin' ? 'skin' : 'hair'];
 }
 let strokeC=null, sctx=null;             // current stroke coverage, grayscale, max of the dabs
-const defaultRoots={...hairFinishDefaults(''),adaptive:false,hue:330,sat:75,light:0,amt:0};
-const defaultTips={...hairFinishDefaults('2'),adaptive:false,enabled:false,hue2:35,sat2:75,light2:0,amt2:60,transition:50,feather:40};
+const defaultRoots={...hairFinishDefaults(''),adaptive:false,professional:false,level:5,hue:330,sat:75,light:0,amt:0};
+const defaultTips={...hairFinishDefaults('2'),adaptive:false,professional:false,level:7,enabled:false,hue2:35,sat2:75,light2:0,amt2:60,transition:50,feather:40};
 let roots={...defaultRoots};
 let tips={...defaultTips};
 let s=1, ox=0, oy=0, dpr=1;
@@ -2059,10 +2064,18 @@ function syncHair(){
   $('twoTone').setAttribute('aria-pressed',String(tips.enabled));
   $('tips').classList.toggle('hide',!tips.enabled);
   for(const [t,s] of [[roots,''],[tips,'2']]){
+    const shade=hairShade(t);
+    const mode=shade?'professional':t.adaptive?'adaptive':'free';
+    $('chart'+s).classList.toggle('hide',!shade);
+    $('shadeName'+s).textContent=shade?shade.level+'.0 · '+shade.name:'';
+    for(const button of $('levels'+s).children)
+      button.setAttribute('aria-pressed',+button.dataset.level===t.level);
+    for(const key of ['pick','hue','sat','light'])
+      $(key+s).parentElement.classList.toggle('hide',!!shade);
     for(const [key] of HAIR_FINISH)
       $(key+s).parentElement.classList.toggle('hide',!t.adaptive);
     for(const button of $('hairMode'+s).children){
-      const on=(button.dataset.mode==='adaptive')===t.adaptive;
+      const on=button.dataset.mode===mode;
       button.classList.toggle('sel',on); button.setAttribute('aria-pressed',on);
     }
     const hex=hairHex(t,s);
@@ -2082,15 +2095,29 @@ function buildHairControls(id,s){
   $(id).innerHTML=`<div class="frow"><span id="hairMode${s}" class="seg" role="group" aria-label="Motore ${s?'punte':'radici'}">
     <button data-mode="free" title="Colorazione libera">Libera</button>
     <button data-mode="adaptive" title="Adatta il colore alla luce dei capelli">Adattiva</button>
-    </span></div><div class="swatch"><label for="pick${s}">${label}</label>
+    <button data-mode="professional" title="Cartella colori professionale">Professionale</button>
+    </span></div>
+    <div id="chart${s}" class="hide">
+      <div class="frow"><span>Naturali</span><strong id="shadeName${s}"></strong></div>
+      <div class="hairChart" id="levels${s}" role="group" aria-label="Altezza di tono ${s?'punte':'radici'}">
+        ${HAIR_CHART.map(c=>`<button data-level="${c.level}" title="${c.level}.0 · ${c.name}"
+          aria-label="${c.level}.0 ${c.name}" style="background:linear-gradient(155deg,${c.dark},${c.mid} 33%,${c.light} 52%,${c.mid} 72%,${c.dark})">
+          <span style="background:#0009;width:100%">${c.level}.0</span></button>`).join('')}
+      </div>
+    </div><div class="swatch"><label for="pick${s}">${label}</label>
     <input type="color" id="pick${s}" title="Scegli colore">
     <input type="text" id="hex${s}" aria-label="${label} HEX" title="HEX" maxlength="7" spellcheck="false"></div>`
     +hairControls.concat(HAIR_FINISH).map(([k,name,min=-100,max=100])=>`<label class="fctl" title="Doppio clic: 0">${name}${s?' 2':''}
       <input type="range" id="${k+s}" min="${min}" max="${max}"><span class="val"></span></label>`).join('');
-  for(const button of $('hairMode'+s).children){
+  for(const button of $(id).querySelectorAll('button[data-mode],button[data-level]')){
     button.onclick=()=>{
       const before=editState(), t=s?tips:roots;
-      t.adaptive=button.dataset.mode==='adaptive';
+      if(button.dataset.level) t.level=+button.dataset.level;
+      else {
+        t.professional=button.dataset.mode==='professional';
+        t.adaptive=button.dataset.mode!=='free';
+      }
+      if(t.professional && !t['amt'+s]) t['amt'+s]=100;
       button.blur(); syncHair(); recordEdit(before); draw();
     };
   }
