@@ -450,6 +450,14 @@ async function testBrush(){
     check(makeup[product].size===0 && makeup[product].soft===-25,'reset size '+product);
     doUndo(); check(rendered()===both,'undo size reset '+product);
   }
+  zone('mascara'); slide('makeupAmount',90);
+  const lashes=rendered();
+  check(lashes!==both && lashes===rendered(true),'warped mascara');
+  doUndo(); check(rendered()===both,'undo warped mascara');
+  zone('freckles'); slide('makeupAmount',85);
+  const dotted=rendered();
+  check(dotted!==both && dotted===rendered(true),'warped freckles');
+  doUndo(); check(rendered()===both,'undo warped freckles');
   slide('makeupTotal',0); check(rendered()===pushed,'total zero');
   doUndo(); check(rendered()===both,'undo total');
   $('makeupBypass').click();
@@ -469,6 +477,7 @@ async function testBrush(){
   check(rendered()!==baseFace,'packed free');
   await openProject(legacy); check(!fieldBox,'no free in legacy');
   check(PRODUCTS.every(k=>makeup[k].amount===0 && makeup[k].size===0),'legacy makeup');
+  check(makeup.mascara.amount===0 && Object.keys(MASCARA_CONTROLS).every(k=>makeup.mascara[k]===0),'legacy mascara');
   check(gl.getError()===gl.NO_ERROR,'WebGL');
   return 'PASS';
 }

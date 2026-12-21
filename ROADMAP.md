@@ -1,6 +1,6 @@
 # HairMask — cose da implementare
 
-Stato al 21/12/2026. Rossetto avanzato in prova. Prossimo punto 7B.7.
+Stato al 21/12/2026. Punti 7A e 7B.1–7B.11 implementati, in prova.
 
 Fatto finora: maschera capelli (MediaPipe + ViTMatte), pennello con durezza, ricolore di capelli, iridi, incarnato e labbra, lucido e sbiancamento denti, liquify del viso a cursori, ellissi delle iridi, prima/dopo, progetti `.hairmask`, una sola copia attiva, setup aggiornato.
 
@@ -33,7 +33,11 @@ Controllo da fare a fine di ogni punto: la barra non si allarga, nessun pannello
 | 7B.4 | Ombretto e punto luce | medio | implementato, in prova |
 | 7B.5 | Eyeliner e matita | medio | implementato, in prova |
 | 7B.6 | Rossetto avanzato | medio | implementato, in prova |
-| 7B.7 | Definizione e riempimento delle sopracciglia | medio | prossimo intervento |
+| 7B.7 | Definizione e riempimento delle sopracciglia | medio | implementato, in prova |
+| 7B.8 | Fondotinta e finiture della pelle | medio | implementato, in prova |
+| 7B.9 | Lentiggini e dettagli estetici | medio | implementato, in prova |
+| 7B.10 | Mascara | medio | implementato, in prova |
+| 7B.11 | Preset di trucco trasferibili tra fotografie | medio | implementato, in prova |
 | 1 | ~~Ridurre l'escursione dei cursori del viso~~ | piccolo | fatto |
 | 2 | ~~Pulsante "volto casuale" con micro variazioni~~ | piccolo | fatto (Ctrl+Z annulla) |
 | 3 | ~~Annulla esteso (cursori, ellissi, casuale)~~ | medio | fatto, un passo per gesto |
@@ -208,15 +212,27 @@ In **Colore → Trucco → Occhi**, l'eyeliner segue le ciglia superiori e la ma
 
 In **Colore → Trucco → Rossetto**, la precedente zona Labbra aggiunge coprenza, bordo e finitura. I tre valori partono da zero anche nei progetti precedenti. Il pigmento si applica sopra la tinta di Bocca. La finitura usa la stessa mappa dei riflessi di Lucido e può attenuarli o aumentarli fino al massimo della scheda Bocca.
 
-Per le prove del make-up usare `test/make-up test 1.png`, `test/make-up test 2.jpg` e `test/make-up test 3.jpg`. Eseguire `.venv\Scripts\python.exe tests\brush.py --makeup` per i controlli su occhi e labbra.
+### 7B.7. Definizione e riempimento delle sopracciglia
 
-### Fasi successive
+In **Colore → Trucco → Sopracciglia**, sei tonalità naturali affiancano il colore libero. Riempimento scurisce le zone più chiare e Definizione aumenta il contrasto dei peli. Spessore e Sfumatura regolano i bordi. Gradiente alleggerisce il pigmento verso il naso. Nei progetti precedenti i cinque cursori partono da zero.
 
-- **7B.7** Definizione e riempimento delle sopracciglia.
-- **7B.8** Fondotinta e finiture della pelle.
-- **7B.9** Lentiggini e dettagli estetici.
-- **7B.10** Mascara.
-- **7B.11** Preset di trucco trasferibili tra fotografie.
+### 7B.8. Fondotinta e finiture della pelle
+
+In **Colore → Trucco → Fondotinta**, il contagocce campiona la pelle originale escludendo capelli, ombre profonde e riflessi intensi. Coprenza regola il peso del pigmento. Uniformità usa le mappe di dettaglio della pelle per attenuare le variazioni di tono intermedie. Finitura va da opaca a luminosa. Nei vecchi progetti la zona Incarnato conserva colore e intensità con i tre nuovi cursori a zero.
+
+### 7B.9. Lentiggini e dettagli estetici
+
+In **Colore → Trucco → Lentiggini**, i punti seguono naso e guance e rispettano le maschere di pelle e capelli. Densità, dimensione, estensione, bilanciamento naso/guance e sfumatura regolano la distribuzione. La matita aggiunge punti con il clic e rimuove anche quelli automatici con il tasto destro. Le frecce cambiano la disposizione mantenendo i punti manuali. Il progetto salva il seme, i punti manuali e le esclusioni della disposizione corrente.
+
+### 7B.10. Mascara
+
+In **Colore → Trucco → Occhi → Mascara**, le ciglia seguono il profilo di ogni palpebra e si assottigliano verso la punta. Lunghezza, densità, spessore e curvatura regolano la forma. Ciglia inferiori parte da zero e regola l'intensità relativa sotto gli occhi. Pigmento e intensità sono indipendenti da Eyeliner e Matita. Nei progetti precedenti il mascara resta disattivato.
+
+### 7B.11. Preset di trucco trasferibili tra fotografie
+
+In **Colore → Trucco**, O salva il preset `.hmlook` e I lo applica alla foto aperta. Si può anche trascinare il file sulla foto. Il preset conserva pigmenti, regolazioni e intensità globali e per zona, inclusa la disposizione delle lentiggini automatiche con le esclusioni. I punti manuali rimangono nel progetto. Le maschere e le deformazioni appartengono alla foto di destinazione. Ctrl+Z annulla l'importazione in un solo passo.
+
+Per le prove del make-up usare `test/make-up test 1.png`, `test/make-up test 2.jpg` e `test/make-up test 3.jpg`. Eseguire `.venv\Scripts\python.exe tests\brush.py --makeup` per i controlli su fondotinta, lentiggini, occhi, mascara, sopracciglia, labbra e preset. Con il solo ritratto incluso in Matplotlib usare `--makeup-sample` al posto di `--makeup`.
 
 Verificare il posizionamento dopo le deformazioni del viso, l'annullamento, la riapertura del progetto e la corrispondenza tra anteprima ed esportazione.
 

@@ -60,7 +60,8 @@
   #cpanel .frow{display:flex;align-items:center;justify-content:space-between;gap:8px}
   #cpanel .seg button{padding:0 9px}
   #chair,#roots,#ends,#tips,#cskin,#cmouth,#cmakeup{display:flex;flex-direction:column;gap:6px}
-  #makeupZone{flex:1;background:#292929;color:#eee;font:inherit;border:1px solid #444;border-radius:6px;height:32px;padding:0 6px}
+  #makeupZone{flex:1;min-width:0;background:#292929;color:#eee;font:inherit;border:1px solid #444;border-radius:6px;height:32px;padding:0 6px}
+  canvas.freckles{cursor:crosshair}
   .hide{display:none!important}
   #fpanel{position:fixed;left:10px;bottom:62px;display:none;flex-direction:column;gap:6px;padding:10px 12px;width:400px;
           background:#1c1c1ce8;border:1px solid #2c2c2c;border-radius:9px}
@@ -80,6 +81,10 @@
        background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
   #hue::-webkit-slider-thumb,#hue2::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff;box-shadow:0 0 0 1px #0008}
   #hue::-moz-range-thumb,#hue2::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff}
+  #browPalette{display:flex;gap:5px;margin-left:112px}
+  #browPalette button{flex:1;height:21px;border:1px solid #777;border-radius:5px;cursor:pointer}
+  #browPalette button[aria-pressed=true]{outline:1px solid white}
+  #paintFreckles[aria-pressed=true]{background:#365274}
   .swatch{display:flex;align-items:center;gap:8px}
   .swatch label{width:104px}
   .swatch input{height:25px;border:1px solid #555;border-radius:5px;background:#222;color:#eee}
@@ -92,7 +97,8 @@
 </div>
 <div id="splash" aria-hidden="true"><img src="/static/splash.png" alt="" width="1200" height="800" draggable="false"></div>
 <div id="spin"></div>
-<input id="file" type="file" accept="image/*,.hairmask" hidden>
+<input id="file" type="file" accept="image/*,.hairmask,.hmlook" hidden>
+<input id="presetFile" type="file" accept=".hmlook" hidden>
 
 <div id="bar">
   <button class="ic" id="open" title="Apri (Ctrl+O)"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
@@ -147,11 +153,18 @@
   <div id="cmakeup" class="hide">
     <div class="frow">
       <select id="makeupZone" aria-label="Zona del trucco"></select>
+      <button class="ic" id="presetOpen" title="Applica preset trucco (I)" aria-label="Applica preset trucco"><svg viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v3M3 19h15l4-8H7z"/></svg></button>
+      <button class="ic" id="presetSave" title="Salva preset trucco (O)" aria-label="Salva preset trucco"><svg viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-8h9v8"/></svg></button>
       <button class="ic" id="makeupShow" title="Mostra area (A)"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button class="ic" id="makeupBypass" title="Confronta senza trucco"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg></button>
       <button class="ic" id="makeupReset" title="Azzera tutto il trucco"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 8-8H6M6 1v6h6"/></svg></button>
     </div>
-    <div class="swatch"><label for="makeupPick">Pigmento</label><input type="color" id="makeupPick"><input type="text" id="makeupHex" aria-label="Colore HEX" maxlength="7" spellcheck="false"></div>
+    <div class="swatch"><label for="makeupPick">Pigmento</label><input type="color" id="makeupPick"><input type="text" id="makeupHex" aria-label="Colore HEX" maxlength="7" spellcheck="false">
+      <button class="ic hide" id="scatterFreckles" title="Cambia disposizione delle lentiggini"><svg viewBox="0 0 24 24"><path d="M3 6h3c6 0 6 12 12 12h3m-4-4 4 4-4 4M3 18h3c6 0 6-12 12-12h3m-4-4 4 4-4 4"/></svg></button>
+      <button class="ic hide" id="paintFreckles" title="Lentiggini manuali (clic per inserire, destro per rimuovere)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m4 15 12-12 5 5-12 12-6 1zM13 6l5 5"/></svg></button>
+      <button class="ic hide" id="matchSkin" title="Campiona il colore medio della pelle" aria-label="Campiona il colore medio della pelle"><svg viewBox="0 0 24 24"><path d="M14 6l3-3a3 3 0 0 1 4 4l-3 3M11 5l8 8M13 7 4 16l-1 5 5-1 9-9"/></svg></button>
+    </div>
+    <div id="browPalette" class="hide"></div>
     <label class="fctl" title="Doppio clic: 0">Intensità zona<input type="range" id="makeupAmount" min="0" max="100"><span class="val"></span></label>
     <label class="fctl" title="Doppio clic: 0">Trucco totale<input type="range" id="makeupTotal" min="0" max="100"><span class="val"></span></label>
   </div>
@@ -169,6 +182,7 @@
   <tr><td>F</td><td>Adatta</td></tr>
   <tr><td>M</td><td>Sovrapposta / Maschera</td></tr>
   <tr><td>C / V / T</td><td>Colore / Viso / Trucco</td></tr>
+  <tr><td>I / O in Trucco</td><td>Applica / salva preset</td></tr>
   <tr><td>A</td><td>Mostra area di pelle, iridi o trucco</td></tr>
   <tr><td>Y</td><td>Prima / dopo a tendina</td></tr>
   <tr><td>\ tenuto premuto</td><td>Originale</td></tr>
@@ -670,7 +684,7 @@ function initColor(){
       gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(pr);
       if(!gl.getProgramParameter(pr,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
       const u={pr}; for(const n of names) u[n]=gl.getUniformLocation(pr,n); u.loc=gl.getAttribLocation(pr,'p'); return u; };
-    pColor=prog(VS_FBO,FS_COLOR,['uMakeup','uMakeupBox','uVisibility','uContours[0]','uEyeSoft','uLines[0]','uShapes[0]','uSoft','uPigments[0]','uPreviewZone','uMoles','uMoleBox','uTipColor','uHairAxis','uTips','uBands','uRetouch','uPhotoSize','uRightEye','uLeftEye','uImg','uMask','uIris','uSkin','uMouth','uMouthBox','uLipAB','uLipStyle','uMouthAmt','uT','uIT','uAmt','uOldLift','uIAmt','uSkOn','uSkL','uSkC','uSkR','uSkU','uShow','uSkAB','uSkMean']);
+    pColor=prog(VS_FBO,FS_COLOR,['uMakeup','uMakeupBox','uFoundation','uBrowAxis[0]','uBrowStyle','uBrowGradient','uVisibility','uContours[0]','uEyeSoft','uLines[0]','uShapes[0]','uSoft','uPigments[0]','uPreviewZone','uMoles','uMoleBox','uTipColor','uHairAxis','uTips','uBands','uRetouch','uPhotoSize','uRightEye','uLeftEye','uImg','uMask','uIris','uSkin','uMouth','uMouthBox','uLipAB','uLipStyle','uMouthAmt','uT','uIT','uAmt','uOldLift','uIAmt','uSkOn','uSkL','uSkC','uSkR','uSkU','uShow','uSkAB','uSkMean']);
     pWarp=prog(VS,FS_WARP,['uGuard','uGuardMap','uField','uFree','uRegion','uSrc','uSize','uBox','uN','uC','uA','uTr']);
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
@@ -778,7 +792,9 @@ function renderColor(exporting=false){
   if(irisTexDirty){ upload(2,texIris,layers.iris?.c); irisTexDirty=false; }
   if(skinTexDirty){ upload(4,texSkin,layers.skin?.c); skinTexDirty=false; }
   if(colorDirty){
-    if(bandsDirty && layers.skin && (sk.smooth || sk.detail)) prepareBands();
+    const base=makeup.base;
+    const needsFoundationBands=face && makeup.total && base.amount && (base.evenness || base.finish);
+    if(bandsDirty && layers.skin && (sk.smooth || sk.detail || needsFoundationBands)) prepareBands();
     gl.viewport(0,0,W,H);
     gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
     bindQuad(pColor);
@@ -1558,14 +1574,17 @@ function skinStats(){  // mean skin colour (Oklab a, b), hair left out, on a 512
   g.drawImage(img,0,0,w,h); const pi=g.getImageData(0,0,w,h).data;
   g.clearRect(0,0,w,h); g.drawImage(layers.skin.c,0,0,w,h); const ps=g.getImageData(0,0,w,h).data;
   let ph=null; if(layers.hair){ g.clearRect(0,0,w,h); g.drawImage(layers.hair.c,0,0,w,h); ph=g.getImageData(0,0,w,h).data; }
-  let sa=0, sb=0, sw=0;
+  let sa=0, sb=0, sw=0, red=0, green=0, blue=0;
   for(let i=0;i<w*h;i++){
     const wt=ps[4*i+3]/255*(ph?1-ph[4*i+3]/255:1); if(wt<0.5) continue;
     const o=lab(pi[4*i],pi[4*i+1],pi[4*i+2]); if(o[0]<0.25||o[0]>0.95) continue;   // skip deep shadows and highlights
     sa+=o[1]*wt; sb+=o[2]*wt; sw+=wt;
+    red+=pi[4*i]*wt; green+=pi[4*i+1]*wt; blue+=pi[4*i+2]*wt;
   }
-  if(sw>50) skinMean=[sa/sw, sb/sw];
   colorDirty=true;
+  if(sw<=50) return;
+  skinMean=[sa/sw, sb/sw];
+  return '#'+[red,green,blue].map(sum=>Math.round(sum/sw).toString(16).padStart(2,'0')).join('');
 }
 function skinActive(){ return skinShow || SKIN_DEF.some(([k])=>sk[k]); }
 function skinUniforms(exporting){
@@ -1751,6 +1770,9 @@ cv.addEventListener('pointerdown',e=>{
     const {inv}=warpFns(), G=irisGeom[ih.S];
     irisDrag={before:editState(),S:ih.S,kind:ih.kind,m0:inv([ix,iy]),c0:[...G.c],pc0:[...G.pc],x:px,y:py,moved:false};
     cv.setPointerCapture(e.pointerId); return;
+  }
+  if(editingFreckles() && (e.button===0 || e.button===2)){
+    placeFreckle(warpFns().inv([ix,iy]),e.button===2); return;
   }
   const layer=activeLayer();
   if(!layer || (e.button!==0 && e.button!==2)) return;
@@ -2008,7 +2030,7 @@ function restoreHair({tips:ends,...base}){
   }
   syncHair();
 }
-function setCursor(){ cv.className = !img ? '' : (spaceDown||pan) ? 'pan' : activeLayer() ? 'brush' : ''; }
+function setCursor(){ cv.className = !img ? '' : (spaceDown||pan) ? 'pan' : activeLayer() ? 'brush' : editingFreckles() ? 'freckles' : ''; }
 function updButtons(){ $('undo').disabled=!undo.length; $('save').disabled=$('saveP').disabled=!layers.hair||busy; $('saveC').disabled=!(layers.hair||face)||busy; }
 $('size').oninput=e=>setSize(slider2s(+e.target.value));
 $('hard').oninput=e=>setHard(+e.target.value);
@@ -2137,6 +2159,9 @@ addEventListener('keydown',e=>{
   else if(k==='c') setView('color');
   else if(k==='v') setView('face');
   else if(k==='t'){ setView('color'); setCTab('makeup'); }
+  else if((k==='i'||k==='o') && inMakeup() && !e.altKey && !e.repeat){
+    e.preventDefault(); $(k==='i'?'presetOpen':'presetSave').click();
+  }
   else if(k==='a' && inMakeup()) $('makeupShow').click();
   else if(k==='a' && view==='color' && cTab==='skin') toggleSkinShow();
   else if(k==='a' && view==='face' && fTab==='iris' && !irisHandlesOn){ irisShow=!irisShow; colorDirty=true; draw(); }
@@ -2167,6 +2192,7 @@ function confirmLoss(){ return !(dirty||edited) || confirm('Le modifiche andrann
 let starting=true, pendingFile=null;
 function openAny(f){
   if(starting){ pendingFile=f; return; }
+  if(/\.hmlook$/i.test(f.name)) return openMakeupPreset(f);
   if(!confirmLoss()) return;
   if(/\.hairmask$/i.test(f.name)) openProject(f); else openFile(f);
 }
@@ -2189,7 +2215,8 @@ async function openFile(f,proj=null){
   if(gl && !colorErr) upload(5,texMouth,null);
   if(moleTool) toggleMoles();
   sk.moles=[];
-  makeupPoints=makeupBox=null;
+  makeupPoints=makeupBox=detailTiles=null;
+  $('paintFreckles').setAttribute('aria-pressed',false);
   makeupBypass=makeupShow=false;
   makeup=makeupSettings(proj?.meta.makeup); syncMakeup();
   if(proj) applySettings(proj.meta);

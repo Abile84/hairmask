@@ -1,4 +1,4 @@
-r"""Run .venv\Scripts\python.exe tests\brush.py or add --makeup for the three local portraits."""
+r"""Run .venv\Scripts\python.exe tests\brush.py or add --makeup for the three local portraits or --makeup-sample for the bundled portrait."""
 import os
 from pathlib import Path
 import subprocess
@@ -15,7 +15,8 @@ from app import app
 
 done = threading.Event()
 result = []
-makeup_tests = "--makeup" in sys.argv
+sample = "--makeup-sample" in sys.argv
+makeup_tests = sample or "--makeup" in sys.argv
 portraits = ("make-up test 1.png", "make-up test 2.jpg", "make-up test 3.jpg")
 
 
@@ -28,6 +29,8 @@ def portrait():
 def makeup_photo(index):
     if not makeup_tests or index >= len(portraits):
         return "", 404
+    if sample:
+        return portrait()
     return send_file(ROOT / "test" / portraits[index])
 
 
@@ -42,7 +45,8 @@ def report():
 def test_page():
     script, entry = ("makeup.js", "testMakeup") if makeup_tests else ("brush.js", "testBrush")
     js = Path(__file__).with_name(script).read_text(encoding="utf8")
-    js += "\n" + entry + "().catch(e=>e.stack).then(body=>fetch('/result',{method:'POST',body}))"
+    args = "1" if sample else ""
+    js += "\n" + entry + "(" + args + ").catch(e=>e.stack).then(body=>fetch('/result',{method:'POST',body}))"
     html = (ROOT / "static/index.html").read_text(encoding="utf8")
     return html.replace("</body>", "<script>" + js + "</script></body>")
 

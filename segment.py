@@ -320,7 +320,11 @@ def _refine(guide_rgb: np.ndarray, p: np.ndarray, work_size: int = 2048) -> np.n
     p = cv2.resize(p, (gw, gh), interpolation=cv2.INTER_LINEAR)
     for r_div, eps in ((80, 1e-2), (300, 1e-4), (800, 1e-5)):
         r = max(2, round(max(gw, gh) / r_div))
-        p = cv2.ximgproc.guidedFilter(guide, p, radius=r, eps=eps)
+        refined = cv2.ximgproc.guidedFilter(guide, p, radius=r, eps=eps)
+        # Flat borders can produce NaNs. Retain the previous skin estimate
+        # there so invalid values cannot spread in the next filter pass.
+        np.copyto(refined, p, where=~np.isfinite(refined))
+        p = refined
         p = np.clip((p - 0.2) / 0.6, 0.0, 1.0)
     return p
 

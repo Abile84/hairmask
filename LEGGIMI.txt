@@ -33,7 +33,7 @@ Tavoletta grafica
   il diametro massimo, il cerchio azzurro mostra quello corrente.
   Il cursore Opacita' regola solo la visualizzazione della maschera.
 
-Trucco (7B.1 - 7B.6)
+Trucco (7B.1 - 7B.11)
   Premi T oppure scegli Colore > Trucco. Seleziona una zona e premi
   A per vedere in verde dove verra' applicato il pigmento. Premi
   ancora A per nascondere la maschera.
@@ -48,6 +48,22 @@ Trucco (7B.1 - 7B.6)
   Le maschere seguono il viso rilevato e le modifiche del liquify.
   Per correggere la copertura sulla pelle usa il pennello in Pelle.
   Labbra e sopracciglia hanno maschere proprie.
+
+Preset di trucco
+  Dopo aver regolato il trucco, premi O nella scheda Trucco oppure
+  usa il dischetto e salva il file .hmlook. Per conservare la foto
+  e tutti i ritocchi salva anche il progetto .hairmask.
+  Apri la foto di destinazione e premi T, poi I, oppure trascina
+  il file .hmlook sulla foto. La cartella nella scheda Trucco apre
+  lo stesso selettore. Ctrl+Z annulla l'intero cambio di trucco.
+  Il preset sostituisce colori, intensita' e regolazioni di tutte
+  le zone, compreso Trucco totale. Le maschere seguono il nuovo viso.
+  La disposizione delle lentiggini automatiche e le loro esclusioni
+  vengono trasferite. I punti manuali restano sulla foto originale.
+  I punti manuali della nuova foto usano il nuovo colore e intensita'.
+  Il file non contiene immagini, maschere o deformazioni. Restano
+  invariate le regolazioni di Pelle, Bocca, Capelli e Viso.
+  Per adattare il fondotinta al nuovo incarnato usa il contagocce.
 
 Blush, Bronzer e Illuminante
   Premi T e scegli il prodotto dal menu delle zone. Prova con
@@ -94,6 +110,15 @@ Eyeliner e matita
   la larghezza e la morbidezza dei bordi. Se il tratto scompare
   vicino all'occhio, aumenta Distanza per riportarlo sulla pelle.
 
+Mascara
+  Premi T e scegli Mascara nel gruppo Occhi. Prova Intensita' zona
+  al 60% e Curvatura al 20%. Premi A per vedere le singole ciglia.
+  Lunghezza regola la distanza dalla palpebra. Densita' cambia
+  il numero di ciglia e Spessore la larghezza alla base. Curvatura
+  modifica la piega delle punte. Ciglia inferiori parte da zero.
+  Portalo al 25% per aggiungere un tratto leggero sotto gli occhi.
+  Colore e intensita' sono indipendenti da Eyeliner e Matita.
+
 Rossetto
   Premi T e scegli Rossetto (prima Labbra). Scegli il pigmento e
   prova Intensita' zona al 70%. Premi A per controllare il contorno.
@@ -104,6 +129,39 @@ Rossetto
   Tinta e lucido della scheda Bocca restano la base. Il confronto
   senza trucco e Trucco totale a zero conservano queste regolazioni.
   Per provare solo il rossetto, azzera Intensita' e Lucido in Bocca.
+
+Fondotinta
+  Premi T e scegli Fondotinta (prima Incarnato). Usa il contagocce
+  per campionare il colore medio della pelle nella foto originale,
+  oppure scegli un colore libero. Premi A per controllare la zona.
+  Prova Intensita' zona al 45%, Coprenza al 30% e Uniformita' al 25%.
+  Coprenza avvicina la pelle al pigmento. Uniformita' attenua piccole
+  differenze di tono e colore conservando la grana fine.
+  Finitura attenua i riflessi (-) o li accentua (+). Per confrontare
+  le due rese prova -40% e +40%. Le regolazioni della scheda Pelle
+  rimangono attive anche durante il confronto senza trucco.
+
+Sopracciglia
+  Premi T e scegli Sopracciglia. Seleziona una delle sei tonalita'
+  oppure scegli un colore libero. Prova Intensita' zona al 60%,
+  Riempimento al 35% e Definizione al 25%. Riempimento scurisce
+  gli spazi piu' chiari, Definizione accentua i peli esistenti.
+  Spessore restringe (-) o allarga (+) la zona. Sfumatura rende
+  i bordi piu' netti (-) o morbidi (+). Aumenta Gradiente per
+  alleggerire l'attaccatura vicino al naso. Premi A per vedere l'area.
+
+Lentiggini
+  Premi T e scegli Lentiggini. Prova Intensita' zona al 55% e premi
+  A per vedere i punti. Densita' cambia il numero di lentiggini,
+  Dimensione il diametro e Sfumatura la morbidezza dei bordi.
+  Estensione allarga o restringe l'area. Naso / Guance privilegia
+  il naso a sinistra e le guance a destra.
+  Le frecce incrociate cambiano disposizione. Con la matita attiva
+  fai clic sulla pelle per aggiungere un punto o clic destro per
+  rimuoverlo. Con Densita' a -100% restano solo i punti manuali.
+  Se l'intensita' e' a zero, le frecce o il primo punto la portano
+  al 55%. Cambiando disposizione restano i punti aggiunti a mano.
+  Ctrl+Z annulla l'ultima modifica. I nei in Pelle restano separati.
 
 Occhi e proporzioni del viso
   In Viso > Iridi, Tonalita' e Intensita' cambiano il pigmento
