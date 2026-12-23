@@ -1,5 +1,7 @@
 r"""Run with .venv\Scripts\python.exe tests\hair_mask.py."""
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -13,6 +15,20 @@ import segment
 
 
 class HairMaskTests(unittest.TestCase):
+    def test_vitmatte_base_requires_both_files(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.object(segment, "MODELS", Path(folder)), \
+                patch.dict(os.environ, HAIRMASK_DEVICE="cpu", HAIRMASK_MATTE_MODEL="base"), \
+                patch.dict(sys.modules, torch=unittest.mock.Mock()), \
+                patch.object(segment, "_cfg", None):
+            base = Path(folder) / "vitmatte-base"
+            base.mkdir()
+            (base / "model.safetensors").touch()
+            self.assertEqual(segment.config()["model"], "small")
+            segment._cfg = None
+            (base / "config.json").touch()
+            self.assertEqual(segment.config()["model"], "base")
+
     def test_strands_follow_face_orientation_and_contrast(self):
         old = np.zeros((160, 200), np.float32)
         old[:30] = 1

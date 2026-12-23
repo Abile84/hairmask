@@ -60,10 +60,6 @@ Install-HairMaskModel 'selfie_multiclass.tflite' "$google/image_segmenter/selfie
 Install-HairMaskModel 'vitmatte-small\config.json' "$small/config.json" 'ae1006f5a83227048b563b2e60709d4203e432b2276949ebef41a8cfeeeaf45f'
 Install-HairMaskModel 'vitmatte-small\model.safetensors' "$small/model.safetensors" 'bda9289db1bb6762d978b42d1c62ae3f34daf7497171a347a1d09657efd788cb'
 
-if (-not (Test-Path "models\vitmatte-base\model.safetensors")) {
-    Write-Host "ViTMatte Base is missing. Using Small with less precise edges." -ForegroundColor Yellow
-}
-
 # PyTorch: CUDA 13.0 per driver recenti (necessario per RTX 50xx), CUDA 12.6 per driver meno recenti.
 $index = "https://download.pytorch.org/whl/cpu"
 $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
@@ -78,6 +74,10 @@ if ($smi) {
     }
 } else {
     Write-Host "No NVIDIA GPU found. Installing the CPU version." -ForegroundColor Yellow
+}
+if ($index -match '/cu\d+$' -and
+    (-not (Test-Path 'models\vitmatte-base\config.json') -or -not (Test-Path 'models\vitmatte-base\model.safetensors'))) {
+    Write-Warning 'Using Small. For NVIDIA GPUs run setup-base.ps1 after setup. https://huggingface.co/hustvl/vitmatte-base-composition-1k'
 }
 Write-Host "PyTorch from $index"
 

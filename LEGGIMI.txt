@@ -56,6 +56,10 @@ Modelli (cartella "models")
   hair_segmenter.tflite, selfie_multiclass.tflite   capelli, pelle, persona
   face_landmarker.task                               viso e iridi (setup.bat lo scarica se manca)
   vitmatte-base, vitmatte-small                      bordi dei capelli (base facoltativo)
+  setup.bat verifica e scarica i modelli obbligatori. Per Base su NVIDIA,
+  dopo il setup esegui da PowerShell nella cartella del programma
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup-base.ps1
+  Riavvia HairMask e passa il mouse sul dispositivo per verificare il modello.
 Dopo setup.bat non serve internet.
 
 Tavoletta grafica

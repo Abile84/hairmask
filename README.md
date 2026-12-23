@@ -15,6 +15,33 @@ Setup verifies the three MediaPipe models and ViTMatte Small in `models` with SH
 
 Keep the installation on a local NTFS drive. The `.venv` junction points to the active `.venv-build-*` directory. Leave that directory in place. Setup keeps the previous environment as `.venv-backup-*` and an interrupted installation may leave an unused build directory. Run setup again if you move the app.
 
+### Recommended for NVIDIA GPUs
+
+With CUDA, HairMask prefers [ViTMatte Base](https://huggingface.co/hustvl/vitmatte-base-composition-1k) for finer edges. It uses Small if Base is missing or incomplete. Hover over the device label to see the active model and resolution.
+
+After setup, open PowerShell in the HairMask folder and run
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup-base.ps1
+```
+
+The script verifies the original configuration and PyTorch weights, converts them locally, and creates `models/vitmatte-base/config.json` and `models/vitmatte-base/model.safetensors`. Restart HairMask. You can remove the `models/base-source` download cache after conversion. Neither ViTMatte model needs `preprocessor_config.json`.
+
+<details>
+<summary>Environment variables</summary>
+
+Set these before launching HairMask. For example, run `$env:HAIRMASK_DEVICE='cpu'` then `.\HairMask.bat` in PowerShell.
+
+| Variable | Values and defaults |
+| --- | --- |
+| `HAIRMASK_DEVICE` | `cpu` or `cuda`. Automatically selects CUDA when available. |
+| `HAIRMASK_MATTE_MODEL` | `small` or `base`. Defaults to Small on CPU and Base on CUDA when installed. |
+| `HAIRMASK_MATTE_SIZE` | Long side of the hair crop in pixels. Defaults to 1024 on CPU. CUDA uses 1024, 1280, 1536 or 2048 depending on VRAM. Higher values use more memory. |
+| `HAIRMASK_PORT` | Local HTTP port, default 5077. |
+| `HAIRMASK_NO_BROWSER` | Any nonempty value suppresses browser launch. Open `http://127.0.0.1:5077/` manually with the selected port. |
+
+</details>
+
 <details>
 <summary>Optional Ultra mode for NVIDIA GPUs with CUDA</summary>
 

@@ -93,7 +93,8 @@ def config() -> dict:
         torch.set_num_threads(os.cpu_count() or 1)
         size, name, model = 1024, "CPU", "small"
     model = os.environ.get("HAIRMASK_MATTE_MODEL", model)
-    if not (MODELS / f"vitmatte-{model}" / "model.safetensors").exists():
+    folder = MODELS / f"vitmatte-{model}"
+    if not all((folder / f).is_file() for f in ("config.json", "model.safetensors")):
         model = "small"
     size = int(os.environ.get("HAIRMASK_MATTE_SIZE", size))
     _cfg = {"device": dev, "name": name, "model": model, "size": size}
