@@ -95,5 +95,24 @@ async function testHair(){
       check((lut[25]-lut[21])/(1-lut[20])<2.201,'highlight rolloff');
     }
   }
+  const extension=gl.getExtension('WEBGL_lose_context');
+  check(extension,'loss simulation');
+  const event=name=>new Promise(resolve=>glC.addEventListener(name,resolve,{once:true}));
+  const lost=event('webglcontextlost');
+  const expected=row()(61);
+  let downloads=0;
+  HTMLAnchorElement.prototype.click=()=>{ downloads++; };
+  extension.loseContext();
+  await saveColor();
+  await lost;
+  check(!renderColor() && $('saveC').disabled && !downloads && $('err').textContent,'block lost context');
+  const restored=event('webglcontextrestored');
+  await new Promise(resolve=>setTimeout(resolve,100));
+  extension.restoreContext();
+  await restored;
+  const actual=row()(61);
+  check(!$('saveC').disabled && actual===expected,'restore graphics '+actual+' vs '+expected+' disabled '+$('saveC').disabled);
+  await saveColor();
+  check(downloads===1,'export after recovery');
   return 'PASS';
 }

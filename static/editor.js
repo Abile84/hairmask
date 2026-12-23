@@ -485,12 +485,43 @@ const VS_FBO=`attribute vec2 p; varying vec2 vUv; void main(){ vUv=vec2(p.x+1.0,
 let gl=null, glC=null, pColor=null, pWarp=null, texImg=null, texMask=null, texIris=null, texSkin=null, texMouth=null, skinTexDirty=true, texMid=null, fbo=null;
 let blurX, blurY, blurFbo, texTmp, texBands, bandsDirty=true, bandsSize='';
 let colorDirty=true, maskTexDirty=true, irisTexDirty=true, colorErr='';
-function initColor(){
+const contextError='Graphics context lost. Save your project or wait for graphics to recover.';
+let contextGeneration=0;
+function loseGraphics(event){
+  event.preventDefault();
+  contextGeneration++;
+  colorErr=contextError;
+  setErr(colorErr); updButtons(); draw();
+}
+function restoreGraphics(){
+  try{
+    bandsSize='';
+    if(layers.hair) delete layers.hair.curveKey;
+    fieldAllocated=false; fieldDirty=fieldBox;
+    guardCache=cachedMoles=makeupPoints=makeupBox=detailTiles=null;
+    initColor(true);
+    if(!colorErr){
+      upload(5,texMouth,null);
+      buildMouth();
+      renderColor();
+    }
+  }catch{
+    colorErr='Could not restore graphics. Save the project and reload the page.';
+  }
+  setErr(colorErr); updButtons(); draw();
+}
+function initColor(restoring=false){
+  if(gl?.isContextLost()){ colorErr=contextError; setErr(colorErr); return; }
   colorErr=''; bandsDirty=colorDirty=maskTexDirty=irisTexDirty=skinTexDirty=true;
   if(!glC){
     glC=document.createElement('canvas');
     gl=glC.getContext('webgl',{preserveDrawingBuffer:true,antialias:false,premultipliedAlpha:false});
-    if(!gl){ colorErr='WebGL is unavailable. Update your browser or graphics driver.'; return; }
+    glC.addEventListener('webglcontextlost',loseGraphics);
+    glC.addEventListener('webglcontextrestored',restoreGraphics);
+    restoring=true;
+  }
+  if(!gl){ colorErr='WebGL is unavailable. Update your browser or graphics driver.'; return; }
+  if(restoring){
     const sh=(t,src)=>{ const o=gl.createShader(t); gl.shaderSource(o,src); gl.compileShader(o); if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
     const prog=(vs,fs,names)=>{ const pr=gl.createProgram();
       gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(pr);
@@ -617,7 +648,7 @@ function prepareBands(){
   bandsDirty=false;
 }
 function renderColor(exporting=false){
-  if(!gl || colorErr) return false;
+  if(!gl || colorErr || gl.isContextLost()) return false;
   if(maskTexDirty || skinTexDirty) bandsDirty=true;
   if(maskTexDirty){ upload(1,texMask,layers.hair?.c); maskTexDirty=false; }
   if(irisTexDirty){ upload(2,texIris,layers.iris?.c); irisTexDirty=false; }
@@ -680,16 +711,19 @@ function renderColor(exporting=false){
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D,texTmp);
     colorDirty=false;
   }
-  return true;
+  return !gl.isContextLost();
 }
 async function saveColor(){
-  if(!layers.hair && !face) return;
+  if(busy || (!layers.hair && !face)) return;
+  if(gl?.isContextLost()){ setErr(contextError); return; }
+  const generation=contextGeneration;
   setErr('');
   const prev=warpOn; warpOn=true; colorDirty=true;
-  if(!renderColor(true)){ warpOn=prev; setErr(colorErr); return; }
+  if(!renderColor(true)){ warpOn=prev; setErr(colorErr||contextError); return; }
   setBusy(true);
   try{
     const blob=await new Promise(r=>glC.toBlob(r,'image/png'));
+    if(gl.isContextLost() || generation!==contextGeneration) throw new Error('Graphics reset during export. Try again.');
     if(!blob) throw new Error('Export failed. Try again.');
     const url=URL.createObjectURL(blob);
     const l=document.createElement('a'); l.href=url; l.download=baseName+'_edit.png'; l.click();
@@ -1874,7 +1908,7 @@ function restoreHair({tips:ends,...base}){
   syncHair();
 }
 function setCursor(){ cv.className = !img ? '' : (spaceDown||pan) ? 'pan' : activeLayer() ? 'brush' : editingFreckles() ? 'freckles' : ''; }
-function updButtons(){ $('undo').disabled=busy||!undo.length; $('save').disabled=$('saveP').disabled=!layers.hair||busy; $('saveC').disabled=!(layers.hair||face)||busy; }
+function updButtons(){ $('undo').disabled=busy||!undo.length; $('save').disabled=$('saveP').disabled=!layers.hair||busy; $('saveC').disabled=!(layers.hair||face)||busy||!!colorErr||!!gl?.isContextLost(); }
 $('size').oninput=e=>setSize(slider2s(+e.target.value));
 $('hard').oninput=e=>setHard(+e.target.value);
 $('opac').oninput=e=>setOpac(e.target.value/100);
