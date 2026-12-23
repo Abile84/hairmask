@@ -29,13 +29,15 @@ Setup downloads the face landmarks automatically. **Fast** and **Precise** work 
 <details>
 <summary>Optional Ultra mode for NVIDIA GPUs with CUDA</summary>
 
+> **License notice:** Ultra uses an optional third-party [face parsing model](https://huggingface.co/jonathandinu/face-parsing) that is restricted to non-commercial research and educational use. Do not use Ultra for commercial work. **Fast** and **Precise** do not use this model.
+
 Open PowerShell in the HairMask folder, run this command once, then restart HairMask.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup-m3.ps1
 ```
 
-Ultra uses an additional [face parsing model](https://huggingface.co/jonathandinu/face-parsing) to help separate hair from skin and accessories.
+Ultra uses this additional model to help separate hair from skin and accessories.
 
 </details>
 
