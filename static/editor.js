@@ -1766,6 +1766,7 @@ function bindSlider(el,set){
   };
 }
 function doUndo(){
+  if(busy) return;
   if(irisDrag || stroke) endStroke();
   const u=undo.pop(); if(!u) return;
   undoBytes-=undoCost(u);
@@ -1787,6 +1788,11 @@ function doUndo(){
     buildFacePanel(); buildColorPanels(); touch(); colorDirty=true; updButtons(); draw(); return;
   }
   const layer=layers[u.layer];
+  if(u.precision!==undefined){
+    selectPrecision(u.precision);
+    tModel=u.time;
+    touch();
+  }
   layer.modified=u.modified;
   if(u.layer==='iris'){
     if(!u.modified){ irisFix=null; layer.A=null; }
@@ -1868,7 +1874,7 @@ function restoreHair({tips:ends,...base}){
   syncHair();
 }
 function setCursor(){ cv.className = !img ? '' : (spaceDown||pan) ? 'pan' : activeLayer() ? 'brush' : editingFreckles() ? 'freckles' : ''; }
-function updButtons(){ $('undo').disabled=!undo.length; $('save').disabled=$('saveP').disabled=!layers.hair||busy; $('saveC').disabled=!(layers.hair||face)||busy; }
+function updButtons(){ $('undo').disabled=busy||!undo.length; $('save').disabled=$('saveP').disabled=!layers.hair||busy; $('saveC').disabled=!(layers.hair||face)||busy; }
 $('size').oninput=e=>setSize(slider2s(+e.target.value));
 $('hard').oninput=e=>setHard(+e.target.value);
 $('opac').oninput=e=>setOpac(e.target.value/100);
@@ -2034,7 +2040,7 @@ function selectPrecision(value){
 document.querySelectorAll('.seg button[data-p]').forEach(b=>b.onclick=()=>{
   if(busy) return;
   if(+b.dataset.p===precise && layers.hair) return;
-  if(dirty && !confirm('Discard mask changes?')) return;
+  if(layers.hair?.modified && !confirm('Replace the retouched hair mask? You can undo this change.')) return;
   const previous=precise;
   selectPrecision(+b.dataset.p);
   runModel(previous);
@@ -2148,7 +2154,10 @@ async function openFile(f,proj=null){
   undo=[]; undoBytes=0; dirty=false; edited=false; tModel=null;
   $('drop').classList.add('hidden'); setCursor(); fit(); updButtons();
   if(!proj){ runModel(); return; }
-  applyMask(proj.mask); setBusy(false);
+  applyMask(proj.mask);
+  // Older projects cannot distinguish a generated mask from a painted one.
+  layers.hair.modified=proj.meta.hairModified ?? true;
+  setBusy(false);
   updButtons(); draw();
 }
 
@@ -2161,7 +2170,15 @@ async function runModel(previous=precise){
     if(!r.ok) throw new Error(await r.text());
     const bm=await createImageBitmap(await r.blob());
     if(id!==job) return;
+    const old=layers.hair;
+    const priorMask=old?.ctx.getImageData(0,0,W,H);
     applyMask(bm);
+    if(old){
+      pushUndo({kind:'mask',layer:'hair',x:0,y:0,d:priorMask,
+        modified:old.modified,precision:previous,time:tModel});
+      dirty=true;
+      touch();
+    }
     tModel=(performance.now()-t0)/1000;
   }catch(e){
     if(id===job){
@@ -2183,9 +2200,6 @@ function applyMask(bm){  // grayscale mask bitmap -> alpha channel of a white la
   const maskA=new Uint8Array(W*H);
   for(let i=0,j=3;i<maskA.length;i++,j+=4) maskA[i]=p[j];
   makeLayer('hair',c,maskA); maskChanged(); skinStats();
-  // Recomputing hair leaves the skin and iris patches intact.
-  undo=undo.filter(u=>u.layer!=='hair');
-  undoBytes=undo.reduce((sum,u)=>sum+undoCost(u),0); dirty=false;
 }
 
 /* ---------- project (.hairmask) ----------
@@ -2230,7 +2244,7 @@ async function saveProject(){
     const r=await fetch(`/gray?w=${W}&h=${H}`,{method:'POST',body:layers.hair.A});
     if(!r.ok) throw new Error(await r.text());
     const mask=await r.blob(), iris=irisValues();
-    const meta={app:'HairMask',v:2,name:file.name,type:file.type,w:W,h:H,precise,
+    const meta={app:'HairMask',v:2,name:file.name,type:file.type,w:W,h:H,precise,hairModified:layers.hair.modified,
       makeup:makeupSettings(makeup),hair:{...roots,tips:{...tips}},skin:{...sk},mouth:{...mouth},face:{values:{...fv},points:face,iris},
       parts:[['image',file.size],['mask',mask.size]]};
     const parts=[file,mask];
@@ -2282,6 +2296,7 @@ function validateProject(m,file,start){
   if(m.app!=='HairMask' || ![1,2].includes(m.v)) throw new Error('Unsupported project version.');
   check(typeof m.name==='string' && typeof m.type==='string' && [0,1,2].includes(m.precise));
   check([m.w,m.h].every(v=>Number.isSafeInteger(v) && v>0));
+  if(m.hairModified!==undefined) check(bool(m.hairModified));
   const percent=range(0,100);
   settings(m.skin,{
     ...sliders(SKIN_DEF),

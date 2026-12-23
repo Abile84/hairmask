@@ -60,4 +60,28 @@ async function testBrush(){
   paint(30,30,'sub'); check(!alpha('skin',30,30),'remove skin'); doUndo();
   doUndo(); doUndo();
   check(!undo.length && snapshot('hair')===hair && !alpha('skin',30,30),'undo both layers');
+
+  setView('over');
+  paint(12,12);
+  let project;
+  projHandle={createWritable:async()=>({write:b=>project=b,close:async()=>{}})};
+  await saveProject();
+  let prompts=0;
+  window.confirm=()=>{ prompts++; return false; };
+  const fast=document.querySelector('[data-p="0"]');
+  fast.click();
+  check(!dirty && prompts===1 && precise===1,'protect saved retouch');
+  await openProject(project);
+  fast.click();
+  check(prompts===2 && precise===1 && layers.hair.modified,'protect reopened retouch');
+  paint(12,12);
+  const painted=snapshot('hair');
+  window.confirm=()=>true;
+  fast.click();
+  while(busy) await new Promise(resolve=>setTimeout(resolve,10));
+  check(precise===0 && edited && !layers.hair.modified && snapshot('hair')!==painted,'replace');
+  dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true}));
+  check(precise===1 && layers.hair.modified && snapshot('hair')===painted,'undo replacement');
+  doUndo();
+  check(!alpha('hair',12,12),'older brush history');
 }
