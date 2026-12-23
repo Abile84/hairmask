@@ -15,3 +15,5 @@ mask.png
 *_mask.png
 *_edit.png
 /test.jpg
+
+node_modules/

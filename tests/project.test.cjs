@@ -1,35 +1,10 @@
 // Run with node --test tests/project.test.cjs with Playwright and Chromium installed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const path = require('node:path');
-const { chromium } = require('playwright');
+const { editor } = require('./browser.cjs');
 
 test('project import validates before replacing the current edit', async t => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
-  t.after(() => browser.close());
-  const page = await browser.newPage();
-  const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
-  await page.route('**/*', route => {
-    const url = new URL(route.request().url());
-    const name = url.pathname;
-    if (url.origin !== 'http://localhost') {
-      errors.push('Unexpected request to ' + url.origin);
-      return route.abort();
-    }
-    if (name === '/info') return route.fulfill({ json: {} });
-    if (name === '/face') return route.fulfill({ status: 400, body: '<b>No face</b>' });
-    if (name === '/skin') return route.fulfill({ status: 400, body: 'No skin' });
-    if (name === '/gray') return route.fulfill({ body: png, contentType: 'image/png' });
-    return route.fulfill({ path: path.join(__dirname, '..', name === '/' ? 'static/index.html' : name) });
-  });
-  await page.goto('http://localhost/');
-  await page.waitForFunction(() => typeof starting !== 'undefined' && !starting, null, { timeout: 5000 });
-  const png = Buffer.from(await page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 32;
-    return canvas.toDataURL().split(',')[1];
-  }), 'base64');
+  const {page,png,errors} = await editor(t);
   const results = await page.evaluate(async bytes => {
     const photo = new Uint8Array(bytes);
     function project(meta, body) {
@@ -38,7 +13,7 @@ test('project import validates before replacing the current edit', async t => {
       size.setUint32(0, header.length, true);
       return new File(['HMPROJ1\n', size.buffer, header, body], 'test.hairmask');
     }
-    const legacy = { app:'HairMask', v:1, name:'old.png', type:'image/png', w:32, h:32,
+    const legacy = { app:'HairMask', v:1, name:'old.png', type:'image/png', w:160, h:160,
       precise:1, hair:{ hue:330, amt:0.5, lift:0.2 }, skin:{ lum:22 },
       face:{ values:{ eyeSizeL:10 }, points:null, iris:null },
       parts:[['image',photo.length],['mask',photo.length]] };
