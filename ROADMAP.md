@@ -1,6 +1,6 @@
 # HairMask — cose da implementare
 
-Stato al 21/12/2026. Punti 7A, 7B.1–7B.11 e 8B.1–8B.3 implementati, in prova.
+Stato al 23/12/2026. Punti 7A, 7B.1–7B.11, 8B.1–8B.4, 8B.6, 8B.8 e M2–M3 implementati, in prova.
 
 Fatto finora: maschera capelli (MediaPipe + ViTMatte), pennello con durezza, ricolore di capelli, iridi, incarnato e labbra, lucido e sbiancamento denti, liquify del viso a cursori, ellissi delle iridi, prima/dopo, progetti `.hairmask`, una sola copia attiva, setup aggiornato.
 
@@ -23,6 +23,47 @@ Controllo da fare a fine di ogni punto: la barra non si allarga, nessun pannello
 ---
 
 ## Priorità
+
+**M3 · Face Parsing** in prova come modalità Ultra su CUDA. Il modello
+[SegFormer](https://huggingface.co/jonathandinu/face-parsing) viene caricato
+al primo utilizzo da `models/face-parsing` dopo l'installazione facoltativa
+con `setup-m3.ps1`. Analizza la zona del viso a 512 × 512. I punteggi
+proteggono pelle e accessori e recuperano ciocche adiacenti prima della
+rifinitura M2 e di ViTMatte. In assenza di un viso rilevato si mantiene M2.
+Con radici scure riconosciute, Ultra segue i bordi saturi delle mollette
+collegati alle zone che Selfie identifica come accessori. Dopo ViTMatte
+ricontrolla il colore alla risoluzione originale per limitare la copertura
+sulle mollette. Nella foto 6 la copertura media sull'ala arancione
+(`[90:106, 366:393]`) è scesa dal 45% allo 0,06% su RTX 3060.
+La vista Differenze di `tests/compare_masks.py --m3` mostra le aggiunte
+in verde e le rimozioni in magenta rispetto a Precisa.
+Restano da verificare mollette poco colorate e capelli dai colori accesi.
+
+**Ciocche sulla fronte (23/12).** Ultra usa i punti del viso per orientare
+la ricerca di linee in contrasto con entrambi i lati. ViTMatte rivaluta
+solo le fasce candidate in un ritaglio locale. Si accettano aggiunte
+allungate, collegate alla chioma e confermate dal secondo passaggio.
+La foto 11 verifica la copertura dalla frangia al sopracciglio e controlla
+la pelle su entrambi i lati. Restano da provare altri tipi di frangia,
+ciocche sulle guance e fotografie con contrasto molto basso.
+
+**M2 · Analisi multipla** in prova su `feature/m2-maschere`. Veloce mantiene
+M1. Precisa confronta originale e specchio. Quando lo scarto supera 0,35
+su più del 2,5% dell'area candidata e su più di 16 pixel, aggiunge ombre
+schiarite, contrasto locale e un'inquadratura più ampia. Con cinque viste
+il punteggio combina originale (35%) e mediana (65%). Con due viste pesa
+l'originale al 65%. Le zone contese vicino ai capelli possono rimanere
+incerte per ViTMatte. La protezione del viso di M1 ha precedenza.
+La rifinitura controlla anche le piccole aree di sfondo chiuse tra le
+ciocche. Nella parte alta della chioma cerca radici scure collegate ai
+capelli che il modello raggruppa con accessori colorati. Controllare le
+foto 5 e 6, soprattutto il contorno delle mollette e la distanza fra le ciocche.
+
+Verifica con `.venv\Scripts\python.exe tests\hair_mask.py -v` e
+`.venv\Scripts\python.exe tests\compare_masks.py` sulle undici foto numerate.
+Il confronto salva maschere, tempi e pagina locale in `test/m2/<dispositivo>/`.
+Prima di integrare su main verificare visivamente i bordi, le ciocche fini
+e le sovrapposizioni con pelle e abiti.
 
 **M1 · Maschere capelli** implementata e provata sui cinque ritratti locali.
 Veloce e Precisa proteggono la pelle del viso quando Selfie Multiclass
@@ -57,13 +98,17 @@ locali vengono eseguiti solo i controlli sintetici.
 | 8B.1 | Analisi dei capelli e colorazione adattiva | grande | implementato, in prova |
 | 8B.2 | Ombre, luci, riflessi e texture | grande | implementato, in prova |
 | 8B.3 | Cartella colori professionale | medio | implementato, in prova |
-| 8B.4 | Riflessi primari e secondari | medio | prossimo intervento |
+| 8B.4 | Riflessi primari e secondari | medio | implementato, in prova |
+| 8B.5 | Colore da una fotografia di riferimento | grande | sospeso |
+| 8B.6 | Integrazione radici e punte | medio | implementato, in prova |
+| 8B.8 | Calibrazione e ottimizzazione | grande | prima taratura fotografica, in prova |
 | 9 | ~~Liquify a pennello libero~~ | grande | in prova · Viso → Libero |
 | 10 | Più visi nella stessa foto | medio | |
 | 11 | Elaborazione in serie | grande | |
 | 12 | ~~Pressione della tavoletta grafica (dimensione e opacità)~~ | medio | fatto per capelli, pelle e iridi · forza liquify al punto 9 |
 | 13 | ~~Splash all'avvio e icona del programma~~ | piccolo | fatto · favicon e collegamento desktop |
 | 14 | Pulizie tecniche | piccolo | |
+| 8B.7 | Preset colore | medio | ultima priorità |
 
 ---
 
@@ -289,13 +334,26 @@ Con `.venv\Scripts\python.exe tests\brush.py --hair` verificare la risposta su c
 
 In **Professionale** la serie Naturali offre dieci altezze di tono da 1.0 a 10.0. Ogni tinta associa tre colori ai percentili 5, 50 e 95 della luminosità dei capelli. Il motore interpola in Oklab e conserva le regolazioni di finitura. I colori sono indicativi, da calibrare su campioni reali di ciocche nella fase 8B.8.
 
-### Fasi successive
+### 8B.4. Riflessi primari e secondari (in prova)
 
-- **8B.4** Riflessi primari e secondari.
-- **8B.5** Acquisizione del colore da una fotografia di riferimento.
-- **8B.6** Integrazione delle nuove modalità su radici e punte.
-- **8B.7** Preset colore.
-- **8B.8** Calibrazione e ottimizzazione.
+In **Professionale** il primo numero indica il tono, le cifre dopo il punto indicano i riflessi. Per esempio 5.43 combina rame e dorato. Il secondario pesa la metà del primario. Ripetere lo stesso riflesso lo intensifica. Selezionare Nessuno come primario ripristina la serie naturale (.0) e azzera il secondario.
+
+I riflessi modificano le componenti a e b di Oklab, con effetto attenuato nelle ombre e nelle luci. Campioni e curva usano gli stessi tre colori. I coefficienti sono provvisori fino alla calibrazione 8B.8.
+
+### 8B.6. Radici e punte (in prova)
+
+Le nove combinazioni di Libera, Adattiva e Professionale mantengono intensità e finiture separate. Con Adattiva o Professionale il passaggio segue la verticale del viso ed esclude lo 0,4% del peso della maschera a ciascun estremo per limitare l'effetto dei pixel isolati. La miscela dei toni e dei bordi avviene in Oklab dove interviene una tinta adattiva. Libera su entrambi i toni conserva il comportamento precedente.
+
+### 8B.8. Calibrazione fotografica e ottimizzazione (in prova)
+
+La curva dei due motori adattivi conserva parte delle ombre nella schiaritura e delle luci nello scurimento. La pendenza dopo il percentile 95 è limitata a 2,2. I riflessi neutri ricevono meno pigmento. Per i colori fuori gamma si riduce la cromaticità a luminosità e tonalità costanti. I due toni condividono l'analisi locale e fuori dalla sfumatura si valuta solo la tinta attiva. I progetti esistenti conservano i parametri e vengono ricalcolati con la nuova resa.
+
+Dopo `tests/compare_masks.py --m3`, eseguire `.venv\Scripts\python.exe tests\color_photos.py` e aprire `test/color/index.html`. Il confronto usa le maschere Ultra salvate, senza punti del viso, con lato massimo di 640 px. Verificare la profondità delle ombre sulla foto 1, il sole diretto sulla 3 e radici e riflessi sulla 6. Per la verifica a piena risoluzione usare il prima/dopo nell'app. Resta da calibrare la cartella su ciocche reali fotografate con luce controllata.
+
+### Fasi rinviate
+
+- **8B.5** Acquisizione del colore da una fotografia di riferimento, sospesa.
+- **8B.7** Preset colore, in fondo alla roadmap.
 
 Modalità previste per il motore completo
 

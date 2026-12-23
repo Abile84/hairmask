@@ -1,4 +1,4 @@
-async function testBrush(){
+async function testBrush(ultraOnly=false){
   const check=(ok,name)=>{ if(!ok) throw Error(name+' '+$('err').textContent); };
   const key=k=>dispatchEvent(new KeyboardEvent('keydown',{key:k}));
   const alpha=(name,x,y)=>layers[name].ctx.getImageData(x,y,1,1).data[3];
@@ -32,6 +32,11 @@ async function testBrush(){
   check(!starting && !pendingFile && file===photo && !splash.isConnected,'startup complete');
   check(renderColor(),colorErr);
   let project;
+  if(ultraOnly){
+    check(!$('ultra').classList.contains('hide'),'Ultra unavailable');
+    await testUltra();
+    return 'PASS';
+  }
   projHandle={createWritable:async()=>({write:b=>project=b,close:async()=>{}})};
   await saveProject();
   const legacy=project;
@@ -385,14 +390,32 @@ async function testBrush(){
   doUndo(); check(rendered()===natural,'undo level');
   engine('2','professional');
   $('levels2').firstElementChild.click();
+  const naturalPair=rendered();
+  function reflect(id,n){
+    $(id).value=n;
+    $(id).dispatchEvent(new Event('change'));
+  }
+  check($('secondary').disabled,'secondary needs primary');
+  reflect('primary',4);
+  const copper=rendered();
+  check(copper!==naturalPair && !$('secondary').disabled,'primary copper');
+  reflect('secondary',3);
+  const goldenCopper=rendered();
+  check(goldenCopper!==copper && $('shadeName').textContent.startsWith('5.43'),'secondary gold');
+  reflect('primary',0);
+  check(rendered()===naturalPair && $('secondary').disabled,'reset reflections');
+  doUndo();
+  check(rendered()===goldenCopper && $('secondary').value==='3','undo reflections');
+  reflect('primary2',1);
   const chartResult=rendered();
+  check(chartResult!==goldenCopper && $('cpanel').scrollWidth<=$('cpanel').clientWidth,'independent tip reflection');
   check(chartResult!==natural && rendered(true)===chartResult,'natural tips and export');
   projHandle={createWritable:async()=>({write:b=>project=b,close:async()=>{}})};
   await saveProject();
   engine('','free'); engine('2','free');
   await openProject(project);
   for(let i=0;i<200 && !layers.skin;i++) await new Promise(r=>setTimeout(r,50));
-  check(roots.level===5 && tips.level===1 && rendered()===chartResult,'natural project');
+  check(roots.level===5 && tips.level===1 && roots.secondary===3 && tips.primary===1 && rendered()===chartResult,'reflections project');
   engine('','adaptive'); engine('2','adaptive');
   check(rendered()===adaptive,'restore custom shades');
   engine('','free'); engine('2','free');
@@ -544,5 +567,20 @@ async function testBrush(){
   check(PRODUCTS.every(k=>makeup[k].amount===0 && makeup[k].size===0),'legacy makeup');
   check(makeup.mascara.amount===0 && Object.keys(MASCARA_CONTROLS).every(k=>makeup.mascara[k]===0),'legacy mascara');
   check(gl.getError()===gl.NO_ERROR,'WebGL');
+  if(!$('ultra').classList.contains('hide')) await testUltra();
   return 'PASS';
+
+  async function testUltra(){
+    $('ultra').click();
+    for(let i=0;i<600 && busy;i++) await new Promise(r=>setTimeout(r,50));
+    check(!busy && precise===2 && !$('err').textContent,'ultra segmentation');
+    const ultraMask=snapshot('hair');
+    projHandle={createWritable:async()=>({write:b=>project=b,close:async()=>{}})};
+    await saveProject();
+    await openProject(project);
+    check(precise===2 && snapshot('hair')===ultraMask,'ultra roundtrip');
+    $('ultra').classList.add('hide');
+    await openProject(project);
+    check(precise===1 && snapshot('hair')===ultraMask,'ultra project without parser');
+  }
 }

@@ -39,6 +39,8 @@
   .seg button:first-child{border-radius:7px 0 0 7px}
   .seg button:last-child{border-radius:0 7px 7px 0;margin-left:-1px}
   .seg button.sel{background:#444;color:#fff}
+  #bar .seg:has(#ultra:not(.hide)) button[data-p]{padding:0 6px;font-size:12px}
+  #bar button[data-p="1"]:has(+ .hide){border-radius:0 7px 7px 0}
   label{display:inline-flex;align-items:center;gap:6px;color:#999}
   input[type=range]{width:72px;accent-color:#8ab4f8}
   .val{color:#ddd;font-variant-numeric:tabular-nums;min-width:44px}
@@ -65,7 +67,7 @@
   .hairChart button[aria-pressed=true]{outline:2px solid #8ab4f8;outline-offset:1px}
   .hairChart button:hover,.hairChart button:focus-visible{border-color:white}
   #chair,#roots,#ends,#tips,#cskin,#cmouth,#cmakeup{display:flex;flex-direction:column;gap:6px}
-  #makeupZone{flex:1;min-width:0;background:#292929;color:#eee;font:inherit;border:1px solid #444;border-radius:6px;height:32px;padding:0 6px}
+  #makeupZone,.hairReflex{flex:1;min-width:0;background:#292929;color:#eee;font:inherit;border:1px solid #444;border-radius:6px;height:32px;padding:0 6px}
   canvas.freckles{cursor:crosshair}
   .hide{display:none!important}
   #fpanel{position:fixed;left:10px;bottom:62px;display:none;flex-direction:column;gap:6px;padding:10px 12px;width:400px;
@@ -109,7 +111,7 @@
   <button class="ic" id="open" title="Apri (Ctrl+O)"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
   <button class="ic" id="saveP" disabled title="Salva progetto (Ctrl+Alt+S)"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v12a1 1 0 01-1 1H6a1 1 0 01-1-1z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg></button>
   <span class="seg">
-    <button data-p="0" title="MediaPipe">Veloce</button><button data-p="1" class="sel" title="MediaPipe + ViTMatte">Precisa</button>
+    <button data-p="0" title="MediaPipe">Veloce</button><button data-p="1" class="sel" title="MediaPipe + ViTMatte">Precisa</button><button id="ultra" class="hide" data-p="2" title="Analisi multipla + SegFormer + ViTMatte">Ultra</button>
   </span>
   <div class="sep"></div>
   <button class="ic on" id="mAdd" title="Aggiungi (B)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg></button>
@@ -231,8 +233,8 @@ function activeLayer(){
   return layers[view==='color' && cTab==='skin' ? 'skin' : 'hair'];
 }
 let strokeC=null, sctx=null;             // current stroke coverage, grayscale, max of the dabs
-const defaultRoots={...hairFinishDefaults(''),adaptive:false,professional:false,level:5,hue:330,sat:75,light:0,amt:0};
-const defaultTips={...hairFinishDefaults('2'),adaptive:false,professional:false,level:7,enabled:false,hue2:35,sat2:75,light2:0,amt2:60,transition:50,feather:40};
+const defaultRoots={...hairFinishDefaults(''),adaptive:false,professional:false,primary:0,secondary:0,level:5,hue:330,sat:75,light:0,amt:0};
+const defaultTips={...hairFinishDefaults('2'),adaptive:false,professional:false,primary:0,secondary:0,level:7,enabled:false,hue2:35,sat2:75,light2:0,amt2:60,transition:50,feather:40};
 let roots={...defaultRoots};
 let tips={...defaultTips};
 let s=1, ox=0, oy=0, dpr=1;
@@ -511,20 +513,32 @@ void main(){
     }
   }
   r=applyMakeup(r,sk,ha);
-  vec3 originalHair=vec3(0.0);
-  vec4 features=vec4(0.0);
-  if(ha>0.0 && (uAdaptive.x>0.0 || uAdaptive.y>0.0)){
-    originalHair=toLab(x);
-    features=hairFeatures(originalHair,ha);
+  if(ha>0.0){
+    float t=0.0;
+    if(uTips.w>0.0){
+      float g=dot(vec3(vUv,1.0),uHairAxis);
+      t=uTips.z>0.0 ? smoothstep(uTips.y-uTips.z,uTips.y+uTips.z,g) : step(uTips.y,g);
+    }
+    bool first=uAdaptive.x>0.0 && t<1.0;
+    bool second=uAdaptive.y>0.0 && t>0.0;
+    if(first || second){
+      vec3 original=toLab(x), base=toLab(r);
+      vec4 features=hairFeatures(original,ha);
+      vec3 hair=base;
+      if(t<1.0) hair=first ? adaptiveHair(base,original.x,uAmt,false,features)
+                           : toLab(hairDye(r,uT,uAmt,uOldLift.x));
+      if(t>0.0){
+        vec3 ends=second ? adaptiveHair(base,original.x,uTips.x,true,features)
+                         : toLab(hairDye(r,uTipColor,uTips.x,uOldLift.y));
+        hair=mix(hair,ends,t);
+      }
+      r=hairLinear(mix(base,hair,ha));
+    }else{
+      vec3 hair=hairDye(r,uT,uAmt,uOldLift.x);
+      if(t>0.0) hair=mix(hair,hairDye(r,uTipColor,uTips.x,uOldLift.y),t);
+      r=mix(r,hair,ha);
+    }
   }
-  vec3 hair=uAdaptive.x>0.0 && ha>0.0?adaptiveHair(r,originalHair.x,uAmt,false,features):hairDye(r,uT,uAmt,uOldLift.x);
-  if(uTips.w>0.0 && ha>0.0){
-    float g=dot(vec3(vUv,1.0),uHairAxis);
-    float t=uTips.z>0.0 ? smoothstep(uTips.y-uTips.z,uTips.y+uTips.z,g) : step(uTips.y,g);
-    vec3 ends=uAdaptive.y>0.0?adaptiveHair(r,originalHair.x,uTips.x,true,features):hairDye(r,uTipColor,uTips.x,uOldLift.y);
-    hair=mix(hair,ends,t);
-  }
-  r=mix(r,hair,ha);
   float iris=texture2D(uIris,vUv).a*uIAmt;
   if(iris>0.0){
     vec3 o=toLab(r);
@@ -735,10 +749,9 @@ function maskChanged(name='hair'){
   colorDirty=true;
 }
 function hsv(h,s){ const f=n=>{ const k=(n+h/60)%6; return 1-s*Math.max(0,Math.min(k,4-k,1)); }; return [f(5),f(3),f(1)]; }
-// Project the hair mask onto the face vertical. Only the two ends of each
-// row can be extrema. Cache the UV transform until the mask or landmarks change.
-function hairAxis(layer,points){
-  if(layer.axis && layer.axisFace===points) return layer.axis;
+// Project along the face vertical. Preserve the original bounds for free dye.
+function hairAxis(layer,points,robust=false){
+  if(layer.axis && layer.axisFace===points && layer.robustAxis===robust) return layer.axis;
   let vx=0, vy=1;
   if(points){
     const dx=points[473][0]-points[468][0], dy=points[473][1]-points[468][1];
@@ -755,6 +768,26 @@ function hairAxis(layer,points){
     const left=(a+0.5)*vx+(y+0.5)*vy, right=left+(b-a)*vx;
     lo=Math.min(lo,left,right); hi=Math.max(hi,left,right);
   }
+  if(robust && hi>lo){
+    // A few painted pixels on clothing must not relocate the whole gradient.
+    const bins=new Float64Array(Math.ceil(hi-lo)+1);
+    let total=0;
+    for(let y=0;y<H;y++){
+      const offset=(y+.5)*vy+.5*vx-lo;
+      for(let x=0,i=y*W;x<W;x++,i++){
+        const a=layer.A[i];
+        if(a<32) continue;
+        bins[Math.round(offset+x*vx)]+=a*a;
+        total+=a*a;
+      }
+    }
+    let i=0, j=bins.length-1, left=0, right=0;
+    const tail=total*.004;
+    while(left+bins[i]<tail) left+=bins[i++];
+    while(right+bins[j]<tail) right+=bins[j--];
+    if(j>i){ hi=Math.min(hi,lo+j); lo+=i; }
+  }
+  layer.robustAxis=robust;
   if(hi<=lo){ lo=0; hi=H; vx=0; vy=1; }
   // Keep the transition usable even when the haircut ends above the forehead.
   const forehead=points?points[10][0]*vx+points[10][1]*vy:lo;
@@ -819,7 +852,7 @@ function renderColor(exporting=false){
     gl.uniform3fv(pColor.uT,lift==null?hairRGB(roots):dyeColor(roots.hue,roots.amt/100));
     gl.uniform1f(pColor.uAmt,hairStrength(roots.amt,lift));
     if(tips.enabled && layers.hair){
-      gl.uniform3fv(pColor.uHairAxis,hairAxis(layers.hair,face));
+      gl.uniform3fv(pColor.uHairAxis,hairAxis(layers.hair,face,roots.adaptive || tips.adaptive));
       gl.uniform3fv(pColor.uTipColor,endLift==null?hairRGB(tips,'2'):dyeColor(tips.hue2,tips.amt2/100));
       gl.uniform4f(pColor.uTips,hairStrength(tips.amt2,endLift),tips.transition/100,tips.feather/200,1);
     }else gl.uniform4f(pColor.uTips,0,0,0,0);
@@ -2067,9 +2100,7 @@ function syncHair(){
     const shade=hairShade(t);
     const mode=shade?'professional':t.adaptive?'adaptive':'free';
     $('chart'+s).classList.toggle('hide',!shade);
-    $('shadeName'+s).textContent=shade?shade.level+'.0 · '+shade.name:'';
-    for(const button of $('levels'+s).children)
-      button.setAttribute('aria-pressed',+button.dataset.level===t.level);
+    if(shade) syncChart(t,s,shade);
     for(const key of ['pick','hue','sat','light'])
       $(key+s).parentElement.classList.toggle('hide',!!shade);
     for(const [key] of HAIR_FINISH)
@@ -2090,6 +2121,25 @@ function syncHair(){
   }
   colorDirty=true;
 }
+function syncChart(t,s,shade){
+  const code=reflexCode(t), levels=$('levels'+s);
+  $('primary'+s).value=code[0];
+  $('secondary'+s).value=code[1]||'0';
+  $('secondary'+s).disabled=code==='0';
+  $('shadeName'+s).textContent=shade.level+'.'+code+' · '+shade.name;
+  for(const button of levels.children){
+    const c=HAIR_CHART[+button.dataset.level-1];
+    button.setAttribute('aria-pressed',c.level===shade.level);
+    if(levels.dataset.code===code) continue;
+    const label=c.level+'.'+code;
+    button.title=label+' · '+c.name;
+    button.setAttribute('aria-label',button.title);
+    button.firstElementChild.textContent=label;
+    const [dark,mid,light]=shadeAnchors(c,code).map(v=>'oklab('+v.join(' ')+')');
+    button.style.background=`linear-gradient(155deg,${dark},${mid} 33%,${light} 52%,${mid} 72%,${dark})`;
+  }
+  levels.dataset.code=code;
+}
 function buildHairControls(id,s){
   const label=s?'Colore 2':'Colore';
   $(id).innerHTML=`<div class="frow"><span id="hairMode${s}" class="seg" role="group" aria-label="Motore ${s?'punte':'radici'}">
@@ -2098,11 +2148,15 @@ function buildHairControls(id,s){
     <button data-mode="professional" title="Cartella colori professionale">Professionale</button>
     </span></div>
     <div id="chart${s}" class="hide">
-      <div class="frow"><span>Naturali</span><strong id="shadeName${s}"></strong></div>
+      <div class="frow"><span>Tono</span><strong id="shadeName${s}"></strong></div>
       <div class="hairChart" id="levels${s}" role="group" aria-label="Altezza di tono ${s?'punte':'radici'}">
-        ${HAIR_CHART.map(c=>`<button data-level="${c.level}" title="${c.level}.0 · ${c.name}"
-          aria-label="${c.level}.0 ${c.name}" style="background:linear-gradient(155deg,${c.dark},${c.mid} 33%,${c.light} 52%,${c.mid} 72%,${c.dark})">
-          <span style="background:#0009;width:100%">${c.level}.0</span></button>`).join('')}
+        ${HAIR_CHART.map(c=>`<button data-level="${c.level}"><span style="background:#0009;width:100%"></span></button>`).join('')}
+      </div>
+      <div class="frow">
+        ${[['primary','Primario'],['secondary','Secondario']].map(([key,name])=>`
+          <select class="hairReflex" id="${key+s}" title="Riflesso ${name.toLowerCase()}" aria-label="Riflesso ${name.toLowerCase()} ${s?'punte':'radici'}">
+            ${HAIR_REFLEXES.map(([tone],i)=>`<option value="${i}">${name} · ${tone}</option>`).join('')}
+          </select>`).join('')}
       </div>
     </div><div class="swatch"><label for="pick${s}">${label}</label>
     <input type="color" id="pick${s}" title="Scegli colore">
@@ -2119,6 +2173,16 @@ function buildHairControls(id,s){
       }
       if(t.professional && !t['amt'+s]) t['amt'+s]=100;
       button.blur(); syncHair(); recordEdit(before); draw();
+    };
+  }
+  for(const key of ['primary','secondary']){
+    const select=$(key+s);
+    select.onchange=()=>{
+      const before=editState(), t=s?tips:roots;
+      t[key]=+select.value;
+      if(!t.primary) t.secondary=0;
+      if(!t['amt'+s]) t['amt'+s]=100;
+      select.blur(); syncHair(); recordEdit(before); draw();
     };
   }
   const picker=$('pick'+s), field=$('hex'+s);
@@ -2175,12 +2239,17 @@ $('help').onclick=()=>$('help').classList.remove('on');
 $('open').onclick=()=>$('file').click();
 $('drop').onclick=()=>$('file').click();
 $('save').onclick=save;
+function selectPrecision(value){
+  precise=value;
+  document.querySelectorAll('.seg button[data-p]').forEach(x=>x.classList.toggle('sel',+x.dataset.p===value));
+}
 document.querySelectorAll('.seg button[data-p]').forEach(b=>b.onclick=()=>{
+  if(busy) return;
   if(+b.dataset.p===precise && layers.hair) return;
   if(dirty && !confirm('Le modifiche alla maschera andranno perse.')) return;
-  precise=+b.dataset.p;
-  document.querySelectorAll('.seg button[data-p]').forEach(x=>x.classList.toggle('sel',x===b));
-  runModel();
+  const previous=precise;
+  selectPrecision(+b.dataset.p);
+  runModel(previous);
 });
 // keep keyboard shortcuts working after clicking a control
 document.querySelectorAll('#bar button, #bar input, #cpanel input[type=range]').forEach(el=>el.addEventListener('pointerup',()=>el.blur()));
@@ -2295,7 +2364,7 @@ async function openFile(f,proj=null){
   updButtons(); draw();
 }
 
-async function runModel(){
+async function runModel(previous=precise){
   if(!file) return;
   const id=++job, t0=performance.now();
   setErr(''); setBusy(true);
@@ -2306,7 +2375,12 @@ async function runModel(){
     if(id!==job) return;
     applyMask(bm);
     tModel=(performance.now()-t0)/1000;
-  }catch(e){ if(id===job) setErr(e.message||'Errore'); }
+  }catch(e){
+    if(id===job){
+      if(layers.hair) selectPrecision(previous);
+      setErr(e.message||'Errore');
+    }
+  }
   finally{ if(id===job) setBusy(false); }
 }
 
@@ -2339,8 +2413,7 @@ function useFace(points,iris){
   paintIris(); buildFacePanel(); buildSkin(); updButtons(); draw();
 }
 function applySettings(m){
-  precise=m.precise?1:0;
-  document.querySelectorAll('.seg button[data-p]').forEach(x=>x.classList.toggle('sel',+x.dataset.p===precise));
+  selectPrecision(m.precise===2 && !$('ultra').classList.contains('hide')?2:m.precise?1:0);
   restoreHair(m.hair);
   resetSkin(); Object.assign(sk,m.skin);
   if(!Array.isArray(sk.moles) || !sk.moles.every(p=>Array.isArray(p) && p.length===3 &&
@@ -2455,6 +2528,7 @@ fetch('/info').then(r=>{
   if(!r.ok) throw new Error('Informazioni dispositivo non disponibili.');
   return r.json();
 }).then(c=>{
+  $('ultra').classList.toggle('hide',!c.ultra);
   const d=$('dev'); d.textContent=c.device==='cuda'?c.name:'CPU'; d.classList.toggle('gpu',c.device==='cuda');
   d.title=`ViTMatte ${c.model} · ${c.size} px`;
 }).catch(()=>{ $('dev').textContent=''; $('dev').title=''; }).finally(()=>{

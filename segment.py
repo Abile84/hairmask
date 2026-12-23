@@ -2,7 +2,7 @@
 
 fast:    head located with MediaPipe Selfie Multiclass, then on a square crop around it
          fuse hair probabilities with face protection, then refine edges by guided filtering.
-precise: fast mask -> automatic trimap (with MediaPipe Selfie Multiclass to keep
+precise: multi-view mask -> automatic trimap (with MediaPipe Selfie Multiclass to keep
          skin/clothes out) -> ViTMatte alpha matting on the hair region (~15 s on CPU).
 
 With an NVIDIA GPU (CUDA PyTorch) ViTMatte base runs at a higher resolution,
@@ -31,6 +31,7 @@ from mediapipe.tasks.python import vision
 MODELS = Path(__file__).parent / "models"
 HAIR_MODEL = MODELS / "hair_segmenter.tflite"
 SELFIE_MODEL = MODELS / "selfie_multiclass.tflite"
+PARSER = MODELS / "face-parsing"
 
 _lock = threading.Lock()
 _cache = {}
@@ -184,7 +185,7 @@ def _bbox(mask: np.ndarray):
 
 
 def _hair_probs(crop_small: np.ndarray):
-    """Return hair and combined skin/clothes probabilities on the same crop."""
+    """Return hair, combined skin/clothes probabilities, face protection and class scores."""
     size = crop_small.shape[1], crop_small.shape[0]
     hair = _confidences(HAIR_MODEL, crop_small, size)[..., -1]
     sel = _confidences(SELFIE_MODEL, crop_small, size)
@@ -192,11 +193,181 @@ def _hair_probs(crop_small: np.ndarray):
     # identifies facial skin (including ears) and sees little evidence of hair.
     face = (sel[..., 3] > 0.65) & (sel[..., 1] < 0.20)
     combined = np.where(face, sel[..., 1], np.maximum(hair, sel[..., 1]))
-    return combined, sel[..., 2:5].sum(-1)
+    return combined, sel[..., 2:5].sum(-1), face, sel
 
 
-def _fast(rgb: np.ndarray, small: np.ndarray, work_size: int = 2048):
-    """Hair alpha (float32 0..1) at full resolution, and a person map (skin/clothes) at small's size.
+def _interior_gaps(bg):
+    """Small background islands separated from the outside by foreground."""
+    h, w = bg.shape
+    _, labels, stats, _ = cv2.connectedComponentsWithStats((bg > .42).astype(np.uint8))
+    x, y, width, height, area = stats.T
+    keep = (x > 0) & (y > 0) & (x + width < w) & (y + height < h)
+    keep &= (area > 16) & (area < .02 * h * w)
+    keep[0] = False
+    return keep[labels]
+
+
+def _clip_edges(chroma, other, seeds):
+    """Follow saturated edges from confident accessory pixels, never across a strand."""
+    possible = (chroma > 25) & (other > .18)
+    _, labels = cv2.connectedComponents(possible.astype(np.uint8))
+    attached = np.unique(labels[seeds & possible])
+    return np.isin(labels, attached)
+
+
+def _refine_conflicts(view, p, split, classes, person, *, ultra=False):
+    """Recheck gaps and dark roots. Add confirmed exclusions to the trimap veto."""
+    bg, other = classes[..., 0], classes[..., 5]
+    gaps = _interior_gaps(bg)
+    if gaps.any():
+        # A local edge-aware estimate preserves strands crossing a small gap.
+        guide = view.astype(np.float32) / 255
+        seeds = np.where(gaps, np.clip((bg - .42) * 6, 0, 1), 0)
+        edge = cv2.ximgproc.guidedFilter(guide, seeds, radius=max(2, max(bg.shape) // 160), eps=.0002)
+        edge = np.where(np.isfinite(edge), edge, seeds)
+        np.minimum(p, np.clip(1 - edge, 0, 1), out=p, where=gaps)
+        split[edge > .5] = False
+        person[edge > .5] = 1
+
+    if other.max() <= .3:
+        return
+    hair = _bbox(p > .7)
+    if hair is None:
+        return
+    x0, y0, x1, y1 = hair
+    # Limit recovery to the top of the hair, away from earrings and glasses.
+    crown = np.s_[:y0 + max(1, (y1-y0)//6), x0:x1]
+    candidate = (other[crown] > .3) & (bg[crown] < .12) & (person[crown] < .3)
+    if not candidate.any():
+        return
+    lab = cv2.cvtColor(view[crown], cv2.COLOR_RGB2LAB).astype(np.float32)
+    chroma = np.hypot(lab[..., 1]-128, lab[..., 2]-128)
+    dark = (lab[..., 0] < 75) & (chroma < 17)
+    # Require a continuous path through dark pixels to existing hair.
+    _, labels = cv2.connectedComponents(dark.astype(np.uint8))
+    attached = np.unique(labels[dark & (p[crown] > .8)])
+    roots = candidate & np.isin(labels, attached)
+    if not roots.any():
+        return
+    p[crown][roots] = 1
+    split[crown][roots] = False
+    clips = candidate & (chroma > 25) & (other[crown] > .55)
+    if ultra and clips.any():
+        clips = _clip_edges(chroma, other[crown], clips)
+    person[crown][clips] = 1
+    p[crown][clips] = 0
+    split[crown][clips] = False
+    if ultra and clips.any():
+        veto = np.zeros_like(p)
+        veto[crown] = clips
+        return veto
+
+
+def _extra_views(crop, photo, box):
+    """Lift shadows, enhance local contrast, then give the head more context."""
+    gamma = np.rint(255 * (np.arange(256) / 255) ** 0.6).astype(np.uint8)
+    yield _hair_probs(cv2.LUT(crop, gamma))[0]
+    lab = cv2.cvtColor(crop, cv2.COLOR_RGB2LAB)
+    lab[..., 0] = cv2.createCLAHE(clipLimit=1.8, tileGridSize=(8, 8)).apply(lab[..., 0])
+    yield _hair_probs(cv2.cvtColor(lab, cv2.COLOR_LAB2RGB))[0]
+    h, w = crop.shape[:2]
+    pad = max(1, round(max(h, w) * .12))
+    # Use the surrounding photograph where available, extending only at edges.
+    x0, y0, x1, y1 = box
+    ph, pw = photo.shape[:2]
+    left, top = max(0, x0-pad), max(0, y0-pad)
+    right, bottom = min(pw, x1+pad), min(ph, y1+pad)
+    wide = cv2.copyMakeBorder(photo[top:bottom, left:right],
+                              top-y0+pad, y1+pad-bottom, left-x0+pad, x1+pad-right,
+                              cv2.BORDER_REPLICATE)
+    context = _hair_probs(wide)[0][pad:-pad, pad:-pad]
+    yield cv2.resize(context, (w, h), interpolation=cv2.INTER_LINEAR)
+
+
+def _consensus(crop, original, face, photo, box):
+    """Compare aligned views before guided filtering hardens their scores."""
+    mirror = _hair_probs(crop[:, ::-1])[0][:, ::-1]
+    support = np.maximum(original, mirror) > .25
+    conflict = support & (np.abs(original - mirror) > .35) & ~face
+    if conflict.sum() > max(16, .025 * support.sum()):
+        views = np.stack([original, mirror, *_extra_views(crop, photo, box)])
+        # A median prevents a single altered view from overruling the others.
+        score = .35 * original + .65 * np.median(views, axis=0)
+        votes = (views > .5).sum(axis=0)
+        split = (votes == 2) | (votes == 3)
+    else:
+        score = .65 * original + .35 * mirror
+        split = conflict
+    score[face] = original[face]
+    return score, split & ~face
+
+
+def ultra_available():
+    return config()["device"] == "cuda" and all(
+        (PARSER / name).is_file() for name in ("config.json", "model.safetensors", "preprocessor_config.json"))
+
+
+def _parse_face(rgb):
+    """Run the pinned 19-class SegFormer only when Ultra is selected."""
+    import torch
+    if "parser" not in _cache:
+        import json
+        from transformers import SegformerForSemanticSegmentation
+
+        params = json.loads((PARSER / "preprocessor_config.json").read_text())
+        model = SegformerForSemanticSegmentation.from_pretrained(
+            str(PARSER), local_files_only=True, use_safetensors=True, dtype=torch.float16)
+        _cache["parser"] = (model.eval().to("cuda"), params)
+    model, params = _cache["parser"]
+    size = params["size"]
+    pixels = cv2.resize(rgb, (size["width"], size["height"]), interpolation=cv2.INTER_LINEAR)
+    pixels = pixels.astype(np.float32) * params["rescale_factor"]
+    pixels -= np.asarray(params["image_mean"], np.float32)
+    pixels /= np.asarray(params["image_std"], np.float32)
+    with torch.inference_mode():
+        x = torch.from_numpy(pixels).permute(2, 0, 1)[None].to("cuda", dtype=torch.float16)
+        logits = model(pixel_values=x).logits.float()
+        scores = logits.softmax(dim=1)[0].cpu().numpy()
+    if not np.isfinite(scores).all():
+        raise RuntimeError("Punteggi del modello facciale non validi")
+    return scores, model.config.label2id
+
+
+def _fuse_face(view, p, split, classes, person):
+    # Keep M2 on long ends and outside the face region.
+    face = _bbox(classes[..., 3] > .55)
+    if face is None:
+        return
+    x, y, right, bottom = _square_box(*face, .5, *p.shape[::-1])
+    region = np.s_[y:bottom, x:right]
+    scores, ids = _parse_face(view[region])
+
+    def prob(*names):
+        a = scores[[ids[n] for n in names]].sum(axis=0)
+        return cv2.resize(a, (right-x, bottom-y), interpolation=cv2.INTER_LINEAR)
+
+    hair = prob("hair")
+    skin = prob("skin", "neck", "nose", "mouth", "u_lip", "l_lip", "l_eye", "r_eye", "l_brow", "r_brow")
+    parts = prob("l_ear", "r_ear", "ear_r", "eye_g", "hat")
+    local = p[region]
+    protect = (parts > .75) | ((skin > .9) & (person[region] > .25))
+    # Recover only adjacent strands with independent evidence from MediaPipe.
+    near = cv2.dilate((local > .55).astype(np.uint8), np.ones((17, 17), np.uint8))
+    recover = (hair > .9) & (near > 0) & (local > .18) & (person[region] < .45)
+    # SegFormer has no separate clip class. Retain M2's accessory handling
+    # wherever Selfie sees another object with a distinct colour.
+    accessory = classes[..., 5][region] > .3
+    if np.any(recover & accessory):
+        lab = cv2.cvtColor(view[region], cv2.COLOR_RGB2LAB).astype(np.float32)
+        recover &= ~accessory | (np.hypot(lab[..., 1]-128, lab[..., 2]-128) <= 10)
+    local[recover] = np.maximum(local[recover], .75)
+    local[protect] = 0
+    person[region][protect] = 1
+    split[region][protect | recover] = False
+
+
+def _fast(rgb: np.ndarray, small: np.ndarray, work_size: int = 2048, *, multiview=False, ultra=False):
+    """Return full-size alpha, small person map, optional clip mask and its photo bounds.
 
     The models see a 256-512 px input, so a head in a full-figure photo is lost:
     find the head first, then segment a square crop around it.
@@ -208,11 +379,12 @@ def _fast(rgb: np.ndarray, small: np.ndarray, work_size: int = 2048):
     head = _bbox((sel[..., 1] + sel[..., 3]) > 0.5)
     box = _square_box(*head, 0.4, sw, sh) if head else (0, 0, sw, sh)
 
-    for _ in range(3):
+    for attempt in range(3):
         X0, Y0, X1, Y1 = (round(v * k) for v in box)
         X1, Y1 = min(X1, w), min(Y1, h)
         crop = rgb[Y0:Y1, X0:X1]
-        p, person = _hair_probs(_resize_long(crop, 1024))
+        view = _resize_long(crop, 1024)
+        p, person, face, classes = _hair_probs(view)
         # Long hair running off the crop: grow the box and segment again.
         hb = _bbox(p > 0.5)
         if hb is None:
@@ -221,19 +393,164 @@ def _fast(rgb: np.ndarray, small: np.ndarray, work_size: int = 2048):
         s = (box[2] - box[0]) / pw
         cut = (hb[0] <= 1 and box[0] > 0) or (hb[1] <= 1 and box[1] > 0) or \
               (hb[2] >= pw - 1 and box[2] < sw) or (hb[3] >= ph - 1 and box[3] < sh)
-        if not cut:
+        if not cut or attempt == 2:
             break
         x0, y0 = box[0] + hb[0] * s, box[1] + hb[1] * s
         box = _square_box(x0, y0, box[0] + hb[2] * s, box[1] + hb[3] * s, 0.25, sw, sh)
+
+    veto = None
+    if multiview:
+        p, split = _consensus(view, p, face, small, box)
+        if ultra:
+            _fuse_face(view, p, split, classes, person)
+        veto = _refine_conflicts(view, p, split, classes, person,
+                                 ultra=ultra and np.any(classes[..., 3] > .55))
 
     person_full = np.zeros((sh, sw), np.float32)
     bw, bh = box[2] - box[0], box[3] - box[1]
     person_full[box[1]:box[3], box[0]:box[2]] = cv2.resize(person, (bw, bh), interpolation=cv2.INTER_AREA)
 
+    if multiview:
+        # Leave ambiguous boundaries open on either side, without introducing
+        # distant islands or overriding the exclusion of skin and clothes.
+        near = cv2.dilate((p > .5).astype(np.uint8), np.ones((9, 9), np.uint8))
+        allow_recovery = (near > 0) & (person <= .5)
     p = _refine(crop, p, work_size, retry_normalized=True)
+    if multiview:
+        # 0.5 maps to unknown in the trimap, even after the contrast stretch.
+        uncertain = split.astype(np.uint8) * (1 + allow_recovery.astype(np.uint8))
+        uncertain = cv2.resize(uncertain, p.shape[::-1], interpolation=cv2.INTER_NEAREST)
+        p[(uncertain == 2) | ((uncertain == 1) & (p > .5))] = .5
     alpha = np.zeros((h, w), np.float32)
     alpha[Y0:Y1, X0:X1] = np.clip(cv2.resize(p, (X1 - X0, Y1 - Y0), interpolation=cv2.INTER_CUBIC), 0, 1)
-    return alpha, person_full
+    return alpha, person_full, veto, (X0, Y0, X1, Y1)
+
+
+def _strand_seeds(img, old, area, up):
+    """Find narrow ridges with skin on both sides, attached to the existing hair."""
+    scale = np.linalg.norm(up)
+    lab = cv2.cvtColor(cv2.GaussianBlur(img, (0, 0), max(.7, scale/600)),
+                       cv2.COLOR_RGB2LAB).astype(np.float32)
+    across = np.array([-up[1], up[0]]) / scale
+    score = np.zeros_like(old)
+    # A bright or dark line, even with similar luminance, contrasts in the
+    # same colour direction against both flanks. A single edge does not.
+    for radius in {max(2, round(scale*f)) for f in (.008, .018, .035)}:
+        dx, dy = np.rint(radius * across).astype(int)
+        left = np.roll(lab, (dy, dx), (0, 1))
+        right = np.roll(lab, (-dy, -dx), (0, 1))
+        contrast = ((lab-left) * (lab-right)).sum(axis=2)
+        clear = (np.roll(old, (dy, dx), (0, 1)) < .2) & (np.roll(old, (-dy, -dx), (0, 1)) < .2)
+        clear[:radius] = clear[-radius:] = False
+        clear[:, :radius] = clear[:, -radius:] = False
+        np.maximum(score, contrast, out=score, where=clear)
+    ridge = (area > 0) & (old < .5) & (score > 10**2)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(ridge.astype(np.uint8))
+    distance = cv2.distanceTransform((old < .55).astype(np.uint8), cv2.DIST_L2, 5)
+    keep = np.zeros(count, bool)
+    for i, (x, y, w, h, n) in enumerate(stats[1:], 1):
+        if max(w, h) < .055*scale or n < .08*scale:
+            continue
+        region = np.s_[y:y+h, x:x+w]
+        component = labels[region] == i
+        dist = distance[region][component]
+        if dist.min() > .045*scale or dist.max() < .05*scale:
+            continue
+        ys, xs = np.nonzero(component)
+        along = (xs*up[0] + ys*up[1]) / scale
+        if np.ptp(along) > .06*scale and np.ptp(along)**2 > 2*n:
+            keep[i] = True
+    return keep[labels]
+
+
+def _forehead_detail(rgb, alpha, points):
+    """Reopen the forehead between the hairline and brows, in face coordinates."""
+    upper = points[[127, 162, 21, 54, 103, 67, 109, 10, 338, 297, 332, 284, 251, 389, 356]]
+    brows = points[[300, 293, 334, 296, 336, 9, 107, 66, 105, 63, 70]]
+    up = points[10] - points[152]
+    scale = np.linalg.norm(up)
+    if scale < 96:
+        return
+    polygon = np.vstack([upper + .16 * up, brows])
+    h, w = alpha.shape
+    x, y = np.maximum(0, np.floor(polygon.min(0) - .12 * scale).astype(int))
+    right, bottom = np.minimum([w, h], np.ceil(polygon.max(0) + .12 * scale).astype(int))
+    if min(right-x, bottom-y) < 32:
+        return
+    img = _resize_long(rgb[y:bottom, x:right], min(1024, config()["size"]))
+    ch, cw = img.shape[:2]
+    local = alpha[y:bottom, x:right]
+    old = cv2.resize(local, (cw, ch), interpolation=cv2.INTER_AREA)
+    coords = (polygon - [x, y]) * [cw/(right-x), ch/(bottom-y)]
+    area = cv2.fillPoly(np.zeros_like(old, np.uint8), [np.rint(coords).astype(np.int32)], 1)
+    if not np.any((old > .9) & (area > 0)) or not np.any((old < .1) & (area > 0)):
+        return
+    axis = up * cw/(right-x)
+    seeds = _strand_seeds(img, old, area, axis)
+    if not seeds.any():
+        return
+    radius = max(2, round(.025*np.linalg.norm(axis)))
+    # Only a strand found above the brow may extend across it. Stop at
+    # the lower brow contour, keeping the eyelids outside the search.
+    bottom_brow = points[[276, 283, 282, 295, 285, 9, 55, 65, 52, 53, 46]]
+    lower = (bottom_brow - [x, y]) * [cw/(right-x), ch/(bottom-y)]
+    cv2.fillPoly(area, [np.rint(np.vstack([coords[:-len(brows)], lower])).astype(np.int32)], 1)
+    # Continue past the last high-contrast pixel to include translucent tips.
+    reach = np.rint(-.06*axis).astype(int)
+    k = int(np.max(np.abs(reach)))
+    trail = np.zeros((2*k+1, 2*k+1), np.uint8)
+    cv2.line(trail, (k, k), tuple(k-reach), 1)
+    path = cv2.dilate(seeds.astype(np.uint8), trail)
+    band = cv2.distanceTransform(1-path, cv2.DIST_L2, 5) <= radius
+    tri = np.where(area & band, .5, 0).astype(np.float32)
+    tri[old > .95] = 1
+    detail = _matte(img, tri)
+    gain = _strand_gain(old, detail, seeds, axis)
+    if gain.any():
+        local += cv2.resize(gain, local.shape[::-1], interpolation=cv2.INTER_LINEAR)
+        np.minimum(local, 1, out=local)
+
+
+def _strand_gain(old, detail, seeds, axis):
+    """Keep only connected additions that touch hair and contain a strong ridge."""
+    gain = detail - old
+    _, labels = cv2.connectedComponents((gain > .07).astype(np.uint8))
+    near = cv2.dilate(old, np.ones((5, 5), np.uint8)) > .45
+    roots = np.unique(labels[near])
+    strong = np.unique(labels[seeds & (gain > .55)])
+    accepted = np.zeros_like(gain)
+    scale = np.linalg.norm(axis)
+    for label in np.intersect1d(roots, strong):
+        component = labels == label
+        ys, xs = np.nonzero(component & (gain > .2))
+        along = np.ptp(xs*axis[0] + ys*axis[1]) / scale
+        across = np.ptp(xs*axis[1] - ys*axis[0]) / scale
+        if along > max(.06*scale, across):
+            accepted[component] = gain[component]
+    return accepted
+
+
+def _predict(rgb, *, precise, multiview, ultra):
+    base, person, veto, box = _fast(rgb, _resize_long(rgb, 1024), multiview=multiview, ultra=ultra)
+    alpha = _precise(rgb, person, base) if precise else base
+    if ultra:
+        faces = _detect_faces(rgb, box)
+        if faces:
+            points = max(faces, key=lambda f: np.ptp(f[:, 0]) * np.ptp(f[:, 1]))
+            _forehead_detail(rgb, alpha, points)
+    if veto is not None:
+        # Matting can fill in narrow clips. Cap only saturated pixels at
+        # photo resolution so thin neutral strands can cross the accessory.
+        x, y, right, bottom = box
+        coverage = cv2.resize(veto, (right-x, bottom-y))
+        left, top, width, height = cv2.boundingRect((coverage > 0).astype(np.uint8))
+        region = np.s_[y+top:y+top+height, x+left:x+left+width]
+        local = alpha[region]
+        lab = cv2.cvtColor(rgb[region], cv2.COLOR_RGB2LAB).astype(np.float32)
+        chroma = np.hypot(lab[..., 1]-128, lab[..., 2]-128)
+        coverage = coverage[top:top+height, left:left+width]
+        local *= 1 - coverage * np.clip((chroma - 20) / 10, 0, 1)
+    return base, alpha
 
 
 def _precise(rgb: np.ndarray, person: np.ndarray, base: np.ndarray) -> np.ndarray:
@@ -263,7 +580,7 @@ def _precise_at(rgb: np.ndarray, person: np.ndarray, base: np.ndarray, matte_siz
     ch, cw = img.shape[:2]
     p = cv2.resize(base[y0:y1, x0:x1], (cw, ch), interpolation=cv2.INTER_AREA)
 
-    # Person parts that are certainly not hair: body skin, face skin, clothes.
+    # Exclusions include skin, clothing, accessories and confirmed gaps.
     sh, sw = person.shape
     sy, sx = sh / h, sw / w
     person = person[int(y0 * sy):max(int(y0 * sy) + 1, round(y1 * sy)), int(x0 * sx):max(int(x0 * sx) + 1, round(x1 * sx))]
@@ -284,6 +601,14 @@ def _precise_at(rgb: np.ndarray, person: np.ndarray, base: np.ndarray, matte_siz
     tri[far_bg | skin] = 0.0
     tri[sure_fg] = 1.0
 
+    a = _matte(img, tri)
+    out = np.zeros_like(base)
+    out[y0:y1, x0:x1] = cv2.resize(a, (x1 - x0, y1 - y0), interpolation=cv2.INTER_CUBIC)
+    return np.clip(out, 0, 1)
+
+
+def _matte(img, tri):
+    ch, cw = tri.shape
     x = np.concatenate([(img.astype(np.float32) / 255 - 0.5) / 0.5, tri[..., None]], 2)
     x = x.transpose(2, 0, 1)[None]
     x = np.pad(x, ((0, 0), (0, 0), (0, (-ch) % 32), (0, (-cw) % 32)))
@@ -291,19 +616,14 @@ def _precise_at(rgb: np.ndarray, person: np.ndarray, base: np.ndarray, matte_siz
     a[tri == 1.0] = 1.0
     a[tri == 0.0] = 0.0
 
-    out = np.zeros_like(base)
-    out[y0:y1, x0:x1] = cv2.resize(a, (x1 - x0, y1 - y0), interpolation=cv2.INTER_CUBIC)
-    return np.clip(out, 0, 1)
+    return a
 
 
 @_on_worker
-def hair_mask(rgb: np.ndarray, precise: bool = False) -> np.ndarray:
+def hair_mask(rgb: np.ndarray, precise: bool = False, *, ultra=False) -> np.ndarray:
     """Return a uint8 grayscale mask (0..255) with the same width/height as `rgb`."""
     with _lock:
-        small = _resize_long(rgb, 1024)
-        alpha, person = _fast(rgb, small)
-        if precise:
-            alpha = _precise(rgb, person, alpha)
+        _, alpha = _predict(rgb, precise=precise or ultra, multiview=precise or ultra, ultra=ultra)
     return (alpha * 255 + 0.5).astype(np.uint8)
 
 
