@@ -403,11 +403,11 @@ Implementato il 17/12/2026. Spingi (P), Gonfia (G) e Sgonfia (S) nella vista Vis
 
 ## 13. Splash all'avvio e icona del programma
 
-**Fatto il 17/12/2026** con le immagini fornite dall'utente. `static/splash.png` misura 1200 × 800 px. Da `static/icon.png` (512 × 512 px) è stato generato `static/icon.ico` con sette dimensioni da 16 a 256 px.
+**Fatto il 17/12/2026** con le immagini fornite dall'utente. La #22 ha sostituito il PNG di avvio con il logo SVG animato in `static/index.html`. Da `static/icon.png` (512 × 512 px) è stato generato `static/icon.ico` con sette dimensioni da 16 a 256 px.
 
 **Splash.**
 - Compare al centro dell'area di lavoro dopo 300 ms e sfuma quando risponde `/info` (lo stesso segnale dell'indicatore in basso a destra).
-- Solo l'immagine, nessun testo, nessuna barra di avanzamento a parole; l'indicatore in basso a destra resta.
+- Cornice, profilo e ciocche si disegnano in circa 1,9 s. Lo zoom dall'84% dura 2,8 s e il riflesso si ripete durante l'attesa. Con le animazioni ridotte il logo appare subito intero e fermo.
 - Se i modelli sono già pronti (`/info` risponde in meno di 300 ms) lo splash non compare, per non avere un lampo a ogni avvio.
 - Non blocca: si può già trascinare o aprire una foto, che resta in coda finché i modelli non sono pronti.
 - La finestra nera del server non può mostrare immagini: le si dà solo il titolo `HairMask` (`title HairMask` in `HairMask.bat`).

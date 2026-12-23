@@ -11,5 +11,6 @@ First versioned Windows release of HairMask. Download **HairMask.zip**, extract 
 - Verify required downloads and load the models before activating the new environment.
 - Install optional ViTMatte Base for NVIDIA GPUs with setup-base.ps1.
 - Press F1 to see the installed version.
+- Show an animated logo while models load. The logo respects reduced motion and skips fast startups.
 
 **Ultra is restricted to non-commercial research and education.** Use Fast or Precise for other purposes.

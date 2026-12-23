@@ -2440,7 +2440,7 @@ async function save(){
 
 // /info runs on the model worker after the preload: it answers only when the models are ready
 const splash=$('splash');
-const splashDelay=setTimeout(()=>splash.classList.add('visible'),300);
+const splashDelay=setTimeout(()=>splash.classList.add('visible','play'),300);
 fetch('/info').then(r=>{
   if(!r.ok) throw new Error('Device information unavailable.');
   return r.json();
