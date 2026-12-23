@@ -61,14 +61,14 @@ def mask():
         return str(e), 400
     mode = request.args.get("precise", "1")
     if mode == "2" and not ultra_available():
-        return "Ultra non disponibile. Seleziona Precisa.", 409
+        return "Ultra is unavailable. Select Precise.", 409
     try:
         m = hair_mask(rgb, precise=mode == "1", ultra=mode == "2")
     except Exception:
         if mode != "2":
             raise
         app.logger.exception("Ultra")
-        return "Elaborazione Ultra fallita. Riprova con Precisa.", 500
+        return "Ultra processing failed. Try Precise.", 500
     ok, png = cv2.imencode(".png", m)
     h, w = m.shape[:2]
     return Response(png.tobytes(), mimetype="image/png", headers={"X-Size": f"{w} x {h}"})
@@ -92,7 +92,7 @@ def face():
         return str(e), 400
     pts = face_landmarks(rgb)
     if pts is None:
-        return "Nessun viso trovato.", 404
+        return "No face detected.", 404
     h, w = rgb.shape[:2]
     return {"w": w, "h": h, "points": pts}
 
@@ -103,7 +103,7 @@ def gray():
     w, h = int(request.args["w"]), int(request.args["h"])
     data = np.frombuffer(request.get_data(), np.uint8)
     if data.size != w * h:
-        return "Dati maschera incompleti: riprova a salvare.", 400
+        return "Incomplete mask data. Try saving again.", 400
     ok, png = cv2.imencode(".png", data.reshape(h, w))
     return Response(png.tobytes(), mimetype="image/png")
 
@@ -133,12 +133,12 @@ def take_over_port():
             except Exception:
                 pass
         if ok:
-            sys.exit("HairMask e' gia' aperto in una versione precedente: chiudi la sua finestra e rilancia HairMask.bat.")
+            sys.exit("Close the older version of HairMask and restart HairMask.bat.")
     except Exception:
         ok = False
     if not ok:
-        sys.exit(f"La porta {PORT} e' occupata da un altro programma: chiudilo e rilancia HairMask.bat.")
-    print("Chiudo la copia di HairMask gia' aperta...")
+        sys.exit(f"Port {PORT} is in use. Close the other program and restart HairMask.bat.")
+    print("Closing the running copy of HairMask...")
     req = urllib.request.Request(f"http://127.0.0.1:{PORT}/quit", method="POST", headers={"X-HairMask": "1"})
     try:
         urllib.request.urlopen(req, timeout=5)
@@ -148,7 +148,7 @@ def take_over_port():
         if not _port_busy():
             return
         time.sleep(0.2)
-    sys.exit("La copia di HairMask gia' aperta non si chiude: chiudi la sua finestra e rilancia HairMask.bat.")
+    sys.exit("Close the running HairMask window and restart HairMask.bat.")
 
 
 def _exclusive_port():

@@ -1,5 +1,7 @@
 # HairMask — cose da implementare
 
+Sviluppi in sospeso. Priorità alla preparazione della versione in inglese.
+
 Stato al 23/12/2026. Punti 7A, 7B.1–7B.11, 8B.1–8B.4, 8B.6, 8B.8 e M2–M3 implementati, in prova.
 
 Fatto finora: maschera capelli (MediaPipe + ViTMatte), pennello con durezza, ricolore di capelli, iridi, incarnato e labbra, lucido e sbiancamento denti, liquify del viso a cursori, ellissi delle iridi, prima/dopo, progetti `.hairmask`, una sola copia attiva, setup aggiornato.
@@ -35,8 +37,6 @@ collegati alle zone che Selfie identifica come accessori. Dopo ViTMatte
 ricontrolla il colore alla risoluzione originale per limitare la copertura
 sulle mollette. Nella foto 6 la copertura media sull'ala arancione
 (`[90:106, 366:393]`) è scesa dal 45% allo 0,06% su RTX 3060.
-La vista Differenze di `tests/compare_masks.py --m3` mostra le aggiunte
-in verde e le rimozioni in magenta rispetto a Precisa.
 Restano da verificare mollette poco colorate e capelli dai colori accesi.
 
 **Ciocche sulla fronte (23/12).** Ultra usa i punti del viso per orientare
@@ -59,19 +59,11 @@ ciocche. Nella parte alta della chioma cerca radici scure collegate ai
 capelli che il modello raggruppa con accessori colorati. Controllare le
 foto 5 e 6, soprattutto il contorno delle mollette e la distanza fra le ciocche.
 
-Verifica con `.venv\Scripts\python.exe tests\hair_mask.py -v` e
-`.venv\Scripts\python.exe tests\compare_masks.py` sulle undici foto numerate.
-Il confronto salva maschere, tempi e pagina locale in `test/m2/<dispositivo>/`.
-Prima di integrare su main verificare visivamente i bordi, le ciocche fini
-e le sovrapposizioni con pelle e abiti.
-
 **M1 · Maschere capelli** implementata e provata sui cinque ritratti locali.
 Veloce e Precisa proteggono la pelle del viso quando Selfie Multiclass
 indica pelle con probabilità superiore al 65% e capelli sotto il 20%.
 Se il filtro produce valori non validi, ripete il passaggio con RGB
 normalizzato e conserva la stima precedente nei pixel ancora instabili.
-Test con `.venv\Scripts\python.exe tests\hair_mask.py -v`. Senza le foto
-locali vengono eseguiti solo i controlli sintetici.
 
 | # | Punto | Peso | Note |
 |---|-------|------|------|
@@ -127,7 +119,7 @@ locali vengono eseguiti solo i controlli sintetici.
    ```
    e in `warpPrims()` scrivere `1+x('eyeSize')` al posto di `1+0.8*x('eyeSize')`.
 2. Lasciare i cursori a −100…+100: l'interfaccia non cambia, cambia solo quanto vale ogni scatto (più precisione).
-3. Valori di partenza proposti, circa un terzo degli attuali; da verificare sulle foto in `test/`:
+3. Valori di partenza proposti, circa un terzo degli attuali; da verificare sulle foto:
 
    | Controllo | Ora | Proposto | | Controllo | Ora | Proposto |
    |---|---|---|---|---|---|---|
@@ -150,7 +142,7 @@ locali vengono eseguiti solo i controlli sintetici.
 4. Facoltativo, se serve ancora più finezza vicino a zero: curva di risposta `v*(0.4+0.6*|v|)` invece che lineare. Prima provare solo la riduzione.
 5. **Progetti già salvati.** I `.hairmask` contengono i valori dei cursori: con i nuovi coefficienti lo stesso numero dà una deformazione minore. Portare il formato a `v:2` in `saveProject()` e, in `openProject()`, accettare anche `v:1` convertendo ogni valore `nuovo = vecchio × gainVecchio / gainNuovo`, limitato a ±100 (le deformazioni estreme dei vecchi test vengono tagliate al nuovo massimo). Basta tenere la vecchia tabella come costante `FACE_GAIN_V1`.
 
-**Verifica.** Su 3 foto di `test/`, ogni cursore a ±100 deve dare un risultato ancora plausibile; a ±20 la modifica deve essere appena percettibile nel prima/dopo (Y).
+**Verifica.** Su 3 foto, ogni cursore a ±100 deve dare un risultato ancora plausibile; a ±20 la modifica deve essere appena percettibile nel prima/dopo (Y).
 
 ---
 
@@ -207,8 +199,6 @@ La cronologia condivide il limite `UNDO_BYTES` tra rettangoli della maschera e c
 **Fatto.** Il pennello segue la vista attiva. In Colore → Pelle ritocca la pelle. In Viso → Iridi, **H** alterna maniglie e pennello. **A** mostra o nasconde l'area della maschera durante i ritocchi. Nelle altre viste modificabili il pennello continua a ritoccare i capelli.
 
 Ctrl+Z ripristina il livello della pennellata anche dopo un cambio di scheda. I progetti v2 includono due parti PNG facoltative, `skinMask` per la maschera della pelle e `irisFix` per le correzioni delle iridi. Queste ultime restano in coordinate foto quando si modificano le ellissi.
-
-Test su Windows con Edge e i modelli installati tramite `.venv\Scripts\python.exe tests\brush.py`.
 
 ---
 
@@ -288,8 +278,6 @@ In **Colore → Trucco → Occhi → Mascara**, le ciglia seguono il profilo di 
 
 In **Colore → Trucco**, O salva il preset `.hmlook` e I lo applica alla foto aperta. Si può anche trascinare il file sulla foto. Il preset conserva pigmenti, regolazioni e intensità globali e per zona, inclusa la disposizione delle lentiggini automatiche con le esclusioni. I punti manuali rimangono nel progetto. Le maschere e le deformazioni appartengono alla foto di destinazione. Ctrl+Z annulla l'importazione in un solo passo.
 
-Per le prove del make-up usare `test/make-up test 1.png`, `test/make-up test 2.jpg` e `test/make-up test 3.jpg`. Eseguire `.venv\Scripts\python.exe tests\brush.py --makeup` per i controlli su fondotinta, lentiggini, occhi, mascara, sopracciglia, labbra e preset. Con il solo ritratto incluso in Matplotlib usare `--makeup-sample` al posto di `--makeup`.
-
 Verificare il posizionamento dopo le deformazioni del viso, l'annullamento, la riapertura del progetto e la corrispondenza tra anteprima ed esportazione.
 
 ---
@@ -328,8 +316,6 @@ La prima applicazione di Adattiva campiona la foto originale nella maschera dei 
 
 In **Adattiva**, Ombre e Luci usano la distribuzione della luminosità originale. Lucentezza stima i riflessi dalle zone chiare poco sature e dai picchi locali. Dettaglio regola il contrasto fine rispetto ai quattro pixel adiacenti, pesati con la maschera dei capelli. Ogni tono conserva i quattro valori indipendentemente. A zero si mantiene la resa di 8B.1.
 
-Con `.venv\Scripts\python.exe tests\brush.py --hair` verificare la risposta su campioni sintetici e i bordi della maschera. Senza opzioni verificare il ritratto, il confronto fra motori, l'annullamento, la riapertura e l'esportazione.
-
 ### 8B.3. Cartella colori professionale (in prova)
 
 In **Professionale** la serie Naturali offre dieci altezze di tono da 1.0 a 10.0. Ogni tinta associa tre colori ai percentili 5, 50 e 95 della luminosità dei capelli. Il motore interpola in Oklab e conserva le regolazioni di finitura. I colori sono indicativi, da calibrare su campioni reali di ciocche nella fase 8B.8.
@@ -348,7 +334,7 @@ Le nove combinazioni di Libera, Adattiva e Professionale mantengono intensità e
 
 La curva dei due motori adattivi conserva parte delle ombre nella schiaritura e delle luci nello scurimento. La pendenza dopo il percentile 95 è limitata a 2,2. I riflessi neutri ricevono meno pigmento. Per i colori fuori gamma si riduce la cromaticità a luminosità e tonalità costanti. I due toni condividono l'analisi locale e fuori dalla sfumatura si valuta solo la tinta attiva. I progetti esistenti conservano i parametri e vengono ricalcolati con la nuova resa.
 
-Dopo `tests/compare_masks.py --m3`, eseguire `.venv\Scripts\python.exe tests\color_photos.py` e aprire `test/color/index.html`. Il confronto usa le maschere Ultra salvate, senza punti del viso, con lato massimo di 640 px. Verificare la profondità delle ombre sulla foto 1, il sole diretto sulla 3 e radici e riflessi sulla 6. Per la verifica a piena risoluzione usare il prima/dopo nell'app. Resta da calibrare la cartella su ciocche reali fotografate con luce controllata.
+Resta da calibrare la cartella su ciocche reali fotografate con luce controllata.
 
 ### Fasi rinviate
 
@@ -449,4 +435,4 @@ Implementato il 17/12/2026. Spingi (P), Gonfia (G) e Sgonfia (S) nella vista Vis
 - [ ] Valori salvati e riaperti dal progetto `.hairmask`.
 - [ ] Ctrl+Z annulla l'azione (dopo il punto 3).
 - [ ] Esportazione "Salva immagine" coerente con la vista.
-- [ ] Provato sulle foto di `test/` con il prima/dopo.
+- [ ] Provato sulle foto con il prima/dopo.

@@ -1,4 +1,4 @@
-const HAIR_FINISH=[['shadows','Ombre'],['highlights','Luci'],['shine','Lucentezza'],['strand','Dettaglio']];
+const HAIR_FINISH=[['shadows','Shadows'],['highlights','Highlights'],['shine','Shine'],['strand','Detail']];
 function hairFinishDefaults(s){
   return Object.fromEntries(HAIR_FINISH.map(([k])=>[k+s,0]));
 }
@@ -11,16 +11,16 @@ function hairFinish(t,s){
 
 // Natural series. Illustrative sRGB anchors pending calibration on real swatches.
 const HAIR_CHART=[
-  ['Nero',                 '#09090c','#19181b','#514e51'],
-  ['Bruno',                '#110e0e','#281f1e','#635551'],
-  ['Castano scuro',        '#1c1411','#392923','#786259'],
-  ['Castano',              '#291c16','#50372b','#917462'],
-  ['Castano chiaro',       '#39261c','#694a36','#ac8b70'],
-  ['Biondo scuro',         '#493326','#846348','#c6a485'],
-  ['Biondo',               '#5c4430','#a5825d','#dbbd97'],
-  ['Biondo chiaro',        '#735b48','#bfa486','#e9d4b8'],
-  ['Biondo chiarissimo',   '#8b7560','#d7bf9f','#f5e6d2'],
-  ['Biondo platino',       '#a18e78','#e9dac4','#fff8ef']
+  ['Black',                 '#09090c','#19181b','#514e51'],
+  ['Darkest brown',                '#110e0e','#281f1e','#635551'],
+  ['Deep brown',        '#1c1411','#392923','#786259'],
+  ['Brown',              '#291c16','#50372b','#917462'],
+  ['Light brown',       '#39261c','#694a36','#ac8b70'],
+  ['Dark blonde',         '#493326','#846348','#c6a485'],
+  ['Blonde',               '#5c4430','#a5825d','#dbbd97'],
+  ['Light blonde',        '#735b48','#bfa486','#e9d4b8'],
+  ['Very light blonde',   '#8b7560','#d7bf9f','#f5e6d2'],
+  ['Platinum blonde',       '#a18e78','#e9dac4','#fff8ef']
 ].map(([name,dark,mid,light],i)=>({level:i+1,name,dark,mid,light}));
 
 function hairShade(t){
@@ -29,9 +29,9 @@ function hairShade(t){
 
 // Index = digit in the shade code. Offsets affect Oklab a/b only.
 const HAIR_REFLEXES=[
-  ['Nessuno',0,0], ['Cenere',-.018,-.055], ['Irisé',.024,-.065],
-  ['Dorato',.002,.058], ['Rame',.065,.047], ['Mogano',.073,-.015],
-  ['Rosso',.095,.015]
+  ['None',0,0], ['Ash',-.018,-.055], ['Pearl',.024,-.065],
+  ['Gold',.002,.058], ['Copper',.065,.047], ['Mahogany',.073,-.015],
+  ['Red',.095,.015]
 ];
 function reflexCode(t){
   const valid=n=>Number.isInteger(n) && n>0 && n<HAIR_REFLEXES.length;

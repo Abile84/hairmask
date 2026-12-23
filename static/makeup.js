@@ -1,31 +1,31 @@
 // Channel order is shared by the mask atlas and the colour pass.
 // The lip mask already exists in the mouth texture.
 const MAKEUP_ZONES=[
-  ['base','Fondotinta','#c89877'], ['cheeks','Guance','#c65768'],
-  ['high','Zigomi','#efbf9e'], ['temples','Tempie','#a96c50'],
-  ['jaw','Mandibola','#89553e'], ['nose','Naso','#b98268'],
-  ['lids','Palpebre','#855a74'], ['brows','Sopracciglia','#523931'],
-  ['lips','Rossetto','#aa394e'],
+  ['base','Foundation','#c89877'], ['cheeks','Cheeks','#c65768'],
+  ['high','Cheekbones','#efbf9e'], ['temples','Temples','#a96c50'],
+  ['jaw','Jawline','#89553e'], ['nose','Nose','#b98268'],
+  ['lids','Eyelids','#855a74'], ['brows','Brows','#523931'],
+  ['lips','Lipstick','#aa394e'],
   ['blush','Blush','#cf6771'], ['bronzer','Bronzer','#ac6238'],
-  ['highlight','Illuminante','#ffe3bd'],
-  ['contourCheeks','Ombra zigomi','#80574a'],
-  ['contourJaw','Ombra mandibola','#795549'],
-  ['contourNose','Ombra naso','#936958'],
-  ['eyeshadow','Ombretto','#783e68'], ['eyeLight','Punto luce','#ffe5c7'],
-  ['eyeliner','Eyeliner','#20191e'], ['pencil','Matita','#493336'],
-  ['freckles','Lentiggini','#85482e'], ['mascara','Mascara','#21191b']
+  ['highlight','Highlighter','#ffe3bd'],
+  ['contourCheeks','Cheek contour','#80574a'],
+  ['contourJaw','Jaw contour','#795549'],
+  ['contourNose','Nose contour','#936958'],
+  ['eyeshadow','Eyeshadow','#783e68'], ['eyeLight','Inner highlight','#ffe5c7'],
+  ['eyeliner','Eyeliner','#20191e'], ['pencil','Eye pencil','#493336'],
+  ['freckles','Freckles','#85482e'], ['mascara','Mascara','#21191b']
 ];
 const CONTOURS=['contourCheeks','contourJaw','contourNose'];
 const LINERS=['eyeliner','pencil'];
 const EYE_PRODUCTS=['eyeshadow','eyeLight',...LINERS,'mascara'];
-const LINE_CONTROLS={x:'Lunghezza',y:'Distanza',size:'Spessore'};
+const LINE_CONTROLS={x:'Length',y:'Spacing',size:'Thickness'};
 
-const SHAPE_CONTROLS={x:'Orizzontale',y:'Verticale',size:'Estensione',soft:'Sfumatura'};
-const LIP_CONTROLS={coverage:'Coprenza',edge:'Bordo',finish:'Finitura'};
-const BROW_CONTROLS={fill:'Riempimento',definition:'Definizione',thickness:'Spessore',soft:'Sfumatura',gradient:'Gradiente'};
-const BASE_CONTROLS={coverage:'Coprenza',evenness:'Uniformità',finish:'Finitura'};
-const FRECKLE_CONTROLS={density:'Densità',radius:'Dimensione',spread:'Estensione',balance:'Naso / Guance',soft:'Sfumatura'};
-const MASCARA_CONTROLS={length:'Lunghezza',density:'Densità',thickness:'Spessore',curl:'Curvatura',lower:'Ciglia inferiori'};
+const SHAPE_CONTROLS={x:'Horizontal',y:'Vertical',size:'Spread',soft:'Feather'};
+const LIP_CONTROLS={coverage:'Coverage',edge:'Edge',finish:'Finish'};
+const BROW_CONTROLS={fill:'Fill',definition:'Definition',thickness:'Thickness',soft:'Feather',gradient:'Gradient'};
+const BASE_CONTROLS={coverage:'Coverage',evenness:'Evenness',finish:'Finish'};
+const FRECKLE_CONTROLS={density:'Density',radius:'Size',spread:'Spread',balance:'Nose / Cheeks',soft:'Feather'};
+const MASCARA_CONTROLS={length:'Length',density:'Density',thickness:'Thickness',curl:'Curl',lower:'Lower lashes'};
 const SPECIAL_CONTROLS={mascara:MASCARA_CONTROLS,freckles:FRECKLE_CONTROLS,base:BASE_CONTROLS,brows:BROW_CONTROLS,lips:LIP_CONTROLS};
 const PRODUCTS=MAKEUP_ZONES.slice(9).map(([key])=>key).filter(key=>!SPECIAL_CONTROLS[key]);
 const ZONE_CONTROLS={...MASCARA_CONTROLS,...BROW_CONTROLS,...FRECKLE_CONTROLS,...SHAPE_CONTROLS,...BASE_CONTROLS,...LIP_CONTROLS};
@@ -85,11 +85,11 @@ function portableMakeup(source){
 }
 
 function readMakeupPreset(text){
-  const invalid=new Error('Preset trucco non valido.');
+  const invalid=new Error('Invalid makeup preset.');
   let data;
   try{ data=JSON.parse(text); }catch{ throw invalid; }
   if(data?.format!=='HairMask.Makeup') throw invalid;
-  if(data.version!==1) throw new Error('Versione del preset non supportata.');
+  if(data.version!==1) throw new Error('Unsupported preset version.');
   const raw=data.makeup;
   if(!raw || !Number.isFinite(raw.total) || raw.total<0 || raw.total>100) throw invalid;
   const settings=portableMakeup(raw);
@@ -107,7 +107,7 @@ function readMakeupPreset(text){
 }
 
 async function saveMakeupPreset(){
-  if(!img){ setErr('Apri prima una foto.'); return; }
+  if(!img){ setErr('Open a photo first.'); return; }
   const data={format:'HairMask.Makeup',version:1,makeup:portableMakeup(makeup)};
   const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
   const name=baseName+'.hmlook';
@@ -115,7 +115,7 @@ async function saveMakeupPreset(){
   try{
     if(window.showSaveFilePicker){
       const handle=await window.showSaveFilePicker({suggestedName:name,
-        types:[{description:'Preset trucco HairMask',accept:{'application/json':['.hmlook']}}]});
+        types:[{description:'HairMask makeup preset',accept:{'application/json':['.hmlook']}}]});
       const stream=await handle.createWritable();
       await stream.write(blob); await stream.close();
     }else{
@@ -124,19 +124,19 @@ async function saveMakeupPreset(){
       setTimeout(()=>URL.revokeObjectURL(link.href),5000);
     }
   }catch(e){
-    if(e.name!=='AbortError') setErr('Salvataggio del preset non riuscito.');
+    if(e.name!=='AbortError') setErr('Could not save the preset.');
   }
 }
 
 async function openMakeupPreset(f){
   const target=img;
-  if(!target){ setErr('Apri prima una foto.'); return; }
+  if(!target){ setErr('Open a photo first.'); return; }
   let settings;
   try{
-    if(f.size>65536) throw new Error('Preset trucco troppo grande.');
+    if(f.size>65536) throw new Error('Makeup preset is too large.');
     settings=readMakeupPreset(await f.text());
   }catch(e){
-    if(img===target) setErr(e.message||'Lettura del preset non riuscita.');
+    if(img===target) setErr(e.message||'Could not read the preset.');
     return;
   }
   if(img!==target) return;
@@ -161,8 +161,8 @@ function syncMakeup(){
   setCursor();
   $('matchSkin').classList.toggle('hide',makeupZone!=='base');
   $('shape_finish').parentElement.title=makeupZone==='base'
-    ? 'Opaca / Luminosa · Doppio clic per azzerare'
-    : 'Opaca / Lucida · Doppio clic per azzerare';
+    ? 'Matte / Dewy · Double-click to reset'
+    : 'Matte / Glossy · Double-click to reset';
   $('browPalette').classList.toggle('hide',makeupZone!=='brows');
   for(const button of $('browPalette').children)
     button.setAttribute('aria-pressed',zone.hex.toLowerCase()===button.value);
@@ -193,15 +193,15 @@ function initMakeupControls(){
   const contourGroup=document.createElement('optgroup');
   contourGroup.label='Contouring';
   const eyes=document.createElement('optgroup');
-  eyes.label='Occhi';
+  eyes.label='Eyes';
   for(const [key,name] of MAKEUP_ZONES.slice(9)){
     const group=EYE_PRODUCTS.includes(key)?eyes:CONTOURS.includes(key)?contourGroup:select;
     group.append(new Option(name,key));
   }
   select.append(contourGroup,eyes);
   for(const [key,name] of MAKEUP_ZONES.slice(0,9)) select.add(new Option(name,key));
-  for(const [name,hex] of [['Biondo scuro','#977954'],['Cenere','#786b60'],['Ramato','#854832'],
-                           ['Castano','#523931'],['Bruno','#342520'],['Nero morbido','#231f20']]){
+  for(const [name,hex] of [['Dark blonde','#977954'],['Ash','#786b60'],['Auburn','#854832'],
+                           ['Brown','#523931'],['Dark brown','#342520'],['Soft black','#231f20']]){
     const button=document.createElement('button');
     button.title=name; button.setAttribute('aria-label',name);
     button.style.background=button.value=hex;
@@ -217,7 +217,7 @@ function initMakeupControls(){
     row.firstChild.textContent=name;
     const el=row.querySelector('input');
     el.id='shape_'+field; el.min=controlMin(field);
-    if(field==='edge') row.title='Sfumato / Definito · Doppio clic per azzerare';
+    if(field==='edge') row.title='Soft / Defined · Double-click to reset';
     $('makeupTotal').parentElement.before(row);
     bindSlider(el,n=>{ makeup[makeupZone][field]=n; makeupBypass=false; syncMakeup(); });
   }
@@ -234,7 +234,7 @@ function initMakeupControls(){
   $('matchSkin').onclick=()=>{
     $('matchSkin').blur();
     const hex=skinStats();
-    if(!hex){ setErr('Pelle insufficiente per campionare il colore.'); return; }
+    if(!hex){ setErr('Not enough visible skin to sample color.'); return; }
     setErr(faceErr||skinErr||'');
     const before=editState();
     makeup.base.hex=hex; makeupBypass=false;

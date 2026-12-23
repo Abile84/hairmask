@@ -1,3 +1,5 @@
+Guida italiana di riferimento. Per i nomi dei comandi in inglese e i link ai modelli, vedi README.md.
+
 HairMask - installazione su un altro PC
 =======================================
 
@@ -33,19 +35,6 @@ Maschera capelli - analisi multipla (M2, in prova)
   ViTMatte rifinisce il risultato sulla foto originale.
   Veloce mantiene M1. Entrambe le modalita' funzionano anche su CPU.
 
-  Per confrontare M1 e M2 sulle foto numerate nella cartella test,
-  esegui dalla cartella del programma:
-    .venv\Scripts\python.exe tests\compare_masks.py
-  Apri test\m2\cuda\index.html (oppure test\m2\cpu\index.html).
-  Usa le frecce per cambiare foto. Clicca sul dettaglio per ingrandire
-  entrambe le viste 4 volte. Un altro clic ripristina la vista intera.
-  In Differenze vedi l'originale a sinistra. A destra il verde indica
-  dove la nuova maschera copre di più, il magenta dove copre di meno.
-  Porta Opacità al 100% per vedere meglio le variazioni più piccole.
-  La stessa vista è disponibile nel confronto tra Precisa e Ultra.
-  La variazione indica quanto cambia
-  la maschera, senza misurare la qualita' del risultato.
-
 Ultra - analisi del viso (M3, opzionale su GPU NVIDIA)
   Seleziona Ultra accanto a Precisa. Alla prima elaborazione il
   caricamento di SegFormer richiede qualche secondo. Il modello aiuta
@@ -63,10 +52,6 @@ Ultra - analisi del viso (M3, opzionale su GPU NVIDIA)
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup-m3.ps1
   Poi rilancia HairMask.bat. Le foto vengono elaborate in locale.
   Modello: https://huggingface.co/jonathandinu/face-parsing
-  Per confrontare Precisa e Ultra sulle foto numerate:
-    .venv\Scripts\python.exe tests\compare_masks.py --m3
-  Apri test\m3\cuda\index.html.
-
 Modelli (cartella "models")
   hair_segmenter.tflite, selfie_multiclass.tflite   capelli, pelle, persona
   face_landmarker.task                               viso e iridi (setup.bat lo scarica se manca)

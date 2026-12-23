@@ -6,10 +6,12 @@ __pycache__/
 # Modelli (grandi, si copiano a mano)
 models/
 
-# Foto personali e file di prova
+# Local photos, projects and exports
 test/
+*.hairmask
 original.png
 mask.png
 /mask-check.png
 *_mask.png
 *_edit.png
+/test.jpg

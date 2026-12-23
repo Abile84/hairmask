@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="it"><head><meta charset="utf-8"><title>HairMask</title>
+<html lang="en"><head><meta charset="utf-8"><title>HairMask</title>
 <link rel="icon" href="/favicon.ico">
 <style>
   *{box-sizing:border-box}
@@ -97,9 +97,35 @@
   .swatch input{height:25px;border:1px solid #555;border-radius:5px;background:#222;color:#eee}
   .swatch input[type=color]{flex:1;padding:1px 3px;cursor:pointer}
   .swatch input[type=text]{width:78px;text-align:center;font:13px monospace}
+  #bar{overflow-x:auto;scrollbar-width:thin}
+  #dev{overflow:hidden;text-overflow:ellipsis;min-width:0}
+  #bar .primary{flex:none}
+  @media(max-width:1720px){
+    #bar,#bar.hasPen{gap:4px;padding:0 6px}
+    #bar .sep{margin:0 2px}
+    #bar input[type=range]{width:60px}
+    #bar label{gap:4px}
+    #bar .val{min-width:38px}
+    #bar .primary{padding:0 8px}
+    #bar [data-p]{padding:0 6px}
+  }
+  @media(max-width:1440px){
+    #bar,#bar.hasPen{gap:3px;font-size:12px}
+    #bar button.ic{width:30px}
+    #bar .sep{display:none}
+    #bar input[type=range],#bar.hasPen input[type=range]{width:50px}
+    #dev:empty{display:none}
+  }
+  @media(max-width:1250px){
+    #bar button.ic{width:28px}
+    #bar .primary{padding:0 5px}
+    #dev,#info{display:none}
+    #save{margin-left:auto}
+  }
+  #help{overflow:auto}
 </style></head><body>
 <canvas id="cv"></canvas>
-<div id="drop" title="Apri immagine (Ctrl+O)">
+<div id="drop" title="Open image (Ctrl+O)">
   <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
 </div>
 <div id="splash" aria-hidden="true"><img src="/static/splash.png" alt="" width="1200" height="800" draggable="false"></div>
@@ -108,107 +134,107 @@
 <input id="presetFile" type="file" accept=".hmlook" hidden>
 
 <div id="bar">
-  <button class="ic" id="open" title="Apri (Ctrl+O)"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
-  <button class="ic" id="saveP" disabled title="Salva progetto (Ctrl+Alt+S)"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v12a1 1 0 01-1 1H6a1 1 0 01-1-1z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg></button>
+  <button class="ic" id="open" title="Open (Ctrl+O)"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
+  <button class="ic" id="saveP" disabled title="Save project (Ctrl+Alt+S)"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v12a1 1 0 01-1 1H6a1 1 0 01-1-1z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg></button>
   <span class="seg">
-    <button data-p="0" title="MediaPipe">Veloce</button><button data-p="1" class="sel" title="MediaPipe + ViTMatte">Precisa</button><button id="ultra" class="hide" data-p="2" title="Analisi multipla + SegFormer + ViTMatte">Ultra</button>
+    <button data-p="0" title="MediaPipe">Fast</button><button data-p="1" class="sel" title="MediaPipe + ViTMatte">Precise</button><button id="ultra" class="hide" data-p="2" title="Multi-view analysis + SegFormer + ViTMatte">Ultra</button>
   </span>
   <div class="sep"></div>
-  <button class="ic on" id="mAdd" title="Aggiungi (B)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg></button>
-  <button class="ic" id="mSub" title="Rimuovi (E) — Alt o tasto destro: inverti"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 12h8"/></svg></button>
-  <label title="Dimensione (Maiusc+rotellina, [ ])">Dim <input type="range" id="size" min="0" max="1000"><span class="val" id="sizeV"></span></label>
-  <label title="Durezza (Ctrl+rotellina, Maiusc+[ ])">Durezza <input type="range" id="hard" min="0" max="100"><span class="val" id="hardV"></span></label>
+  <button class="ic on" id="mAdd" title="Add (B)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg></button>
+  <button class="ic" id="mSub" title="Remove (E) — Alt or right-click to reverse"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 12h8"/></svg></button>
+  <label title="Size (Shift+wheel, [ ])">Size <input type="range" id="size" min="0" max="1000"><span class="val" id="sizeV"></span></label>
+  <label title="Hardness (Ctrl+wheel, Shift+[ ])">Hardness <input type="range" id="hard" min="0" max="100"><span class="val" id="hardV"></span></label>
   <span class="penControls seg">
-    <button class="ic" id="penSize" title="Pressione → dimensione"><svg viewBox="0 0 24 24"><circle cx="7" cy="16" r="2"/><circle cx="15" cy="9" r="6"/></svg></button>
-    <button class="ic" id="penOpacity" title="Pressione → opacità"><svg viewBox="0 0 24 24"><path d="M12 3Q5 11 5 14a7 7 0 0 0 14 0Q19 11 12 3Z"/><path d="M12 3v18a7 7 0 0 0 7-7Q19 11 12 3Z" fill="currentColor"/></svg></button>
+    <button class="ic" id="penSize" title="Pressure controls size"><svg viewBox="0 0 24 24"><circle cx="7" cy="16" r="2"/><circle cx="15" cy="9" r="6"/></svg></button>
+    <button class="ic" id="penOpacity" title="Pressure controls opacity"><svg viewBox="0 0 24 24"><path d="M12 3Q5 11 5 14a7 7 0 0 0 14 0Q19 11 12 3Z"/><path d="M12 3v18a7 7 0 0 0 7-7Q19 11 12 3Z" fill="currentColor"/></svg></button>
   </span>
   <div class="sep"></div>
   <span class="seg">
-    <button class="ic sel" id="vOver" title="Sovrapposta (M)"><svg viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></svg></button><button class="ic" id="vMask" title="Maschera (M)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg></button><button class="ic" id="vColor" title="Colore (C)"><svg viewBox="0 0 24 24"><path d="M12 3.5s6 6.4 6 10.5a6 6 0 01-12 0c0-4.1 6-10.5 6-10.5z"/></svg></button><button class="ic" id="vFace" title="Viso (V)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9 10h.01M15 10h.01M8.5 14.5c1.9 2 5.1 2 7 0"/></svg></button>
+    <button class="ic sel" id="vOver" title="Overlay (M)"><svg viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></svg></button><button class="ic" id="vMask" title="Mask (M)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg></button><button class="ic" id="vColor" title="Color (C)"><svg viewBox="0 0 24 24"><path d="M12 3.5s6 6.4 6 10.5a6 6 0 01-12 0c0-4.1 6-10.5 6-10.5z"/></svg></button><button class="ic" id="vFace" title="Face (V)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9 10h.01M15 10h.01M8.5 14.5c1.9 2 5.1 2 7 0"/></svg></button>
   </span>
-  <button class="ic" id="vSplit" title="Prima / dopo (Y) · tieni premuto \: originale"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M12 3v18"/><path d="M3.5 19L12 10.5V19z" fill="currentColor" stroke="none"/></svg></button>
-  <label title="Opacità sovrapposizione (1–9, 0)">Opacità <input type="range" id="opac" min="0" max="100"><span class="val" id="opacV"></span></label>
+  <button class="ic" id="vSplit" title="Before / after (Y) · hold \ for original"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M12 3v18"/><path d="M3.5 19L12 10.5V19z" fill="currentColor" stroke="none"/></svg></button>
+  <label title="Overlay opacity (1–9, 0)">Opacity <input type="range" id="opac" min="0" max="100"><span class="val" id="opacV"></span></label>
   <div class="sep"></div>
-  <button class="ic" id="undo" title="Annulla (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
-  <button class="ic" id="zOut" title="Zoom indietro (−, rotellina)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6"/></svg></button>
-  <button class="ic" id="zIn" title="Zoom avanti (+, rotellina)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6M10.5 7.5v6"/></svg></button>
+  <button class="ic" id="undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
+  <button class="ic" id="zOut" title="Zoom out (−, wheel)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6"/></svg></button>
+  <button class="ic" id="zIn" title="Zoom in (+, wheel)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6M10.5 7.5v6"/></svg></button>
   <button class="ic" id="z100" title="100% (Ctrl+1)"><svg viewBox="0 0 24 24"><path d="M6 8l2-1.5V17M11 12h.01M11 15h.01M15 8l2-1.5V17"/></svg></button>
-  <button class="ic" id="fit" title="Adatta (F) — Spazio+trascina o tasto centrale: sposta"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-  <button class="ic" id="helpB" title="Scorciatoie (F1)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 0c0 1.7-2.5 2-2.5 4M12 17h.01"/></svg></button>
+  <button class="ic" id="fit" title="Fit (F) — Space+drag or middle button to pan"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button class="ic" id="helpB" title="Shortcuts (F1)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 0c0 1.7-2.5 2-2.5 4M12 17h.01"/></svg></button>
   <span id="err"></span>
   <span id="info"></span>
-  <span id="dev" title="Caricamento modelli"><span class="mini"></span></span>
-  <button id="save" class="primary" disabled title="Ctrl+S">Salva maschera</button>
-  <button id="saveC" class="primary" disabled title="Colore e viso (Ctrl+Maiusc+S)">Salva immagine</button>
+  <span id="dev" title="Loading models"><span class="mini"></span></span>
+  <button id="save" class="primary" disabled title="Ctrl+S">Save mask</button>
+  <button id="saveC" class="primary" disabled title="Color and face (Ctrl+Shift+S)">Save image</button>
 </div>
 
 <div id="fpanel"></div>
 <div id="cpanel">
-  <div class="frow"><span class="seg"><button data-ctab="hair" class="sel">Capelli</button><button data-ctab="skin">Pelle</button><button data-ctab="mouth">Bocca</button><button data-ctab="makeup" title="Trucco (T)">Trucco</button></span>
-    <button class="ic" id="twoTone" title="Due toni (radici e punte)" aria-label="Due toni" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 2C10 6 4 11 4 14a8 8 0 0 0 16 0c0-3-6-8-8-12Z"/><path fill="currentColor" d="M4 14a8 8 0 0 0 16 0Z"/></svg></button>
-    <button class="ic hide" id="skinShow" title="Mostra area (A)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+  <div class="frow"><span class="seg"><button data-ctab="hair" class="sel">Hair</button><button data-ctab="skin">Skin</button><button data-ctab="mouth">Mouth</button><button data-ctab="makeup" title="Makeup (T)">Makeup</button></span>
+    <button class="ic" id="twoTone" title="Two tones (roots and ends)" aria-label="Two tones" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 2C10 6 4 11 4 14a8 8 0 0 0 16 0c0-3-6-8-8-12Z"/><path fill="currentColor" d="M4 14a8 8 0 0 0 16 0Z"/></svg></button>
+    <button class="ic hide" id="skinShow" title="Show area (A)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <div id="chair">
     <div id="roots"></div>
     <div id="tips" class="hide">
     <div id="ends"></div>
-    <label class="fctl" title="Doppio clic: 0">Passaggio <input type="range" id="transition" min="0" max="100"><span class="val"></span></label>
-    <label class="fctl" title="Doppio clic: 0">Sfumatura <input type="range" id="feather" min="0" max="100"><span class="val"></span></label>
+    <label class="fctl" title="Double-click to reset">Transition <input type="range" id="transition" min="0" max="100"><span class="val"></span></label>
+    <label class="fctl" title="Double-click to reset">Feather <input type="range" id="feather" min="0" max="100"><span class="val"></span></label>
   </div>
   </div>
   <div id="cskin" class="hide"></div>
   <div id="cmouth" class="hide"></div>
   <div id="cmakeup" class="hide">
     <div class="frow">
-      <select id="makeupZone" aria-label="Zona del trucco"></select>
-      <button class="ic" id="presetOpen" title="Applica preset trucco (I)" aria-label="Applica preset trucco"><svg viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v3M3 19h15l4-8H7z"/></svg></button>
-      <button class="ic" id="presetSave" title="Salva preset trucco (O)" aria-label="Salva preset trucco"><svg viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-8h9v8"/></svg></button>
-      <button class="ic" id="makeupShow" title="Mostra area (A)"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
-      <button class="ic" id="makeupBypass" title="Confronta senza trucco"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg></button>
-      <button class="ic" id="makeupReset" title="Azzera tutto il trucco"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 8-8H6M6 1v6h6"/></svg></button>
+      <select id="makeupZone" aria-label="Makeup area"></select>
+      <button class="ic" id="presetOpen" title="Apply makeup preset (I)" aria-label="Apply makeup preset"><svg viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v3M3 19h15l4-8H7z"/></svg></button>
+      <button class="ic" id="presetSave" title="Save makeup preset (O)" aria-label="Save makeup preset"><svg viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-8h9v8"/></svg></button>
+      <button class="ic" id="makeupShow" title="Show area (A)"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button class="ic" id="makeupBypass" title="Compare without makeup"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg></button>
+      <button class="ic" id="makeupReset" title="Reset all makeup"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 8-8H6M6 1v6h6"/></svg></button>
     </div>
-    <div class="swatch"><label for="makeupPick">Pigmento</label><input type="color" id="makeupPick"><input type="text" id="makeupHex" aria-label="Colore HEX" maxlength="7" spellcheck="false">
-      <button class="ic hide" id="scatterFreckles" title="Cambia disposizione delle lentiggini"><svg viewBox="0 0 24 24"><path d="M3 6h3c6 0 6 12 12 12h3m-4-4 4 4-4 4M3 18h3c6 0 6-12 12-12h3m-4-4 4 4-4 4"/></svg></button>
-      <button class="ic hide" id="paintFreckles" title="Lentiggini manuali (clic per inserire, destro per rimuovere)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m4 15 12-12 5 5-12 12-6 1zM13 6l5 5"/></svg></button>
-      <button class="ic hide" id="matchSkin" title="Campiona il colore medio della pelle" aria-label="Campiona il colore medio della pelle"><svg viewBox="0 0 24 24"><path d="M14 6l3-3a3 3 0 0 1 4 4l-3 3M11 5l8 8M13 7 4 16l-1 5 5-1 9-9"/></svg></button>
+    <div class="swatch"><label for="makeupPick">Pigment</label><input type="color" id="makeupPick"><input type="text" id="makeupHex" aria-label="Color HEX" maxlength="7" spellcheck="false">
+      <button class="ic hide" id="scatterFreckles" title="Shuffle freckles"><svg viewBox="0 0 24 24"><path d="M3 6h3c6 0 6 12 12 12h3m-4-4 4 4-4 4M3 18h3c6 0 6-12 12-12h3m-4-4 4 4-4 4"/></svg></button>
+      <button class="ic hide" id="paintFreckles" title="Manual freckles (click to add, right-click to remove)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m4 15 12-12 5 5-12 12-6 1zM13 6l5 5"/></svg></button>
+      <button class="ic hide" id="matchSkin" title="Sample average skin color" aria-label="Sample average skin color"><svg viewBox="0 0 24 24"><path d="M14 6l3-3a3 3 0 0 1 4 4l-3 3M11 5l8 8M13 7 4 16l-1 5 5-1 9-9"/></svg></button>
     </div>
     <div id="browPalette" class="hide"></div>
-    <label class="fctl" title="Doppio clic: 0">Intensità zona<input type="range" id="makeupAmount" min="0" max="100"><span class="val"></span></label>
-    <label class="fctl" title="Doppio clic: 0">Trucco totale<input type="range" id="makeupTotal" min="0" max="100"><span class="val"></span></label>
+    <label class="fctl" title="Double-click to reset">Area intensity<input type="range" id="makeupAmount" min="0" max="100"><span class="val"></span></label>
+    <label class="fctl" title="Double-click to reset">Overall makeup<input type="range" id="makeupTotal" min="0" max="100"><span class="val"></span></label>
   </div>
 </div>
 
 <div id="help"><table>
-  <tr><td>Clic sinistro</td><td>Pennello</td></tr>
-  <tr><td>Clic destro / Alt</td><td>Pennello inverso</td></tr>
-  <tr><td>B / E / X</td><td>Aggiungi / Rimuovi / Scambia</td></tr>
-  <tr><td>Rotellina, + / −</td><td>Zoom</td></tr>
-  <tr><td>Maiusc + rotellina, [ ]</td><td>Dimensione</td></tr>
-  <tr><td>Ctrl + rotellina, Maiusc + [ ]</td><td>Durezza</td></tr>
+  <tr><td>Left-click</td><td>Brush</td></tr>
+  <tr><td>Right-click / Alt</td><td>Reverse brush</td></tr>
+  <tr><td>B / E / X</td><td>Add / Remove / Swap</td></tr>
+  <tr><td>Wheel, + / −</td><td>Zoom</td></tr>
+  <tr><td>Shift + wheel, [ ]</td><td>Size</td></tr>
+  <tr><td>Ctrl + wheel, Shift + [ ]</td><td>Hardness</td></tr>
   <tr><td>Ctrl+1</td><td>Zoom 100%</td></tr>
-  <tr><td>Spazio + trascina, tasto centrale</td><td>Sposta</td></tr>
-  <tr><td>F</td><td>Adatta</td></tr>
-  <tr><td>M</td><td>Sovrapposta / Maschera</td></tr>
-  <tr><td>C / V / T</td><td>Colore / Viso / Trucco</td></tr>
-  <tr><td>I / O in Trucco</td><td>Applica / salva preset</td></tr>
-  <tr><td>A</td><td>Mostra area di pelle, iridi o trucco</td></tr>
-  <tr><td>Y</td><td>Prima / dopo a tendina</td></tr>
-  <tr><td>\ tenuto premuto</td><td>Originale</td></tr>
-  <tr><td>Doppio clic su un cursore</td><td>Azzera</td></tr>
-  <tr><td>Iridi: maniglie blu / bianche</td><td>Bordo iride / pupilla</td></tr>
-  <tr><td>Trascina dentro iride / pupilla</td><td>Sposta</td></tr>
-  <tr><td>Maiusc + maniglia</td><td>Ellisse proporzionale</td></tr>
-  <tr><td>Pelle / Nei</td><td>Dim regola il diametro, clic destro rimuove</td></tr>
-  <tr><td>Colore / Pelle</td><td>Pennello pelle</td></tr>
-  <tr><td>H in Iridi</td><td>Maniglie / pennello iridi</td></tr>
-  <tr><td>D</td><td>Viso · Proteggi i lineamenti vicini</td></tr>
-  <tr><td>P / G / S</td><td>Viso · Libero · Spingi / Gonfia / Sgonfia</td></tr>
-  <tr><td>R / Maiusc+R</td><td>Volto casuale / varia l'attuale</td></tr>
-  <tr><td>Doppio clic dentro l'iride</td><td>Iride automatica</td></tr>
-  <tr><td>1–9, 0</td><td>Opacità 10–90%, 100%</td></tr>
-  <tr><td>Ctrl+Z</td><td>Annulla</td></tr>
-  <tr><td>Ctrl+O / Ctrl+S</td><td>Apri / Salva maschera</td></tr>
-  <tr><td>Ctrl+Maiusc+S</td><td>Salva immagine</td></tr>
-  <tr><td>Ctrl+Alt+S</td><td>Salva progetto</td></tr>
+  <tr><td>Space + drag, middle mouse button</td><td>Pan</td></tr>
+  <tr><td>F</td><td>Fit</td></tr>
+  <tr><td>M</td><td>Overlay / Mask</td></tr>
+  <tr><td>C / V / T</td><td>Color / Face / Makeup</td></tr>
+  <tr><td>I / O in Makeup</td><td>Apply / save preset</td></tr>
+  <tr><td>A</td><td>Show skin, iris or makeup area</td></tr>
+  <tr><td>Y</td><td>Before / after split</td></tr>
+  <tr><td>Hold \</td><td>Original</td></tr>
+  <tr><td>Double-click a slider</td><td>Reset</td></tr>
+  <tr><td>Irises · blue / white handles</td><td>Iris / pupil outline</td></tr>
+  <tr><td>Drag inside iris / pupil</td><td>Move</td></tr>
+  <tr><td>Shift + handle</td><td>Keep proportions</td></tr>
+  <tr><td>Skin / Beauty marks</td><td>Size sets diameter, right-click removes</td></tr>
+  <tr><td>Color / Skin</td><td>Skin brush</td></tr>
+  <tr><td>H in Irises</td><td>Iris handles / brush</td></tr>
+  <tr><td>D</td><td>Face · Protect nearby features</td></tr>
+  <tr><td>P / G / S</td><td>Face · Liquify · Push / Bloat / Pucker</td></tr>
+  <tr><td>R / Shift+R</td><td>Random face / vary current face</td></tr>
+  <tr><td>Double-click inside iris</td><td>Auto iris</td></tr>
+  <tr><td>1–9, 0</td><td>Opacity 10–90%, 100%</td></tr>
+  <tr><td>Ctrl+Z</td><td>Undo</td></tr>
+  <tr><td>Ctrl+O / Ctrl+S</td><td>Open / Save mask</td></tr>
+  <tr><td>Ctrl+Shift+S</td><td>Save image</td></tr>
+  <tr><td>Ctrl+Alt+S</td><td>Save project</td></tr>
 </table></div>
 
 <script src="/static/hair.js"></script>
@@ -706,7 +732,7 @@ function initColor(){
   if(!glC){
     glC=document.createElement('canvas');
     gl=glC.getContext('webgl',{preserveDrawingBuffer:true,antialias:false,premultipliedAlpha:false});
-    if(!gl){ colorErr='WebGL non disponibile: aggiorna il browser o il driver video.'; return; }
+    if(!gl){ colorErr='WebGL is unavailable. Update your browser or graphics driver.'; return; }
     const sh=(t,src)=>{ const o=gl.createShader(t); gl.shaderSource(o,src); gl.compileShader(o); if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
     const prog=(vs,fs,names)=>{ const pr=gl.createProgram();
       gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(pr);
@@ -732,7 +758,7 @@ function initColor(){
     fbo=gl.createFramebuffer();
   }
   const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  if(W>max || H>max){ colorErr=`Immagine oltre ${max} px per lato: colore e viso non sono disponibili.`; return; }
+  if(W>max || H>max){ colorErr=`Color and face tools require an image no larger than ${max} px per side.`; return; }
   glC.width=W; glC.height=H;
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,texImg);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
@@ -906,11 +932,11 @@ async function saveColor(){
   setBusy(true);
   try{
     const blob=await new Promise(r=>glC.toBlob(r,'image/png'));
-    if(!blob) throw new Error('Esportazione non riuscita: riprova.');
+    if(!blob) throw new Error('Export failed. Try again.');
     const url=URL.createObjectURL(blob);
     const l=document.createElement('a'); l.href=url; l.download=baseName+'_edit.png'; l.click();
     setTimeout(()=>URL.revokeObjectURL(url),5000);
-  }catch(e){ setErr(e.message||'Errore'); }
+  }catch(e){ setErr(e.message||'Error'); }
   finally{ warpOn=prev; colorDirty=true; setBusy(false); }
 }
 
@@ -920,12 +946,12 @@ async function saveColor(){
    d = distance between the iris centers. Side s = -1 image-left eye, +1 image-right. */
 let face=null, faceErr='';
 const FACE_DEF={
-  eyes:{label:'Occhi',side:true,ctl:[['eyeSize','Dimensione'],['eyeOpen','Apertura'],['eyeWidth','Larghezza'],['eyeInner','Dotto lacrim.'],['eyeOuter','Angolo esterno'],['eyeTilt','Inclinazione'],['eyeY','Altezza'],['eyeDist','Distanza'],['browY','Sopracciglia'],['browTilt','Arco sopracc.']]},
-  iris:{label:'Iridi',ctl:[['irisSize','Dimensione'],['irisHue','Tonalità',0,359],['irisAmt','Intensità',0,100]]},
-  nose:{label:'Naso',ctl:[['noseSize','Dimensione'],['noseWidth','Larghezza'],['noseY','Altezza'],['noseLen','Lunghezza'],['noseTip','Punta'],['noseBridge','Dorso'],['nostril','Narici']]},
-  mouth:{label:'Bocca',ctl:[['smile','Sorriso'],['mouthSize','Dimensione'],['mouthWidth','Larghezza'],['mouthH','Altezza labbra'],['lipUp','Labbro sup.'],['lipLow','Labbro inf.'],['mouthY','Posizione'],['philtrum','Filtro']]},
-  shape:{label:'Struttura',ctl:[['faceHeight','Altezza viso'],['faceScaleX','Larghezza viso'],['faceWidth','Lati del viso'],['temples','Tempie'],['jaw','Mascella'],['cheekbone','Zigomi'],['cheekY','Zigomi altezza'],['cheeks','Guance'],['chinY','Mento altezza'],['chinW','Mento larghezza'],['forehead','Fronte'],['faceSize','Viso intero']]},
-  free:{label:'Libero',ctl:[]},
+  eyes:{label:'Eyes',side:true,ctl:[['eyeSize','Size'],['eyeOpen','Opening'],['eyeWidth','Width'],['eyeInner','Inner corner'],['eyeOuter','Outer corner'],['eyeTilt','Tilt'],['eyeY','Height'],['eyeDist','Spacing'],['browY','Brows'],['browTilt','Brow arch']]},
+  iris:{label:'Irises',ctl:[['irisSize','Size'],['irisHue','Hue',0,359],['irisAmt','Intensity',0,100]]},
+  nose:{label:'Nose',ctl:[['noseSize','Size'],['noseWidth','Width'],['noseY','Height'],['noseLen','Length'],['noseTip','Tip'],['noseBridge','Bridge'],['nostril','Nostrils']]},
+  mouth:{label:'Mouth',ctl:[['smile','Smile'],['mouthSize','Size'],['mouthWidth','Width'],['mouthH','Lip height'],['lipUp','Upper lip'],['lipLow','Lower lip'],['mouthY','Position'],['philtrum','Philtrum']]},
+  shape:{label:'Shape',ctl:[['faceHeight','Face height'],['faceScaleX','Face width'],['faceWidth','Face sides'],['temples','Temples'],['jaw','Jaw'],['cheekbone','Cheekbones'],['cheekY','Cheek height'],['cheeks','Cheeks'],['chinY','Chin height'],['chinW','Chin width'],['forehead','Forehead'],['faceSize','Whole face']]},
+  free:{label:'Liquify',ctl:[]},
 };
 const SIDED=new Set(FACE_DEF.eyes.ctl.map(c=>c[0]));
 /* effect of each liquify slider at ±100: scale factor - 1, rotation in radians, move in units of
@@ -1392,16 +1418,16 @@ async function runFace(){
     if(!r.ok) throw new Error(await r.text());
     const j=await r.json();
     if(f!==file) return;
-    if(j.w!==W || j.h!==H) throw new Error('Punti del viso non allineati all\'immagine.');
+    if(j.w!==W || j.h!==H) throw new Error('Face landmarks do not match the image.');
     face=j.points; buildIris(); buildMouth(); bandsDirty=colorDirty=true;
-  }catch(e){ if(f===file) faceErr=e.message||'Errore'; }
+  }catch(e){ if(f===file) faceErr=e.message||'Error'; }
   if(f===file){ buildFacePanel(); buildSkin(); if((inMakeup()||view==='face'||(view==='color'&&cTab==='mouth'))&&faceErr) setErr(faceErr); if(view==='face'&&face) fitFace(); draw(); updButtons(); }
 }
 function sideKeys(k){ return !SIDED.has(k) ? [k] : fSide==='both' ? [k+'L',k+'R'] : [k+(fSide==='left'?'R':'L')]; }
 const freeTools={
-  push:['Spingi (P)','M3 12h18m-7-7 7 7-7 7'],
-  inflate:['Gonfia (G)','M4 10V4h6M4 4l6 6m10 4v6h-6m6 0-6-6M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6'],
-  deflate:['Sgonfia (S)','M4 4l6 6m-6 0h6V4m10 16-6-6m6 0h-6v6M20 4l-6 6m6 0h-6V4M4 20l6-6m-6 0h6v6']
+  push:['Push (P)','M3 12h18m-7-7 7 7-7 7'],
+  inflate:['Bloat (G)','M4 10V4h6M4 4l6 6m10 4v6h-6m6 0-6-6M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6'],
+  deflate:['Pucker (S)','M4 4l6 6m-6 0h6V4m10 16-6-6m6 0h-6v6M20 4l-6 6m6 0h-6V4M4 20l6-6m-6 0h6v6']
 };
 function selectFree(tool){
   if(stroke) endStroke();
@@ -1417,16 +1443,16 @@ function buildFacePanel(){
   const p=$('fpanel'), g=FACE_DEF[fTab];
   let h='<div class="frow"><span class="seg">'+Object.entries(FACE_DEF).map(([k,t])=>`<button data-tab="${k}" class="${k===fTab?'sel':''}">${t.label}</button>`).join('')+
     '</span><span style="display:flex;gap:3px">'+
-    (fTab==='free'?'':`<button class="ic${fv.protect?' on':''}" id="fProtect" title="Proteggi i lineamenti vicini (D)" aria-pressed="${fv.protect}"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6"/></svg></button>`)+
-    `<button class="ic" id="fRand" title="Volto casuale (R) · Maiusc: varia l'attuale"${face?'':' disabled'}><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" stroke-width="3"/></svg></button>`+
-    '<button class="ic" id="fReset" title="Azzera tutto"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></span></div>';
+    (fTab==='free'?'':`<button class="ic${fv.protect?' on':''}" id="fProtect" title="Protect nearby features (D)" aria-pressed="${fv.protect}"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6"/></svg></button>`)+
+    `<button class="ic" id="fRand" title="Random face (R) · Shift to vary current face"${face?'':' disabled'}><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" stroke-width="3"/></svg></button>`+
+    '<button class="ic" id="fReset" title="Reset all"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></span></div>';
   if(fTab==='free') h+='<div style="display:flex;gap:6px">'+Object.entries(freeTools).map(([k,[title,path]])=>
     `<button class="ic${freeTool===k?' on':''}" data-free="${k}" title="${title}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`).join('')+'</div>';
-  if(fTab==='iris') h+=`<div class="frow"><button class="ic${irisHandlesOn?' on':''}" id="fHandles" title="Maniglie / pennello iridi (H)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`;
-  if(g.side) h+='<div class="frow"><span class="seg">'+[['both','Entrambi'],['left','Sinistro'],['right','Destro']].map(([k,t])=>`<button data-side="${k}" class="${k===fSide?'sel':''}">${t}</button>`).join('')+'</span></div>';
+  if(fTab==='iris') h+=`<div class="frow"><button class="ic${irisHandlesOn?' on':''}" id="fHandles" title="Iris handles / brush (H)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`;
+  if(g.side) h+='<div class="frow"><span class="seg">'+[['both','Both'],['left','Left'],['right','Right']].map(([k,t])=>`<button data-side="${k}" class="${k===fSide?'sel':''}">${t}</button>`).join('')+'</span></div>';
   for(const [k,t,lo,hi] of g.ctl){
     const v=fv[sideKeys(k)[0]];
-    h+=`<label class="fctl" title="Doppio clic: 0">${t}<input type="range" data-k="${k}" min="${lo??-100}" max="${hi??100}" value="${v}"${k==='irisHue'?' id="ihue"':''}><span class="val">${v}${k==='irisHue'?'°':k==='irisAmt'?'%':''}</span></label>`;
+    h+=`<label class="fctl" title="Double-click to reset">${t}<input type="range" data-k="${k}" min="${lo??-100}" max="${hi??100}" value="${v}"${k==='irisHue'?' id="ihue"':''}><span class="val">${v}${k==='irisHue'?'°':k==='irisAmt'?'%':''}</span></label>`;
   }
   if(faceErr) h+=`<div class="ferr">${faceErr}</div>`;
   else if(!face) h+='<div class="ferr"><span class="mini"></span></div>';
@@ -1437,7 +1463,7 @@ function buildFacePanel(){
   if($('fHandles')) $('fHandles').onclick=toggleIrisHandles;
   if($('fProtect')) $('fProtect').onclick=toggleProtection;
   $('fRand').onclick=e=>{ randomFace(e.shiftKey); $('fRand')?.blur(); };
-  $('fReset').title=fTab==='free'?'Azzera liquify libero':'Azzera regolazioni viso e iridi';
+  $('fReset').title=fTab==='free'?'Reset liquify':'Reset face and iris adjustments';
   $('fReset').onclick=()=>{
     if(fTab==='free'){
       if(!fieldBox) return;
@@ -1453,7 +1479,7 @@ function buildFacePanel(){
 }
 function syncFreeControls(){
   const free=view==='face' && fTab==='free';
-  $('penOpacity').title=free?'Pressione → forza':'Pressione → opacità';
+  $('penOpacity').title=free?'Pressure controls strength':'Pressure controls opacity';
   $('mAdd').disabled=$('mSub').disabled=free;
 }
 function tintHue(){ const e=$('ihue'); if(!e) return; const [r,g,b]=hsv(fv.irisHue,0.9).map(c=>Math.round(c*255)); e.style.setProperty('--c',`rgb(${r},${g},${b})`); }
@@ -1461,7 +1487,7 @@ function tintHue(){ const e=$('ihue'); if(!e) return; const [r,g,b]=hsv(fv.irisH
 /* Mouth texture cropped to the lips. R = lip coverage, G = teeth, B = local highlights. */
 const LIPS=[61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146];
 const INNER_LIPS=[78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,191];
-const MOUTH_DEF=[['hue','Tonalità',0,359],['amount','Intensità',0,100],['gloss','Lucido',0,100],['teeth','Denti',0,100]];
+const MOUTH_DEF=[['hue','Hue',0,359],['amount','Intensity',0,100],['gloss','Gloss',0,100],['teeth','Teeth',0,100]];
 const emptyMouth=()=>({hue:0,amount:0,gloss:0,teeth:0});
 let mouth=emptyMouth(), mouthBox=null;
 function buildMouth(){
@@ -1518,8 +1544,8 @@ function buildMouth(){
    Mask from /skin (Selfie Multiclass body + face skin); eyes, brows and lips cut out with the
    face landmarks; hair taken out in the shader with the edited hair mask. */
 let skinBm=null, skinErr='', skinMean=[0.03,0.03], skinShow=false, cTab='hair';
-const SKIN_DEF=[['lum','Luminosità'],['temp','Temperatura'],['tint','Tinta'],['sat','Saturazione'],['red','Rossori'],['unif','Uniforma',0,100],['tan','Abbronzatura'],
-  ['smooth','Leviga',0,100],['detail','Dettaglio'],['circles','Occhiaie']];
+const SKIN_DEF=[['lum','Brightness'],['temp','Temperature'],['tint','Tint'],['sat','Saturation'],['red','Redness'],['unif','Even tone',0,100],['tan','Tan'],
+  ['smooth','Smooth',0,100],['detail','Detail'],['circles','Dark circles']];
 // Immutable point lists are shared by undo snapshots. Cache only the occupied patch.
 let texMoles, cachedMoles, moleBox, moleTool=false, savedBrushSize, savedBrushMode;
 function toggleMoles(){
@@ -1588,9 +1614,9 @@ async function runSkin(){
     if(!r.ok) throw new Error(await r.text());
     const bm=await createImageBitmap(await r.blob());
     if(f!==file) return;
-    if(bm.width!==W || bm.height!==H) throw new Error('Maschera della pelle non allineata all\'immagine.');
+    if(bm.width!==W || bm.height!==H) throw new Error('The skin mask does not match the image.');
     skinBm=bm; buildSkin();
-  }catch(e){ if(f===file){ skinErr=e.message||'Errore'; if(inMakeup()||(view==='color'&&cTab==='skin')) setErr(skinErr); } }
+  }catch(e){ if(f===file){ skinErr=e.message||'Error'; if(inMakeup()||(view==='color'&&cTab==='skin')) setErr(skinErr); } }
 }
 function buildSkin(){
   if(!skinBm || (!face && !faceErr)) return;
@@ -1673,17 +1699,17 @@ function setCTab(t){
 }
 function buildColorPanels(){
   buildColorPanel('cskin',SKIN_DEF,sk,'skReset',resetSkin);
-  $('skReset').insertAdjacentHTML('beforebegin',`<button class="ic${moleTool?' on':''}" id="moleTool" aria-pressed="${moleTool}" title="Nei (clic per inserire, destro per rimuovere)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="14" cy="10" r="2.5" fill="currentColor"/></svg></button>`);
+  $('skReset').insertAdjacentHTML('beforebegin',`<button class="ic${moleTool?' on':''}" id="moleTool" aria-pressed="${moleTool}" title="Beauty marks (click to add, right-click to remove)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="14" cy="10" r="2.5" fill="currentColor"/></svg></button>`);
   $('moleTool').onclick=toggleMoles;
   buildColorPanel('cmouth',MOUTH_DEF,mouth,'mouthReset',()=>Object.assign(mouth,emptyMouth()));
 }
 function buildColorPanel(id,defs,values,resetId,reset){
   const p=$(id);
-  p.innerHTML=defs.map(([k,t,lo,hi])=>`<label class="fctl" title="Doppio clic: 0">${t}<input type="range" data-sk="${k}"${k==='hue'?' id="mhue"':''} min="${lo??-100}" max="${hi??100}" value="${values[k]}"><span class="val">${values[k]}</span></label>`).join('')
-    +'<div class="frow" style="justify-content:flex-end"><button class="ic" id="'+resetId+'" title="Azzera"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></div>';
+  p.innerHTML=defs.map(([k,t,lo,hi])=>`<label class="fctl" title="Double-click to reset">${t}<input type="range" data-sk="${k}"${k==='hue'?' id="mhue"':''} min="${lo??-100}" max="${hi??100}" value="${values[k]}"><span class="val">${values[k]}</span></label>`).join('')
+    +'<div class="frow" style="justify-content:flex-end"><button class="ic" id="'+resetId+'" title="Reset"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></div>';
   p.querySelectorAll('input[data-sk]').forEach(el=>{
     const k=el.dataset.sk, v=el.nextElementSibling;
-    if(k==='red'||k==='circles') el.parentElement.title='Sinistra: accentua / Destra: attenua / Doppio clic: 0';
+    if(k==='red'||k==='circles') el.parentElement.title='Left to enhance, right to soften, double-click to reset';
     const update=()=>{
       v.textContent=values[k]+(k==='hue'?'°':id==='cmouth'?'%':'');
       if(k==='hue') el.style.setProperty('--c',`rgb(${hsv(values[k],0.9).map(c=>Math.round(c*255))})`);
@@ -2090,8 +2116,8 @@ $('vOver').onclick=()=>setView('over');
 $('vMask').onclick=()=>setView('mask');
 $('vColor').onclick=()=>setView('color');
 $('vFace').onclick=()=>setView('face');
-const hairControls=[['hue','Tonalità',0,359],['sat','Saturazione',0,100],
-  ['light','Luminosità',-100,100],['amt','Intensità',0,100]];
+const hairControls=[['hue','Hue',0,359],['sat','Saturation',0,100],
+  ['light','Brightness',-100,100],['amt','Intensity',0,100]];
 function syncHair(){
   $('twoTone').classList.toggle('on',tips.enabled);
   $('twoTone').setAttribute('aria-pressed',String(tips.enabled));
@@ -2141,27 +2167,27 @@ function syncChart(t,s,shade){
   levels.dataset.code=code;
 }
 function buildHairControls(id,s){
-  const label=s?'Colore 2':'Colore';
-  $(id).innerHTML=`<div class="frow"><span id="hairMode${s}" class="seg" role="group" aria-label="Motore ${s?'punte':'radici'}">
-    <button data-mode="free" title="Colorazione libera">Libera</button>
-    <button data-mode="adaptive" title="Adatta il colore alla luce dei capelli">Adattiva</button>
-    <button data-mode="professional" title="Cartella colori professionale">Professionale</button>
+  const label=s?'Color 2':'Color';
+  $(id).innerHTML=`<div class="frow"><span id="hairMode${s}" class="seg" role="group" aria-label="Mode ${s?'ends':'roots'}">
+    <button data-mode="free" title="Free color">Free</button>
+    <button data-mode="adaptive" title="Match color to hair lighting">Adaptive</button>
+    <button data-mode="professional" title="Professional shade chart">Professional</button>
     </span></div>
     <div id="chart${s}" class="hide">
-      <div class="frow"><span>Tono</span><strong id="shadeName${s}"></strong></div>
-      <div class="hairChart" id="levels${s}" role="group" aria-label="Altezza di tono ${s?'punte':'radici'}">
+      <div class="frow"><span>Level</span><strong id="shadeName${s}"></strong></div>
+      <div class="hairChart" id="levels${s}" role="group" aria-label="Shade level ${s?'ends':'roots'}">
         ${HAIR_CHART.map(c=>`<button data-level="${c.level}"><span style="background:#0009;width:100%"></span></button>`).join('')}
       </div>
       <div class="frow">
-        ${[['primary','Primario'],['secondary','Secondario']].map(([key,name])=>`
-          <select class="hairReflex" id="${key+s}" title="Riflesso ${name.toLowerCase()}" aria-label="Riflesso ${name.toLowerCase()} ${s?'punte':'radici'}">
+        ${[['primary','Primary'],['secondary','Secondary']].map(([key,name])=>`
+          <select class="hairReflex" id="${key+s}" title="${name} tone" aria-label="${name} tone ${s?'ends':'roots'}">
             ${HAIR_REFLEXES.map(([tone],i)=>`<option value="${i}">${name} · ${tone}</option>`).join('')}
           </select>`).join('')}
       </div>
     </div><div class="swatch"><label for="pick${s}">${label}</label>
-    <input type="color" id="pick${s}" title="Scegli colore">
+    <input type="color" id="pick${s}" title="Choose color">
     <input type="text" id="hex${s}" aria-label="${label} HEX" title="HEX" maxlength="7" spellcheck="false"></div>`
-    +hairControls.concat(HAIR_FINISH).map(([k,name,min=-100,max=100])=>`<label class="fctl" title="Doppio clic: 0">${name}${s?' 2':''}
+    +hairControls.concat(HAIR_FINISH).map(([k,name,min=-100,max=100])=>`<label class="fctl" title="Double-click to reset">${name}${s?' 2':''}
       <input type="range" id="${k+s}" min="${min}" max="${max}"><span class="val"></span></label>`).join('');
   for(const button of $(id).querySelectorAll('button[data-mode],button[data-level]')){
     button.onclick=()=>{
@@ -2246,7 +2272,7 @@ function selectPrecision(value){
 document.querySelectorAll('.seg button[data-p]').forEach(b=>b.onclick=()=>{
   if(busy) return;
   if(+b.dataset.p===precise && layers.hair) return;
-  if(dirty && !confirm('Le modifiche alla maschera andranno perse.')) return;
+  if(dirty && !confirm('Discard mask changes?')) return;
   const previous=precise;
   selectPrecision(+b.dataset.p);
   runModel(previous);
@@ -2260,7 +2286,7 @@ addEventListener('keydown',e=>{
   if(e.key==='Escape'){ $('help').classList.remove('on'); return; }
   if((e.ctrlKey||e.metaKey) && e.altKey && k==='s'){ e.preventDefault(); if(!$('saveP').disabled) saveProject(); return; }
   if(e.key==='\\' || e.code==='Backquote'){ e.preventDefault(); if(!showOrig && img){ showOrig=true; colorDirty=true; draw(); } return; }
-  if((e.ctrlKey||e.metaKey) && !e.altKey){  // AltGr = Ctrl+Alt: lascia passare [ ] sulla tastiera italiana
+  if((e.ctrlKey||e.metaKey) && !e.altKey){  // AltGr = Ctrl+Alt: allow [ ] on Italian keyboards
     if(k==='z'){ e.preventDefault(); doUndo(); }
     else if(k==='s'){ e.preventDefault(); if(e.shiftKey){ if(!$('saveC').disabled) saveColor(); } else if(!$('save').disabled) save(); }
     else if(k==='o'){ e.preventDefault(); $('file').click(); }
@@ -2311,7 +2337,7 @@ addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) openAny(f); 
 $('file').onchange=()=>{ const f=$('file').files[0]; $('file').value=''; if(f) openAny(f); };
 addEventListener('beforeunload',e=>{ if(dirty||edited){ e.preventDefault(); e.returnValue=''; } });
 
-function confirmLoss(){ return !(dirty||edited) || confirm('Le modifiche andranno perse.'); }
+function confirmLoss(){ return !(dirty||edited) || confirm('Discard unsaved changes?'); }
 let starting=true, pendingFile=null;
 function openAny(f){
   if(starting){ pendingFile=f; return; }
@@ -2326,8 +2352,8 @@ async function openFile(f,proj=null){
   setErr('');
   let bm;
   try{ bm=await createImageBitmap(f,{imageOrientation:'from-image'}); }
-  catch{ setErr(proj?'Foto del progetto non leggibile.':'Formato non leggibile dal browser: usa JPG, PNG o WebP.'); return; }
-  if(proj && (bm.width!==proj.meta.w || bm.height!==proj.meta.h)){ setErr('Progetto danneggiato: dimensioni della foto diverse.'); return; }
+  catch{ setErr(proj?'Cannot read the project photo.':'Unsupported image format. Use JPG, PNG or WebP.'); return; }
+  if(proj && (bm.width!==proj.meta.w || bm.height!==proj.meta.h)){ setErr('The photo dimensions do not match the project.'); return; }
   file=f; baseName=f.name.replace(/\.[^.]+$/,''); preFaceView=null; projHandle=null;
   img=bm; W=bm.width; H=bm.height;
   layers={}; irisFix=null; skinBm=null; stroke=irisDrag=lastCentre=null; job++;
@@ -2378,14 +2404,14 @@ async function runModel(previous=precise){
   }catch(e){
     if(id===job){
       if(layers.hair) selectPrecision(previous);
-      setErr(e.message||'Errore');
+      setErr(e.message||'Error');
     }
   }
   finally{ if(id===job) setBusy(false); }
 }
 
 function applyMask(bm){  // grayscale mask bitmap -> alpha channel of a white layer
-  if(bm.width!==W || bm.height!==H) throw new Error(`Maschera ${bm.width} × ${bm.height} diversa dall'immagine ${W} × ${H}.`);
+  if(bm.width!==W || bm.height!==H) throw new Error(`Mask size ${bm.width} × ${bm.height} does not match image size ${W} × ${H}.`);
   const c=document.createElement('canvas'); c.width=W; c.height=H;
   const g=c.getContext('2d',{willReadFrequently:true});
   g.drawImage(bm,0,0);
@@ -2427,7 +2453,7 @@ function applySettings(m){
 }
 function pngBlob(c){
   return new Promise((resolve,reject)=>c.toBlob(blob=>{
-    if(blob) resolve(blob); else reject(new Error('Salvataggio maschera non riuscito.'));
+    if(blob) resolve(blob); else reject(new Error('Could not save the mask.'));
   },'image/png'));
 }
 async function saveProject(){
@@ -2468,29 +2494,29 @@ async function saveProject(){
     if(h){ const w=await h.createWritable(); await w.write(blob); await w.close(); projHandle=h; }
     else{ const url=URL.createObjectURL(blob), l=document.createElement('a'); l.href=url; l.download=baseName+'.hairmask'; l.click(); setTimeout(()=>URL.revokeObjectURL(url),5000); }
     dirty=edited=false;
-  }catch(e){ setErr(e.message||'Errore'); }
+  }catch(e){ setErr(e.message||'Error'); }
   finally{ setBusy(false); }
 }
 async function openProject(f){
   setErr('');
   try{
     const head=await f.slice(0,12).arrayBuffer();
-    if(head.byteLength<12 || new TextDecoder().decode(head.slice(0,8))!==PMAGIC) throw new Error('File di progetto non valido.');
+    if(head.byteLength<12 || new TextDecoder().decode(head.slice(0,8))!==PMAGIC) throw new Error('Invalid project file.');
     const n=new DataView(head).getUint32(8,true);
     const meta=JSON.parse(new TextDecoder().decode(await f.slice(12,12+n).arrayBuffer()));
-    if(meta.app!=='HairMask' || !(meta.v===1||meta.v===2)) throw new Error('Versione del progetto non supportata.');
+    if(meta.app!=='HairMask' || !(meta.v===1||meta.v===2)) throw new Error('Unsupported project version.');
     if(meta.v===1) meta.face.values=faceValuesV1(meta.face.values);   // wider slider ranges of v1
     let o=12+n; const part={};
     for(const [k,size] of meta.parts){ part[k]=f.slice(o,o+size); o+=size; }
-    if(o>f.size) throw new Error('Progetto incompleto: il file è troncato.');
+    if(o>f.size) throw new Error('Incomplete project file.');
     const proj={meta};
     if(part.field){
       const {x0,y0,x1,y1}=meta.field||{};
       if(![x0,y0,x1,y1].every(Number.isInteger) || x0<0 || y0<0 || x1<=x0 || y1<=y0 ||
          x1>Math.ceil(meta.w/2) || y1>Math.ceil(meta.h/2) || part.field.size!==8*(x1-x0)*(y1-y0))
-        throw new Error('Campo liquify non valido.');
+        throw new Error('Invalid liquify field.');
       const data=new Float32Array(await part.field.arrayBuffer());
-      if(!data.every(Number.isFinite)) throw new Error('Spostamenti liquify non validi.');
+      if(!data.every(Number.isFinite)) throw new Error('Invalid liquify offsets.');
       proj.field={x0,y0,x1,y1,data};
     }
     for(const key of ['mask','skinMask','irisFix']){
@@ -2499,12 +2525,12 @@ async function openProject(f){
       if(key==='irisFix'){
         const {x,y}=meta.irisFix||{};
         if(!meta.face?.points || !Number.isInteger(x) || !Number.isInteger(y) || x<0 || y<0 ||
-           x+bm.width>meta.w || y+bm.height>meta.h) throw new Error('Ritocchi delle iridi non validi.');
-      }else if(bm.width!==meta.w || bm.height!==meta.h) throw new Error('Dimensioni della maschera non valide.');
+           x+bm.width>meta.w || y+bm.height>meta.h) throw new Error('Invalid iris adjustments.');
+      }else if(bm.width!==meta.w || bm.height!==meta.h) throw new Error('Invalid mask dimensions.');
       proj[key]=bm;
     }
     await openFile(new File([part.image],meta.name,{type:meta.type}),proj);
-  }catch(e){ setErr(e.message||'File di progetto non valido.'); }
+  }catch(e){ setErr(e.message||'Invalid project file.'); }
 }
 
 async function save(){
@@ -2517,7 +2543,7 @@ async function save(){
     const l=document.createElement('a'); l.href=url; l.download=baseName+'_mask.png'; l.click();
     setTimeout(()=>URL.revokeObjectURL(url),5000);
     dirty=false;
-  }catch(e){ setErr(e.message||'Errore'); }
+  }catch(e){ setErr(e.message||'Error'); }
   finally{ setBusy(false); }
 }
 
@@ -2525,7 +2551,7 @@ async function save(){
 const splash=$('splash');
 const splashDelay=setTimeout(()=>splash.classList.add('visible'),300);
 fetch('/info').then(r=>{
-  if(!r.ok) throw new Error('Informazioni dispositivo non disponibili.');
+  if(!r.ok) throw new Error('Device information unavailable.');
   return r.json();
 }).then(c=>{
   $('ultra').classList.toggle('hide',!c.ultra);

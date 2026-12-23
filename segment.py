@@ -329,7 +329,7 @@ def _parse_face(rgb):
         logits = model(pixel_values=x).logits.float()
         scores = logits.softmax(dim=1)[0].cpu().numpy()
     if not np.isfinite(scores).all():
-        raise RuntimeError("Punteggi del modello facciale non validi")
+        raise RuntimeError("Invalid face model scores")
     return scores, model.config.label2id
 
 
@@ -752,7 +752,7 @@ def load_rgb(data: bytes) -> np.ndarray:
         im = Image.open(io.BytesIO(data))
         im = ImageOps.exif_transpose(im)
     except Exception as e:
-        raise ValueError("Immagine non valida") from e
+        raise ValueError("Invalid image") from e
     return np.array(im.convert("RGB"))
 
 

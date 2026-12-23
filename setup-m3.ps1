@@ -14,10 +14,10 @@ foreach ($file in $hashes.Keys) {
     if ((Test-Path -LiteralPath $path) -and (Get-FileHash -LiteralPath $path).Hash -eq $hashes[$file]) { continue }
     Write-Host "Download $file"
     curl.exe --fail --location --silent --show-error --retry 2 --output "$path.part" "$source/$file"
-    if ($LASTEXITCODE -ne 0) { throw "Download fallito per $file" }
+    if ($LASTEXITCODE -ne 0) { throw "Download failed for $file" }
     if ((Get-FileHash -LiteralPath "$path.part").Hash -ne $hashes[$file]) {
-        throw 'Verifica SHA256 del modello fallita'
+        throw 'Model SHA256 verification failed'
     }
     Move-Item -LiteralPath "$path.part" -Destination $path -Force
 }
-Write-Host 'SegFormer installato. Riavvia HairMask.'
+Write-Host 'SegFormer installed. Restart HairMask.'
