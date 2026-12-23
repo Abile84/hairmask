@@ -62,5 +62,7 @@ test('project import validates before replacing the current edit', async t => {
   assert.deepEqual(results.reopened, ['', '22', 32, '', 100]);
   assert.deepEqual(results.rejected, Array(9).fill(true));
   assert.equal(results.blocked, true);
+  // Face detection finishes independently of project import.
+  await page.waitForFunction(() => faceErr !== '');
   assert.equal(await page.locator('#fpanel .ferr').textContent(), '<b>No face</b>');
 });
