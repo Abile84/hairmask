@@ -36,6 +36,8 @@ Maschera capelli - analisi multipla (M2, in prova)
   Veloce mantiene M1. Entrambe le modalita' funzionano anche su CPU.
 
 Ultra - analisi del viso (M3, opzionale su GPU NVIDIA)
+  Il modello di Ultra e' riservato alla ricerca e alla didattica non
+  commerciali. Per gli altri usi scegli Veloce o Precisa.
   Seleziona Ultra accanto a Precisa. Alla prima elaborazione il
   caricamento di SegFormer richiede qualche secondo. Il modello aiuta
   a distinguere pelle, orecchie, orecchini e occhiali dai capelli.
@@ -43,7 +45,7 @@ Ultra - analisi del viso (M3, opzionale su GPU NVIDIA)
   passaggio ha escluso. Quando trova una possibile ciocca, riesamina
   il dettaglio fino al sopracciglio usando la foto originale.
   Le mollette possono ancora richiedere un ritocco.
-  Salva il progetto prima di cambiare modalita' se hai dipinto a mano.
+  Ctrl+Z ripristina la maschera e la modalita' precedenti al ricalcolo.
   Su CPU restano Veloce e Precisa. I progetti Ultra conservano la
   maschera salvata e usano Precisa per eventuali nuovi calcoli.
 

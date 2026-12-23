@@ -45,6 +45,8 @@ Set these before launching HairMask. For example, run `$env:HAIRMASK_DEVICE='cpu
 <details>
 <summary>Optional Ultra mode for NVIDIA GPUs with CUDA</summary>
 
+**Ultra is restricted to non-commercial research and education.** The [face parsing model terms](https://huggingface.co/jonathandinu/face-parsing#license) apply. Use Fast or Precise for other purposes.
+
 Open PowerShell in the HairMask folder, run this command once, then restart HairMask.
 
 ```powershell
@@ -91,10 +93,23 @@ Hold **\** to see the original. Double-click a slider to reset it. Press **F1** 
 | Save image | Ctrl+Shift+S | A full-size PNG of the edited portrait |
 | Save mask | Ctrl+S | A grayscale PNG of the hair selection |
 
-To keep editing later, open the project with **Ctrl+O**. Save your project before switching mask modes, as recalculating the mask can discard brush edits.
+To keep editing later, open the project with **Ctrl+O**. Switching mask modes asks for confirmation if the mask was retouched. Press **Ctrl+Z** to restore the previous mask and mode.
 
 ## License
 
 Copyright © 2026 Abile84. The HairMask source code is licensed under the [GNU General Public License, version 3](LICENSE) (`GPL-3.0-only`).
 
-Third-party models and libraries have their own licenses. The sample portrait shown in the screenshots is excluded from the software license.
+Third-party libraries and models have their own licenses. Setup downloads the weights separately. The MediaPipe downloads match the SHA256 hashes in the linked LiteRT repositories.
+
+| Model and source | License or usage restrictions |
+| --- | --- |
+| [MediaPipe Hair Segmenter](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Hair) | Apache 2.0 |
+| [MediaPipe Selfie Multiclass](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass) | Apache 2.0 |
+| [MediaPipe Face Landmarker](https://huggingface.co/litert-community/MediaPipe-FaceLandmarker) | Apache 2.0 |
+| [ViTMatte Small](https://huggingface.co/hustvl/vitmatte-small-composition-1k) | Apache 2.0 |
+| [ViTMatte Base](https://huggingface.co/hustvl/vitmatte-base-composition-1k) | Apache 2.0 |
+| [SegFormer face parsing](https://huggingface.co/jonathandinu/face-parsing) (Ultra only) | Non-commercial research and education only |
+
+Precise uses MediaPipe and ViTMatte without the restricted parser. Selfie Multiclass lacks the separate accessory labels used by Ultra, so it cannot directly replace that parser.
+
+Abile84 generated the screenshot portrait locally with ComfyUI. The checkpoint is undocumented. The portrait is excluded from the software license and no separate reuse permission is granted here.
