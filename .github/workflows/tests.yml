@@ -19,6 +19,7 @@ jobs:
           $packages = Get-Content requirements.txt | Where-Object { $_ -match '^(mediapipe|opencv-contrib-python|numpy|pillow|Flask)==' }
           python -m pip install $packages
       - run: python tests/hair_mask.py
+      - run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/setup.ps1
   editor:
     runs-on: windows-latest
     steps:

@@ -17,3 +17,5 @@ mask.png
 /test.jpg
 
 node_modules/
+.venv-build-*/
+.venv-backup-*/
