@@ -18,6 +18,7 @@ from segment import config, face_landmarks, hair_mask, load_rgb, preload, skin_m
 
 PORT = int(os.environ.get("HAIRMASK_PORT", 5077))
 APP_ID = "HairMask"
+VERSION = Path(__file__).with_name("VERSION").read_text(encoding="ascii").strip()
 app = Flask(__name__)
 
 STATIC = Path(__file__).parent / "static"
@@ -35,7 +36,7 @@ def favicon():
 
 @app.get("/id")
 def ident():
-    return {"app": APP_ID, "pid": os.getpid()}
+    return {"app": APP_ID, "version": VERSION, "pid": os.getpid()}
 
 
 @app.post("/quit")
@@ -50,7 +51,7 @@ def quit_app():
 
 @app.get("/info")
 def info():
-    return {**config(), "ultra": ultra_available()}
+    return {**config(), "version": VERSION, "ultra": ultra_available()}
 
 
 @app.post("/mask")

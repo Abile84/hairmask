@@ -6,28 +6,46 @@ Try a new hair color, blend dark roots into lighter ends, or adjust makeup on a 
 
 ## Set up on Windows
 
-1. [Download HairMask](https://github.com/Abile84/hairmask/archive/refs/heads/main.zip) and unzip it. Open the folder containing **setup.bat**.
+1. [Download the latest HairMask.zip](https://github.com/Abile84/hairmask/releases/latest/download/HairMask.zip) and unzip it. Open the folder containing **setup.bat**.
 2. Install [Python 3.14 or 3.15](https://www.python.org/downloads/windows/). If the installer offers **Add Python to PATH**, select it.
-3. Copy the **models** folder from an existing HairMask installation, or use the downloads below. Put it next to **setup.bat**.
-4. Double-click **setup.bat**. Keep the window open until you see **Setup complete**. The first setup needs an internet connection and can download several gigabytes.
-5. Double-click **HairMask.bat** or the HairMask desktop shortcut. Keep the console window open while you edit.
+3. Update your NVIDIA driver if you have one. Close HairMask and double-click **setup.bat**. Keep the window open until **Setup complete** appears. Allow several GB of disk space and an internet connection.
+4. Double-click **HairMask.bat** or the HairMask desktop shortcut. Keep the console window open while you edit.
 
-### Get the models for a first installation
+Setup verifies the three MediaPipe models and ViTMatte Small in `models` with SHA256 and downloads missing or damaged files. It loads the models before activating the new environment. **Fast** and **Precise** work on CPU. After setup you can edit offline.
 
-The GitHub download contains the app code. Create a folder named `models` and a folder named `vitmatte-small` inside it. Save each download under the exact name shown below.
+Keep the installation on a local NTFS drive. The `.venv` junction points to the active `.venv-build-*` directory. Leave that directory in place. Setup keeps the previous environment as `.venv-backup-*` and an interrupted installation may leave an unused build directory. Run setup again if you move the app.
 
-| Download | Save as |
+### Recommended for NVIDIA GPUs
+
+With CUDA, HairMask prefers [ViTMatte Base](https://huggingface.co/hustvl/vitmatte-base-composition-1k) for finer edges. It uses Small if Base is missing or incomplete. Hover over the device label to see the active model and resolution.
+
+After setup, open PowerShell in the HairMask folder and run
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup-base.ps1
+```
+
+The script verifies the original configuration and PyTorch weights, converts them locally, and creates `models/vitmatte-base/config.json` and `models/vitmatte-base/model.safetensors`. Restart HairMask. You can remove the `models/base-source` download cache after conversion. Neither ViTMatte model needs `preprocessor_config.json`.
+
+<details>
+<summary>Environment variables</summary>
+
+Set these before launching HairMask. For example, run `$env:HAIRMASK_DEVICE='cpu'` then `.\HairMask.bat` in PowerShell.
+
+| Variable | Values and defaults |
 | --- | --- |
-| [Hair segmentation](https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite) | `models/hair_segmenter.tflite` |
-| [Selfie segmentation](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite) | `models/selfie_multiclass.tflite` |
-| [ViTMatte settings](https://huggingface.co/hustvl/vitmatte-small-composition-1k/resolve/main/config.json?download=true) | `models/vitmatte-small/config.json` |
-| [ViTMatte image settings](https://huggingface.co/hustvl/vitmatte-small-composition-1k/resolve/main/preprocessor_config.json?download=true) | `models/vitmatte-small/preprocessor_config.json` |
-| [ViTMatte Small](https://huggingface.co/hustvl/vitmatte-small-composition-1k/resolve/main/model.safetensors?download=true) | `models/vitmatte-small/model.safetensors` |
+| `HAIRMASK_DEVICE` | `cpu` or `cuda`. Automatically selects CUDA when available. |
+| `HAIRMASK_MATTE_MODEL` | `small` or `base`. Defaults to Small on CPU and Base on CUDA when installed. |
+| `HAIRMASK_MATTE_SIZE` | Long side of the hair crop in pixels. Defaults to 1024 on CPU. CUDA uses 1024, 1280, 1536 or 2048 depending on VRAM. Higher values use more memory. |
+| `HAIRMASK_PORT` | Local HTTP port, default 5077. |
+| `HAIRMASK_NO_BROWSER` | Any nonempty value suppresses browser launch. Open `http://127.0.0.1:5077/` manually with the selected port. |
 
-Setup downloads the face landmarks automatically. **Fast** and **Precise** work on CPU. If you have an NVIDIA GPU, update its driver before setup.
+</details>
 
 <details>
 <summary>Optional Ultra mode for NVIDIA GPUs with CUDA</summary>
+
+**Ultra is restricted to non-commercial research and education.** The [face parsing model terms](https://huggingface.co/jonathandinu/face-parsing#license) apply. Use Fast or Precise for other purposes.
 
 Open PowerShell in the HairMask folder, run this command once, then restart HairMask.
 
@@ -75,10 +93,27 @@ Hold **\** to see the original. Double-click a slider to reset it. Press **F1** 
 | Save image | Ctrl+Shift+S | A full-size PNG of the edited portrait |
 | Save mask | Ctrl+S | A grayscale PNG of the hair selection |
 
-To keep editing later, open the project with **Ctrl+O**. Save your project before switching mask modes, as recalculating the mask can discard brush edits.
+To keep editing later, open the project with **Ctrl+O**. Switching mask modes asks for confirmation if the mask was retouched. Press **Ctrl+Z** to restore the previous mask and mode.
+
+## Versions and support
+
+Press **F1** to find your version. See the [changelog](CHANGELOG.md) for fixes or [report a bug](https://github.com/Abile84/hairmask/issues/new?template=bug.yml). Avoid attaching projects with private photos.
 
 ## License
 
 Copyright © 2026 Abile84. The HairMask source code is licensed under the [GNU General Public License, version 3](LICENSE) (`GPL-3.0-only`).
 
-Third-party models and libraries have their own licenses. The sample portrait shown in the screenshots is excluded from the software license.
+Third-party libraries and models have their own licenses. Setup downloads the weights separately. The MediaPipe downloads match the SHA256 hashes in the linked LiteRT repositories.
+
+| Model and source | License or usage restrictions |
+| --- | --- |
+| [MediaPipe Hair Segmenter](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Hair) | Apache 2.0 |
+| [MediaPipe Selfie Multiclass](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass) | Apache 2.0 |
+| [MediaPipe Face Landmarker](https://huggingface.co/litert-community/MediaPipe-FaceLandmarker) | Apache 2.0 |
+| [ViTMatte Small](https://huggingface.co/hustvl/vitmatte-small-composition-1k) | Apache 2.0 |
+| [ViTMatte Base](https://huggingface.co/hustvl/vitmatte-base-composition-1k) | Apache 2.0 |
+| [SegFormer face parsing](https://huggingface.co/jonathandinu/face-parsing) (Ultra only) | Non-commercial research and education only |
+
+Precise uses MediaPipe and ViTMatte without the restricted parser. Selfie Multiclass lacks the separate accessory labels used by Ultra, so it cannot directly replace that parser.
+
+Abile84 generated the screenshot portrait locally with ComfyUI. The checkpoint is undocumented. The portrait is excluded from the software license and no separate reuse permission is granted here.

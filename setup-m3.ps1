@@ -1,3 +1,5 @@
+Write-Warning 'Ultra is restricted to non-commercial research and education. For other uses choose Fast or Precise.'
+Write-Host 'Model terms https://huggingface.co/jonathandinu/face-parsing#license'
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $revision = 'a99b26503a09c8cc0de4aad7057d39ac9224979e'

@@ -1,0 +1,31 @@
+name: Bug report
+description: Report a problem with HairMask
+body:
+  - type: input
+    id: version
+    attributes:
+      label: HairMask version
+      description: Press F1 or check the VERSION file if setup failed.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: GPU or CPU
+      description: Include the device name and VRAM if available.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mask mode
+      options: [Fast, Precise, Ultra, Other or setup]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps, expected result and actual result
+      description: Include any error messages. Projects contain the original photo, so avoid sharing sensitive files.
+    validations:
+      required: true

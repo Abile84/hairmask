@@ -1,0 +1,54 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  masks:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.14', '3.15']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install synthetic test dependencies
+        run: |
+          $packages = Get-Content requirements.txt | Where-Object { $_ -match '^(mediapipe|opencv-contrib-python|numpy|pillow|Flask)==' }
+          python -m pip install $packages
+      - run: python tests/hair_mask.py
+      - run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/setup.ps1
+  editor:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --ignore-scripts playwright@1.61.1
+      - run: npx playwright install chromium
+      - run: node --test tests/*.test.cjs
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [masks, editor]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Publish when VERSION changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD^ HEAD -- VERSION; then exit 0; fi
+          version=$(cat VERSION)
+          git archive --format=zip --prefix="HairMask-$version/" -o HairMask.zip HEAD
+          awk -v ver="$version" '/^## / {active=($2==ver); next} active {print}' CHANGELOG.md > notes.md
+          grep -q '[[:alnum:]]' notes.md
+          gh release create "v$version" HairMask.zip --title "HairMask v$version" --target "$GITHUB_SHA" --notes-file notes.md

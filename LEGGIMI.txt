@@ -36,6 +36,8 @@ Maschera capelli - analisi multipla (M2, in prova)
   Veloce mantiene M1. Entrambe le modalita' funzionano anche su CPU.
 
 Ultra - analisi del viso (M3, opzionale su GPU NVIDIA)
+  Il modello di Ultra e' riservato alla ricerca e alla didattica non
+  commerciali. Per gli altri usi scegli Veloce o Precisa.
   Seleziona Ultra accanto a Precisa. Alla prima elaborazione il
   caricamento di SegFormer richiede qualche secondo. Il modello aiuta
   a distinguere pelle, orecchie, orecchini e occhiali dai capelli.
@@ -43,7 +45,7 @@ Ultra - analisi del viso (M3, opzionale su GPU NVIDIA)
   passaggio ha escluso. Quando trova una possibile ciocca, riesamina
   il dettaglio fino al sopracciglio usando la foto originale.
   Le mollette possono ancora richiedere un ritocco.
-  Salva il progetto prima di cambiare modalita' se hai dipinto a mano.
+  Ctrl+Z ripristina la maschera e la modalita' precedenti al ricalcolo.
   Su CPU restano Veloce e Precisa. I progetti Ultra conservano la
   maschera salvata e usano Precisa per eventuali nuovi calcoli.
 
@@ -56,6 +58,10 @@ Modelli (cartella "models")
   hair_segmenter.tflite, selfie_multiclass.tflite   capelli, pelle, persona
   face_landmarker.task                               viso e iridi (setup.bat lo scarica se manca)
   vitmatte-base, vitmatte-small                      bordi dei capelli (base facoltativo)
+  setup.bat verifica e scarica i modelli obbligatori. Per Base su NVIDIA,
+  dopo il setup esegui da PowerShell nella cartella del programma
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup-base.ps1
+  Riavvia HairMask e passa il mouse sul dispositivo per verificare il modello.
 Dopo setup.bat non serve internet.
 
 Tavoletta grafica
