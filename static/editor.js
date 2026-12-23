@@ -2445,6 +2445,7 @@ fetch('/info').then(r=>{
   if(!r.ok) throw new Error('Device information unavailable.');
   return r.json();
 }).then(c=>{
+  if(c.version) $('appVersion').textContent='HairMask v'+c.version;
   $('ultra').classList.toggle('hide',!c.ultra);
   const d=$('dev'); d.textContent=c.device==='cuda'?c.name:'CPU'; d.classList.toggle('gpu',c.device==='cuda');
   d.title=`ViTMatte ${c.model} · ${c.size} px`;

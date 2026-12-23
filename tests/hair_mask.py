@@ -15,6 +15,15 @@ import segment
 
 
 class HairMaskTests(unittest.TestCase):
+    def test_version_endpoints(self):
+        import app
+        version = (ROOT / "VERSION").read_text().strip()
+        self.assertRegex(version, r"^\d+\.\d+\.\d+$")
+        client = app.app.test_client()
+        self.assertEqual(client.get("/id").json["version"], version)
+        with patch.object(app, "config", return_value={}), patch.object(app, "ultra_available", return_value=False):
+            self.assertEqual(client.get("/info").json["version"], version)
+
     def test_vitmatte_base_requires_both_files(self):
         with tempfile.TemporaryDirectory() as folder, \
                 patch.object(segment, "MODELS", Path(folder)), \

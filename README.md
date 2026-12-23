@@ -6,7 +6,7 @@ Try a new hair color, blend dark roots into lighter ends, or adjust makeup on a 
 
 ## Set up on Windows
 
-1. [Download HairMask](https://github.com/Abile84/hairmask/archive/refs/heads/main.zip) and unzip it. Open the folder containing **setup.bat**.
+1. [Download the latest HairMask.zip](https://github.com/Abile84/hairmask/releases/latest/download/HairMask.zip) and unzip it. Open the folder containing **setup.bat**.
 2. Install [Python 3.14 or 3.15](https://www.python.org/downloads/windows/). If the installer offers **Add Python to PATH**, select it.
 3. Update your NVIDIA driver if you have one. Close HairMask and double-click **setup.bat**. Keep the window open until **Setup complete** appears. Allow several GB of disk space and an internet connection.
 4. Double-click **HairMask.bat** or the HairMask desktop shortcut. Keep the console window open while you edit.
@@ -94,6 +94,10 @@ Hold **\** to see the original. Double-click a slider to reset it. Press **F1** 
 | Save mask | Ctrl+S | A grayscale PNG of the hair selection |
 
 To keep editing later, open the project with **Ctrl+O**. Switching mask modes asks for confirmation if the mask was retouched. Press **Ctrl+Z** to restore the previous mask and mode.
+
+## Versions and support
+
+Press **F1** to find your version. See the [changelog](CHANGELOG.md) for fixes or [report a bug](https://github.com/Abile84/hairmask/issues/new?template=bug.yml). Avoid attaching projects with private photos.
 
 ## License
 

@@ -1,4 +1,5 @@
 const path = require('node:path');
+const version = require('node:fs').readFileSync(path.join(__dirname, '../VERSION'),'utf8').trim();
 const { chromium } = require('playwright');
 
 exports.editor = async function editor(t) {
@@ -14,7 +15,7 @@ exports.editor = async function editor(t) {
       errors.push('Unexpected request to ' + url.origin);
       return route.abort();
     }
-    if (name === '/info') return route.fulfill({ json: {} });
+    if (name === '/info') return route.fulfill({ json: {version} });
     if (name === '/face') return route.fulfill({ status: 400, body: '<b>No face</b>' });
     if (['/skin','/mask'].includes(name)) return route.fulfill({ body: png, contentType: 'image/png' });
     if (name === '/gray') return route.fulfill({ body: png, contentType: 'image/png' });
@@ -22,6 +23,7 @@ exports.editor = async function editor(t) {
   });
   await page.goto('http://localhost/');
   await page.waitForFunction(() => typeof starting !== 'undefined' && !starting, null, { timeout: 5000 });
+  require('node:assert/strict').equal(await page.locator('#appVersion').textContent(), 'HairMask v'+version);
   const png = Buffer.from(await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 160;
