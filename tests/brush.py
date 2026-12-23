@@ -47,7 +47,7 @@ def test_page():
     if "--hair" in sys.argv:
         script, entry = "hair.js", "testHair"
     js = Path(__file__).with_name(script).read_text(encoding="utf8")
-    args = "1" if sample else ""
+    args = "1" if sample else "true" if "--ultra" in sys.argv and entry == "testBrush" else ""
     js += "\n" + entry + "(" + args + ").catch(e=>e.stack).then(body=>fetch('/result',{method:'POST',body}))"
     html = (ROOT / "static/index.html").read_text(encoding="utf8")
     return html.replace("</body>", "<script>" + js + "</script></body>")

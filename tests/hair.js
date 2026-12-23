@@ -56,5 +56,44 @@ async function testHair(){
     check(tone(61)>previous,'level progression '+level);
     previous=tone(61);
   }
+  const neutral=row({level:6});
+  const copper=row({primary:4}), intense=row({secondary:4});
+  check(neutral(61)>copper(61) && copper(61)>intense(61),'copper intensity');
+  check(intense(15)===255 && row({primary:0})(61)===neutral(61),'neutral and mask edge');
+  for(const shade of HAIR_CHART){
+    const base=shadeAnchors(shade,'0');
+    for(let i=1;i<HAIR_REFLEXES.length;i++){
+      const primary=shadeAnchors(shade,String(i)), secondary=shadeAnchors(shade,'1'+i);
+      const ash=shadeAnchors(shade,'1');
+      check(primary.every(([l],j)=>l===base[j][0]),'preserve lightness');
+      for(const k of [1,2])
+        check(Math.abs(secondary[1][k]-ash[1][k]-.5*(primary[1][k]-base[1][k]))<1e-8,'secondary weight');
+    }
+  }
+  const sparse=new Uint8Array(W*H);
+  sparse.fill(255,10*W,40*W);
+  const bounds=hairAxis({A:sparse},null,true);
+  sparse[W*H-1]=255;
+  check(hairAxis({A:sparse},null,true).every((v,i)=>v===bounds[i]),'ignore isolated alpha');
+  const modes=[{adaptive:false},{adaptive:true},{adaptive:true,professional:true}];
+  for(const a of modes) for(const b of modes){
+    roots={...defaultRoots,...a,level:2,amt:100,hue:225};
+    tips={...defaultTips,...b,level:9,amt2:100,enabled:true,feather:0,transition:100};
+    const dark=row()(61);
+    tips.transition=0;
+    const light=row()(61);
+    tips.feather=80; tips.transition=50;
+    const middle=row()(61);
+    check(dark<middle && middle<light,'mixed engines '+JSON.stringify([a,b]));
+    tips.enabled=false;
+    check(row()(61)===dark,'roots endpoint');
+  }
+  for(const profile of [[.02,.04,.08,.14,.26],[.55,.76,.88,.94,.98]]){
+    for(let level=1;level<=10;level++){
+      const lut=dyeCurve(profile,{professional:true,level},'');
+      for(let j=5;j<lut.length;j+=4) check(lut[j]>lut[j-4],'monotone LUT');
+      check((lut[25]-lut[21])/(1-lut[20])<2.201,'highlight rolloff');
+    }
+  }
   return 'PASS';
 }

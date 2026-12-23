@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HairMask · Confronto maschere</title>
+<style>
+body{background:#121316;color:#eee;font:15px system-ui;margin:0 auto;padding:18px;max-width:1280px}
+header,nav,figcaption{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:20px;margin:0 auto 0 0}
+nav{margin:18px 0;gap:6px}
+button,select{font:inherit;background:#272932;color:inherit;border:1px solid #444753;padding:6px 11px;border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{background:#accaff;color:#14243c}
+label{display:flex;gap:8px;align-items:center}
+main{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{margin:0;min-width:0}
+figcaption{justify-content:space-between;margin-bottom:8px}
+span{font-variant-numeric:tabular-nums;color:#afbdd3}
+section{position:relative;background:#08090b;height:calc(100vh - 180px);min-height:320px;overflow:hidden;cursor:zoom-in}
+img{position:absolute;width:100%;height:100%;object-fit:contain}
+.zoom section{cursor:zoom-out}
+.zoom img{transform-origin:var(--focus);transform:scale(4)}
+.overlay .mask{filter:url(#red);opacity:var(--opacity,.52)}
+.mono .photo,.original .mask{visibility:hidden}
+.delta,.legend,.changes .mask,.changes figcaption b{display:none}
+.changes .delta,.changes .legend{display:block}
+.delta{opacity:var(--opacity,.52)}
+.legend i{font-style:normal;color:#00ff6e}
+.legend em{font-style:normal;color:#ff52dc}
+small{display:block;color:#afbdd3;margin-top:8px}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<filter id="red" color-interpolation-filters="sRGB">
+<feColorMatrix values="0 0 0 0 1  0 0 0 0 .025  0 0 0 0 .2  1 0 0 0 0"/>
+</filter></svg>
+<header>
+<h1>HairMask · Confronto</h1>
+<select aria-label="Vista"><option value="overlay">Sovrapposizione</option><option value="changes">Differenze</option><option value="mono">Maschera</option><option value="original">Originale</option></select>
+<label>Opacità <input type="range" min="0" max="100" value="52"></label>
+</header>
+<nav aria-label="Fotografie"></nav>
+<main class="overlay"></main>
+<small></small>
+<script>
+const data=/*DATA*/;
+const latest=/*LATEST*/;
+const labels=['','M1 · Riferimento','M2 · Precisa','M3 · Ultra'];
+const nav=document.querySelector('nav'), main=document.querySelector('main');
+let current=0;
+for(const [i,row] of data.entries()){
+  const b=document.createElement('button');
+  b.textContent=row[0].split('.')[0];
+  b.onclick=()=>show(i);
+  nav.append(b);
+}
+function show(i){
+  main.classList.remove('zoom');
+  current=(i+data.length)%data.length;
+  const [name,t1,t2,diff]=data[current];
+  Array.from(nav.children).forEach((b,j)=>b.setAttribute('aria-pressed',j===current));
+  main.innerHTML=[t1,t2].map((t,j)=>`<figure>
+    <figcaption><b>${labels[latest-1+j]}</b>
+    <strong class="legend">${j?'M'+(latest-1)+' → M'+latest+' · <i>+ Aree aggiunte</i> · <em>− Aree rimosse</em>':'Originale'}</strong>
+    <span>${labels[latest-1+j].split(' ')[0]} · ${t.toLocaleString('it-IT')} s</span></figcaption>
+    <section><img class="photo" alt="Foto ${name}" src="../../${name}">
+    ${j?`<img class="delta" alt="Differenze di copertura" src="${name.split('.')[0]}-diff.png">`:''}
+    <img class="mask" alt="Maschera M${latest-1+j}" src="${name.split('.')[0]}-m${latest-1+j}.png"></section>
+    </figure>`).join('');
+  document.querySelector('small').textContent=name+' · Variazione assoluta rispetto alla copertura M'+(latest-1)+' '+diff.toLocaleString('it-IT')+'% · ← → cambia foto · Clic per zoom 4×';
+}
+main.onclick=e=>{
+  const pane=e.target.closest('section');
+  if(!pane) return;
+  const r=pane.getBoundingClientRect();
+  main.style.setProperty('--focus',((e.clientX-r.left)/r.width*100)+'% '+((e.clientY-r.top)/r.height*100)+'%');
+  main.classList.toggle('zoom');
+};
+document.querySelector('select').onchange=e=>{
+  main.classList.remove('overlay','mono','original','changes');
+  main.classList.add(e.target.value);
+};
+document.querySelector('input').oninput=e=>main.style.setProperty('--opacity',e.target.value/100);
+document.onkeydown=e=>{
+  if(e.target.matches('input,select')) return;
+  if(e.key==='ArrowRight') show(current+1);
+  if(e.key==='ArrowLeft') show(current-1);
+};
+show(0);
+</script>
+</html>

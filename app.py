@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 from flask import Flask, Response, request, send_file
 
-from segment import config, face_landmarks, hair_mask, load_rgb, preload, skin_mask
+from segment import config, face_landmarks, hair_mask, load_rgb, preload, skin_mask, ultra_available
 
 PORT = int(os.environ.get("HAIRMASK_PORT", 5077))
 APP_ID = "HairMask"
@@ -50,7 +50,7 @@ def quit_app():
 
 @app.get("/info")
 def info():
-    return config()
+    return {**config(), "ultra": ultra_available()}
 
 
 @app.post("/mask")
@@ -59,7 +59,16 @@ def mask():
         rgb = load_rgb(request.get_data())
     except ValueError as e:
         return str(e), 400
-    m = hair_mask(rgb, precise=request.args.get("precise", "1") == "1")
+    mode = request.args.get("precise", "1")
+    if mode == "2" and not ultra_available():
+        return "Ultra non disponibile. Seleziona Precisa.", 409
+    try:
+        m = hair_mask(rgb, precise=mode == "1", ultra=mode == "2")
+    except Exception:
+        if mode != "2":
+            raise
+        app.logger.exception("Ultra")
+        return "Elaborazione Ultra fallita. Riprova con Precisa.", 500
     ok, png = cv2.imencode(".png", m)
     h, w = m.shape[:2]
     return Response(png.tobytes(), mimetype="image/png", headers={"X-Size": f"{w} x {h}"})
