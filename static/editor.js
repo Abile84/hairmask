@@ -2072,8 +2072,9 @@ function zoomTo(ns){ if(!img) return; const [cw,ch]=cssSize(); zoomAt(cw/2,ch/2,
 $('zIn').onclick=()=>zoomCenter(1.25);
 $('zOut').onclick=()=>zoomCenter(1/1.25);
 $('z100').onclick=()=>zoomTo(1/dpr);
-$('helpB').onclick=()=>$('help').classList.toggle('on');
-$('help').onclick=()=>$('help').classList.remove('on');
+const helpDialog=$('help');
+$('helpB').onclick=()=>helpDialog.showModal();
+helpDialog.onclick=()=>helpDialog.close();
 $('open').onclick=()=>$('file').click();
 $('drop').onclick=()=>$('file').click();
 $('save').onclick=save;
@@ -2094,8 +2095,14 @@ document.querySelectorAll('#bar button, #bar input, #cpanel input[type=range]').
 
 addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
-  if(e.key==='F1'){ e.preventDefault(); $('help').classList.toggle('on'); return; }
-  if(e.key==='Escape'){ $('help').classList.remove('on'); return; }
+  if(e.key==='F1'){
+    e.preventDefault();
+    if(!e.repeat) helpDialog.open?helpDialog.close():helpDialog.showModal();
+    return;
+  }
+  if(helpDialog.open) return;
+  if(e.target.matches?.('select,input,textarea,[contenteditable]') && !e.ctrlKey && !e.metaKey) return;
+  if(e.key===' ' && e.target.closest?.('button,input,select')) return;
   if((e.ctrlKey||e.metaKey) && e.altKey && k==='s'){ e.preventDefault(); if(!$('saveP').disabled) saveProject(); return; }
   if(e.key==='\\' || e.code==='Backquote'){ e.preventDefault(); if(!showOrig && img){ showOrig=true; colorDirty=true; draw(); } return; }
   if((e.ctrlKey||e.metaKey) && !e.altKey){  // AltGr = Ctrl+Alt: allow [ ] on Italian keyboards
@@ -2136,7 +2143,7 @@ addEventListener('keydown',e=>{
   else if(/^Digit[0-9]$/.test(e.code)){ const n=+e.code[5]; setOpac(n===0?1:n/10); }
 });
 addEventListener('keyup',e=>{
-  if(e.key===' '){ e.preventDefault(); spaceDown=false; setCursor(); draw(); }
+  if(e.key===' ' && spaceDown){ e.preventDefault(); spaceDown=false; setCursor(); draw(); }
   if(e.key==='Alt'){ e.preventDefault(); if(ptr){ ptr.alt=false; draw(); } }
   if(e.key==='\\' || e.code==='Backquote'){ showOrig=false; draw(); }
 });
