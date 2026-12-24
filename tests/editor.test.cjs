@@ -17,3 +17,39 @@ for (const name of ['brush', 'makeup', 'hair']) {
     assert.deepEqual(errors, []);
   });
 }
+
+test('double click restores slider defaults',async t=>{
+  const {page,errors}=await editor(t);
+  assert.deepEqual(await page.evaluate(()=>{
+    fTab='iris'; buildFacePanel();
+    return ['makeupTotal','transition','feather','sat','hue','hue2','amt2','ihue'].map(id=>{
+      const el=$(id);
+      el.value=12; el.oninput(); el.ondblclick();
+      return +el.value;
+    });
+  }),[100,50,40,75,330,35,60,200]);
+  assert.deepEqual(errors,[]);
+});
+
+test('native Space, modal focus and menu shortcuts', async t=>{
+  const {page,errors}=await editor(t);
+  await page.focus('#helpB');
+  await page.keyboard.press('Space');
+  assert.equal(await page.getByRole('dialog').isVisible(),true);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'closeHelp');
+  await page.keyboard.press('m');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'helpB');
+  await page.keyboard.press('F1');
+  await page.keyboard.press('Space');
+  assert.equal(await page.getByRole('dialog').isVisible(),false);
+  assert.equal(await page.evaluate(()=>{
+    $('makeupZone').dispatchEvent(new KeyboardEvent('keydown',{key:'m',bubbles:true}));
+    return view;
+  }),'over');
+  await page.evaluate(()=>document.activeElement.blur());
+  await page.keyboard.down('Space');
+  assert.equal(await page.evaluate(()=>spaceDown),true);
+  await page.keyboard.up('Space');
+  assert.deepEqual(errors,[]);
+});

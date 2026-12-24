@@ -253,7 +253,7 @@ function initMakeupControls(){
     makeupBypass=false; syncMakeup(); touch();
   },()=>makeup[makeupZone].hex);
   bindSlider($('makeupAmount'),n=>{ makeup[makeupZone].amount=n; makeupBypass=false; syncMakeup(); });
-  bindSlider($('makeupTotal'),n=>{ makeup.total=n; makeupBypass=false; syncMakeup(); });
+  bindSlider($('makeupTotal'),n=>{ makeup.total=n; makeupBypass=false; syncMakeup(); },makeupSettings().total);
   syncMakeup();
 }
 

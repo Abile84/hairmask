@@ -26,7 +26,8 @@ let size=80, hard=60, mode='add', opac=0.5, view='over', precise=1;
 let busy=false, dirty=false, edited=false, undo=[], undoBytes=0, job=0, tModel=null;
 let ptr=null, stroke=null, pan=null, spaceDown=false;
 let split=false, splitX=0.5, splitDrag=false, showOrig=false;   // before/after
-function touch(){ if(img) edited=true; }   // settings changed since the last project save
+let revision=0;
+function touch(){ if(img){ edited=true; revision++; } }   // settings changed since the last project save
 
 /* ---------- view ---------- */
 function resize(){
@@ -782,7 +783,8 @@ function randomFace(add){
   recordEdit(before); buildFacePanel(); colorDirty=true; draw();
 }
 let fv={}, fTab='eyes', fSide='both';
-function resetFace(){ fv={irisHue:200,irisAmt:0,protect:true}; for(const g of Object.values(FACE_DEF)) for(const [k,,lo] of g.ctl) if(lo===undefined){ if(SIDED.has(k)){ fv[k+'L']=0; fv[k+'R']=0; } else fv[k]=0; } }
+const defaultIrisHue=200;
+function resetFace(){ fv={irisHue:defaultIrisHue,irisAmt:0,protect:true}; for(const g of Object.values(FACE_DEF)) for(const [k,,lo] of g.ctl) if(lo===undefined){ if(SIDED.has(k)){ fv[k+'L']=0; fv[k+'R']=0; } else fv[k]=0; } }
 resetFace();
 const EYE={ R:{c:[33,133],up:159,lo:145,iris:468,ring:[33,7,163,144,145,153,154,155,133,173,157,158,159,160,161,246],brow:[70,63,105,66,107]},
             L:{c:[263,362],up:386,lo:374,iris:473,ring:[362,382,381,380,374,373,390,249,263,466,388,387,386,385,384,398],brow:[300,293,334,296,336]} };
@@ -1202,12 +1204,21 @@ function dragIris(px,py,shift){
   else if(k==='pv'){ const r=proj(G.pc)[1]; if(shift&&G.pry>0) G.prx*=r/G.pry; G.pry=r; }
   touch(); paintIris(); draw();
 }
+async function modelRequest(url,options){
+  let r;
+  try{ r=await fetch(url,options); }
+  catch{ throw new Error('Cannot reach HairMask. Restart HairMask.bat.'); }
+  if(!r.ok){
+    const message=await r.text();
+    throw new Error(!message || (r.status>=500 && message.trimStart().startsWith('<'))?'Processing failed. Check the HairMask console.':message);
+  }
+  return r;
+}
 async function runFace(){
   const f=file; face=null; delete layers.iris; irisGeom=null; irisData=null; faceErr=''; irisTexDirty=colorDirty=true; buildFacePanel();
   try{
-    const r=await fetch('/face',{method:'POST',body:f});
+    const r=await modelRequest('/face',{method:'POST',body:f});
     if(f!==file) return;
-    if(!r.ok) throw new Error(await r.text());
     const j=await r.json();
     if(f!==file) return;
     if(j.w!==W || j.h!==H) throw new Error('Face landmarks do not match the image.');
@@ -1268,7 +1279,7 @@ function buildFacePanel(){
     const k=el.dataset.k, sv=el.nextElementSibling, unit=k==='irisHue'?'°':k==='irisAmt'?'%':'';
     el.value=fv[sideKeys(k)[0]];
     sv.textContent=el.value+unit;
-    bindSlider(el,v=>{ for(const key of sideKeys(k)) fv[key]=v; sv.textContent=v+unit; colorDirty=true; draw(); if(k==='irisHue') tintHue(); });
+    bindSlider(el,v=>{ for(const key of sideKeys(k)) fv[key]=v; sv.textContent=v+unit; colorDirty=true; draw(); if(k==='irisHue') tintHue(); },k==='irisHue'?defaultIrisHue:0);
   });
   syncFreeControls(); tintHue();
 }
@@ -1404,9 +1415,8 @@ let sk={}; function resetSkin(){ sk.moles=[]; for(const [k] of SKIN_DEF) sk[k]=0
 async function runSkin(){
   const f=file; skinBm=null; delete layers.skin; skinErr=''; skinTexDirty=colorDirty=true;
   try{
-    const r=await fetch('/skin',{method:'POST',body:f});
+    const r=await modelRequest('/skin',{method:'POST',body:f});
     if(f!==file) return;
-    if(!r.ok) throw new Error(await r.text());
     const bm=await createImageBitmap(await r.blob());
     if(f!==file) return;
     if(bm.width!==W || bm.height!==H) throw new Error('The skin mask does not match the image.');
@@ -1729,7 +1739,7 @@ function endStroke(e){
     }
     pushUndo({kind:'mask',layer:layer.name,x:x0,y:y0,d,modified:layer.modified});
     layer.modified=true;
-    if(layer.name==='hair') dirty=true; else touch();
+    if(layer.name==='hair'){ dirty=true; revision++; } else touch();
   }
   updButtons(); draw();
 }
@@ -1771,7 +1781,7 @@ function recordEdit(before){
   pushUndo(before);
   touch();
 }
-function bindSlider(el,set){
+function bindSlider(el,set,initial=0){
   let start=null, clicks=[];
   el.onpointerdown=()=>{ start=editState(); };
   el.oninput=()=>{
@@ -1796,7 +1806,7 @@ function bindSlider(el,set){
     for(const state of clicks.reverse()){
       if(undo.at(-1)===state) undoBytes-=undoCost(undo.pop());
     }
-    clicks=[]; el.value=0; set(0); recordEdit(before); updButtons();
+    clicks=[]; el.value=initial; set(initial); recordEdit(before); updButtons();
   };
 }
 function doUndo(){
@@ -1837,7 +1847,7 @@ function doUndo(){
     readAlpha(layer,u.x,u.y,u.d.width,u.d.height);
     maskChanged(u.layer); skinStats();
   }
-  if(u.layer==='hair') dirty=true; else touch();
+  if(u.layer==='hair'){ dirty=true; revision++; } else touch();
   updButtons(); draw();
 }
 
@@ -2049,7 +2059,7 @@ for(const el of $('chair').querySelectorAll('input[type=range]')){
     t[el.id]=v;
     if(hairControls.some(([key])=>el.id===key || el.id===key+'2')) delete t.oldLift;
     syncHair(); draw();
-  });
+  },(el.closest('#tips')?defaultTips:defaultRoots)[el.id]);
 }
 syncHair();
 $('vSplit').onclick=toggleSplit;
@@ -2062,8 +2072,9 @@ function zoomTo(ns){ if(!img) return; const [cw,ch]=cssSize(); zoomAt(cw/2,ch/2,
 $('zIn').onclick=()=>zoomCenter(1.25);
 $('zOut').onclick=()=>zoomCenter(1/1.25);
 $('z100').onclick=()=>zoomTo(1/dpr);
-$('helpB').onclick=()=>$('help').classList.toggle('on');
-$('help').onclick=()=>$('help').classList.remove('on');
+const helpDialog=$('help');
+$('helpB').onclick=()=>helpDialog.showModal();
+helpDialog.onclick=()=>helpDialog.close();
 $('open').onclick=()=>$('file').click();
 $('drop').onclick=()=>$('file').click();
 $('save').onclick=save;
@@ -2084,8 +2095,14 @@ document.querySelectorAll('#bar button, #bar input, #cpanel input[type=range]').
 
 addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
-  if(e.key==='F1'){ e.preventDefault(); $('help').classList.toggle('on'); return; }
-  if(e.key==='Escape'){ $('help').classList.remove('on'); return; }
+  if(e.key==='F1'){
+    e.preventDefault();
+    if(!e.repeat) helpDialog.open?helpDialog.close():helpDialog.showModal();
+    return;
+  }
+  if(helpDialog.open) return;
+  if(e.target.matches?.('select,input,textarea,[contenteditable]') && !e.ctrlKey && !e.metaKey) return;
+  if(e.key===' ' && e.target.closest?.('button,input,select')) return;
   if((e.ctrlKey||e.metaKey) && e.altKey && k==='s'){ e.preventDefault(); if(!$('saveP').disabled) saveProject(); return; }
   if(e.key==='\\' || e.code==='Backquote'){ e.preventDefault(); if(!showOrig && img){ showOrig=true; colorDirty=true; draw(); } return; }
   if((e.ctrlKey||e.metaKey) && !e.altKey){  // AltGr = Ctrl+Alt: allow [ ] on Italian keyboards
@@ -2126,7 +2143,7 @@ addEventListener('keydown',e=>{
   else if(/^Digit[0-9]$/.test(e.code)){ const n=+e.code[5]; setOpac(n===0?1:n/10); }
 });
 addEventListener('keyup',e=>{
-  if(e.key===' '){ e.preventDefault(); spaceDown=false; setCursor(); draw(); }
+  if(e.key===' ' && spaceDown){ e.preventDefault(); spaceDown=false; setCursor(); draw(); }
   if(e.key==='Alt'){ e.preventDefault(); if(ptr){ ptr.alt=false; draw(); } }
   if(e.key==='\\' || e.code==='Backquote'){ showOrig=false; draw(); }
 });
@@ -2165,13 +2182,11 @@ async function openFile(f,proj=null){
   mouthBox=null;
   if(gl && !colorErr) upload(5,texMouth,null);
   if(moleTool) toggleMoles();
-  sk.moles=[];
   makeupPoints=makeupBox=detailTiles=null;
   $('paintFreckles').setAttribute('aria-pressed',false);
   makeupBypass=makeupShow=false;
   makeup=makeupSettings(proj?.meta.makeup); syncMakeup();
-  if(proj) applySettings(proj.meta);
-  else fv.protect=true;
+  applySettings(proj?.meta);
   if(proj?.irisFix){
     const {x,y}=proj.meta.irisFix, patch=proj.irisFix;
     irisFix=irisPatch(x,y,patch.width,patch.height);
@@ -2200,8 +2215,7 @@ async function runModel(previous=precise){
   const id=++job, t0=performance.now();
   setErr(''); setBusy(true);
   try{
-    const r=await fetch('/mask?precise='+precise,{method:'POST',body:file});
-    if(!r.ok) throw new Error(await r.text());
+    const r=await modelRequest('/mask?precise='+precise,{method:'POST',body:file});
     const bm=await createImageBitmap(await r.blob());
     if(id!==job) return;
     const old=layers.hair;
@@ -2248,7 +2262,7 @@ function useFace(points,iris){
     Object.assign(irisGeom[S],{c:[...g.c],rx:g.rx,ry:g.ry,pc:[...g.pc],prx:g.prx,pry:g.pry}); }
   paintIris(); buildFacePanel(); buildSkin(); updButtons(); draw();
 }
-function applySettings(m){
+function applySettings(m={precise,hair:{},face:{}}){
   selectPrecision(m.precise===2 && !$('ultra').classList.contains('hide')?2:m.precise?1:0);
   restoreHair(m.hair);
   resetSkin(); Object.assign(sk,m.skin);
@@ -2264,46 +2278,75 @@ function pngBlob(c){
     if(blob) resolve(blob); else reject(new Error('Could not save the mask.'));
   },'image/png'));
 }
+// Canvas PNGs are RGBA. Keep the original single-channel, 8-bit mask format.
+function pngChunk(type,data){
+  const bytes=new Uint8Array(12+data.length), view=new DataView(bytes.buffer);
+  view.setUint32(0,data.length);
+  bytes.set(new TextEncoder().encode(type),4);
+  bytes.set(data,8);
+  let crc=-1;
+  for(let i=4;i<bytes.length-4;i++){
+    crc^=bytes[i];
+    for(let bit=0;bit<8;bit++) crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+  }
+  view.setUint32(bytes.length-4,~crc);
+  return bytes;
+}
+async function maskPNG(){
+  const header=new Uint8Array(13), view=new DataView(header.buffer);
+  view.setUint32(0,W); view.setUint32(4,H); header[8]=8;
+  const rows=new Uint8Array((W+1)*H); // filter byte 0 before each scanline
+  for(let y=0;y<H;y++) rows.set(layers.hair.A.subarray(y*W,(y+1)*W),y*(W+1)+1);
+  const stream=new Blob([rows]).stream().pipeThrough(new CompressionStream('deflate'));
+  const compressed=new Uint8Array(await new Response(stream).arrayBuffer());
+  return new Blob([new Uint8Array([137,80,78,71,13,10,26,10]),
+    pngChunk('IHDR',header),pngChunk('IDAT',compressed),pngChunk('IEND',new Uint8Array())],
+    {type:'image/png'});
+}
+async function projectBlob(){
+  const meta=structuredClone({app:'HairMask',v:2,name:file.name,type:file.type,w:W,h:H,precise,
+    hairModified:layers.hair.modified,makeup:makeupSettings(makeup),hair:{...roots,tips},
+    skin:sk,mouth,face:{values:fv,points:face,iris:irisValues()}});
+  // Start all canvas snapshots before yielding to the picker or other edits.
+  const entries={image:file,mask:maskPNG()};
+  if(fieldBox){
+    const {data,...box}=fieldPatch(fieldBox);
+    meta.field=box;
+    entries.field=new Blob([data]);
+  }
+  if(layers.skin?.modified) entries.skinMask=pngBlob(layers.skin.c);
+  if(irisFix){
+    meta.irisFix={x:irisFix.x,y:irisFix.y};
+    entries.irisFix=pngBlob(irisFix.c);
+  }
+  const parts=await Promise.all(Object.values(entries));
+  meta.parts=Object.keys(entries).map((name,i)=>[name,parts[i].size]);
+  const js=new TextEncoder().encode(JSON.stringify(meta)), len=new Uint8Array(4);
+  new DataView(len.buffer).setUint32(0,js.length,true);
+  return new Blob([PMAGIC,len,js,...parts],{type:'application/octet-stream'});
+}
+async function projectTarget(name){
+  if(projHandle || !window.showSaveFilePicker) return projHandle;
+  try{ return await showSaveFilePicker({suggestedName:name,types:[{description:'HairMask',accept:{'application/x-hairmask':['.hairmask']}}]}); }
+  catch(e){ if(e.name==='AbortError') throw e; return null; }
+}
 async function saveProject(){
   if(!layers.hair || busy) return;
   if(stroke || irisDrag) endStroke();
-  setErr('');
-  let h=projHandle;
-  if(!h && window.showSaveFilePicker){   // ask first: the picker needs the click that started the save
-    try{ h=await showSaveFilePicker({suggestedName:baseName+'.hairmask',types:[{description:'HairMask',accept:{'application/x-hairmask':['.hairmask']}}]}); }
-    catch(e){ if(e.name==='AbortError') return; h=null; }
-  }
-  setBusy(true);
+  const photo=img, savedRevision=revision, name=baseName+'.hairmask';
+  setErr(''); setBusy(true);
   try{
-    const r=await fetch(`/gray?w=${W}&h=${H}`,{method:'POST',body:layers.hair.A});
-    if(!r.ok) throw new Error(await r.text());
-    const mask=await r.blob(), iris=irisValues();
-    const meta={app:'HairMask',v:2,name:file.name,type:file.type,w:W,h:H,precise,hairModified:layers.hair.modified,
-      makeup:makeupSettings(makeup),hair:{...roots,tips:{...tips}},skin:{...sk},mouth:{...mouth},face:{values:{...fv},points:face,iris},
-      parts:[['image',file.size],['mask',mask.size]]};
-    const parts=[file,mask];
-    if(fieldBox){
-      const {data,...box}=fieldPatch(fieldBox);
-      meta.field=box;
-      meta.parts.push(['field',data.byteLength]); parts.push(data);
+    const [h,blob]=await Promise.all([projectTarget(name),projectBlob()]);
+    if(h){
+      const w=await h.createWritable(); await w.write(blob); await w.close();
+      if(img===photo) projHandle=h;
+    }else{
+      const url=URL.createObjectURL(blob), l=document.createElement('a');
+      l.href=url; l.download=name; l.click(); setTimeout(()=>URL.revokeObjectURL(url),5000);
     }
-    if(layers.skin?.modified){
-      const skin=await pngBlob(layers.skin.c);
-      meta.parts.push(['skinMask',skin.size]); parts.push(skin);
-    }
-    if(irisFix){
-      const patch=await pngBlob(irisFix.c);
-      meta.irisFix={x:irisFix.x,y:irisFix.y};
-      meta.parts.push(['irisFix',patch.size]); parts.push(patch);
-    }
-    const js=new TextEncoder().encode(JSON.stringify(meta)), len=new Uint8Array(4);
-    new DataView(len.buffer).setUint32(0,js.length,true);
-    const blob=new Blob([PMAGIC,len,js,...parts],{type:'application/octet-stream'});
-    if(h){ const w=await h.createWritable(); await w.write(blob); await w.close(); projHandle=h; }
-    else{ const url=URL.createObjectURL(blob), l=document.createElement('a'); l.href=url; l.download=baseName+'.hairmask'; l.click(); setTimeout(()=>URL.revokeObjectURL(url),5000); }
-    dirty=edited=false;
-  }catch(e){ setErr(e.message||'Error'); }
-  finally{ setBusy(false); }
+    if(img===photo && savedRevision===revision) dirty=edited=false;
+  }catch(e){ if(e.name!=='AbortError') setErr(e.message||'Error'); }
+  finally{ if(img===photo) setBusy(false); }
 }
 // Validate the parsed JSON before any migration, object merge or editor mutation.
 function validateProject(m,file,start){
@@ -2425,31 +2468,31 @@ async function openProject(f){
 }
 
 async function save(){
-  if(!layers.hair) return;
+  if(!layers.hair || busy) return;
+  const photo=img, name=baseName;
   setBusy(true); setErr('');
   try{
-    const r=await fetch(`/gray?w=${W}&h=${H}`,{method:'POST',body:layers.hair.A});
-    if(!r.ok) throw new Error(await r.text());
-    const url=URL.createObjectURL(await r.blob());
-    const l=document.createElement('a'); l.href=url; l.download=baseName+'_mask.png'; l.click();
+    const url=URL.createObjectURL(await maskPNG());
+    const l=document.createElement('a'); l.href=url; l.download=name+'_mask.png'; l.click();
     setTimeout(()=>URL.revokeObjectURL(url),5000);
-    dirty=false;
+    if(img===photo) dirty=false;
   }catch(e){ setErr(e.message||'Error'); }
-  finally{ setBusy(false); }
+  finally{ if(img===photo) setBusy(false); }
 }
 
 // /info runs on the model worker after the preload: it answers only when the models are ready
 const splash=$('splash');
 const splashDelay=setTimeout(()=>splash.classList.add('visible','play'),300);
-fetch('/info').then(r=>{
-  if(!r.ok) throw new Error('Device information unavailable.');
+modelRequest('/info').then(r=>{
   return r.json();
 }).then(c=>{
+  if(c.missing?.length) setErr('Missing models: '+c.missing.join(', ')+'. Run setup.bat.');
+  else if(c.preloadFailed) setErr('Model startup failed. Check the HairMask console.');
   if(c.version) $('appVersion').textContent='HairMask v'+c.version;
   $('ultra').classList.toggle('hide',!c.ultra);
   const d=$('dev'); d.textContent=c.device==='cuda'?c.name:'CPU'; d.classList.toggle('gpu',c.device==='cuda');
   d.title=`ViTMatte ${c.model} · ${c.size} px`;
-}).catch(()=>{ $('dev').textContent=''; $('dev').title=''; }).finally(()=>{
+}).catch(e=>{ setErr(e.message); $('dev').textContent=''; $('dev').title=''; }).finally(()=>{
   clearTimeout(splashDelay);
   splash.classList.remove('visible');
   setTimeout(()=>splash.remove(),200);

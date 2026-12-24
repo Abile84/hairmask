@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 from flask import Flask, Response, request, send_file
 
-from segment import config, face_landmarks, hair_mask, load_rgb, preload, skin_mask, ultra_available
+from segment import config, face_landmarks, hair_mask, load_rgb, missing_models, preload, skin_mask, ultra_available
 
 PORT = int(os.environ.get("HAIRMASK_PORT", 5077))
 APP_ID = "HairMask"
@@ -49,9 +49,37 @@ def quit_app():
     return "", 204
 
 
+startup_done = threading.Event()
+startup_done.set()
+preload_failed = False
+
+
+def warm_up():
+    global preload_failed
+    try:
+        preload()
+    except Exception:
+        preload_failed = True
+        app.logger.exception("Model preload failed")
+    finally:
+        startup_done.set()
+
+
+@app.errorhandler(500)
+def processing_error(error):
+    # Flask already logged the original traceback.
+    message = "Processing failed. Check the models and restart HairMask."
+    if request.path == "/mask" and request.args.get("precise") == "2":
+        message = "Ultra processing failed. Try Precise."
+    return Response(message, status=500, mimetype="text/plain")
+
+
 @app.get("/info")
 def info():
-    return {**config(), "version": VERSION, "ultra": ultra_available()}
+    startup_done.wait()
+    cfg = config()
+    return {**cfg, "version": VERSION, "ultra": ultra_available(),
+            "missing": missing_models(cfg["model"]), "preloadFailed": preload_failed}
 
 
 @app.post("/mask")
@@ -63,13 +91,7 @@ def mask():
     mode = request.args.get("precise", "1")
     if mode == "2" and not ultra_available():
         return "Ultra is unavailable. Select Precise.", 409
-    try:
-        m = hair_mask(rgb, precise=mode == "1", ultra=mode == "2")
-    except Exception:
-        if mode != "2":
-            raise
-        app.logger.exception("Ultra")
-        return "Ultra processing failed. Try Precise.", 500
+    m = hair_mask(rgb, precise=mode == "1", ultra=mode == "2")
     ok, png = cv2.imencode(".png", m)
     h, w = m.shape[:2]
     return Response(png.tobytes(), mimetype="image/png", headers={"X-Size": f"{w} x {h}"})
@@ -170,7 +192,8 @@ def _exclusive_port():
 if __name__ == "__main__":
     take_over_port()
     _exclusive_port()
-    threading.Thread(target=preload, daemon=True).start()
+    startup_done.clear()
+    threading.Thread(target=warm_up, daemon=True).start()
     if not os.environ.get("HAIRMASK_NO_BROWSER"):
         threading.Timer(1.0, lambda: webbrowser.open(f"http://127.0.0.1:{PORT}")).start()
     app.run(host="127.0.0.1", port=PORT, threaded=True)

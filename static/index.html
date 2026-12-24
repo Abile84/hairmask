@@ -69,8 +69,8 @@
         border-top-color:#8ab4f8;border-radius:50%;animation:s .8s linear infinite;display:none;pointer-events:none}
   #spin.on{display:block}
   @keyframes s{to{transform:rotate(360deg)}}
-  #help{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center}
-  #help.on{display:flex}
+  #help{padding:0;border:0;color:inherit;background:transparent}
+  #help::backdrop{background:#000a}
   #help table{background:#1e1e1e;border:1px solid #333;border-radius:10px;padding:14px 18px;border-spacing:14px 5px}
   #help td:first-child{color:#8ab4f8;text-align:right;white-space:nowrap}
   #cpanel{position:fixed;left:10px;bottom:62px;display:none;flex-direction:column;gap:6px;padding:8px 12px;width:400px;
@@ -436,7 +436,7 @@
   </div>
 </div>
 
-<div id="help"><table>
+<dialog id="help" aria-label="Keyboard shortcuts"><table>
   <tr><th colspan="2" id="appVersion">HairMask</th></tr>
   <tr><td>Left-click</td><td>Brush</td></tr>
   <tr><td>Right-click / Alt</td><td>Reverse brush</td></tr>
@@ -469,7 +469,8 @@
   <tr><td>Ctrl+O / Ctrl+S</td><td>Open / Save mask</td></tr>
   <tr><td>Ctrl+Shift+S</td><td>Save image</td></tr>
   <tr><td>Ctrl+Alt+S</td><td>Save project</td></tr>
-</table></div>
+  <tr><th colspan="2"><button id="closeHelp" autofocus>Close</button></th></tr>
+</table></dialog>
 
 <script src="/static/hair.js"></script>
 <script src="/static/makeup.js"></script>

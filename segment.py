@@ -136,6 +136,12 @@ def _run_vitmatte(x: np.ndarray) -> np.ndarray:
     return a[0, 0].float().cpu().numpy()
 
 
+def missing_models(model):
+    folder = MODELS / f"vitmatte-{model}"
+    files = [HAIR_MODEL, SELFIE_MODEL, FACE_MODEL, folder / "config.json", folder / "model.safetensors"]
+    return [p.relative_to(MODELS).as_posix() for p in files if not p.is_file()]
+
+
 @_on_worker
 def preload(precise: bool = True):
     with _lock:

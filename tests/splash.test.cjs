@@ -57,3 +57,15 @@ test('startup delay, animated logo, queued photo and reduced motion', async t =>
   await reduced();
   assert.deepEqual(errors, []);
 });
+
+test('startup reports missing files and masks HTML server errors', async t=>{
+  const {page,png}=await editor(t);
+  await page.route('**/info',route=>route.fulfill({json:{missing:['hair_segmenter.tflite']}}));
+  await page.reload();
+  await page.waitForFunction(()=>!starting);
+  assert.match(await page.locator('#err').textContent(),/hair_segmenter.tflite/);
+  await page.route('**/mask?*',route=>route.fulfill({status:500,body:'<html>Internal error</html>'}));
+  await page.evaluate(bytes=>openFile(new File([new Uint8Array(bytes)],'photo.png')),[...png]);
+  await page.waitForFunction(()=>!busy);
+  assert.match(await page.locator('#err').textContent(),/^Processing failed/);
+});

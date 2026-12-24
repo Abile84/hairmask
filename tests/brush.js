@@ -74,7 +74,8 @@ async function testBrush(){
   await openProject(project);
   fast.click();
   check(prompts===2 && precise===1 && layers.hair.modified,'protect reopened retouch');
-  paint(12,12);
+  check(alpha('hair',12,12)===255,'saved brush stroke');
+  paint(42,42);
   const painted=snapshot('hair');
   window.confirm=()=>true;
   fast.click();
@@ -83,5 +84,5 @@ async function testBrush(){
   dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true}));
   check(precise===1 && layers.hair.modified && snapshot('hair')===painted,'undo replacement');
   doUndo();
-  check(!alpha('hair',12,12),'older brush history');
+  check(!alpha('hair',42,42) && alpha('hair',12,12)===255,'older brush history');
 }
