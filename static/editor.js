@@ -26,7 +26,8 @@ let size=80, hard=60, mode='add', opac=0.5, view='over', precise=1;
 let busy=false, dirty=false, edited=false, undo=[], undoBytes=0, job=0, tModel=null;
 let ptr=null, stroke=null, pan=null, spaceDown=false;
 let split=false, splitX=0.5, splitDrag=false, showOrig=false;   // before/after
-function touch(){ if(img) edited=true; }   // settings changed since the last project save
+let revision=0;
+function touch(){ if(img){ edited=true; revision++; } }   // settings changed since the last project save
 
 /* ---------- view ---------- */
 function resize(){
@@ -1729,7 +1730,7 @@ function endStroke(e){
     }
     pushUndo({kind:'mask',layer:layer.name,x:x0,y:y0,d,modified:layer.modified});
     layer.modified=true;
-    if(layer.name==='hair') dirty=true; else touch();
+    if(layer.name==='hair'){ dirty=true; revision++; } else touch();
   }
   updButtons(); draw();
 }
@@ -1837,7 +1838,7 @@ function doUndo(){
     readAlpha(layer,u.x,u.y,u.d.width,u.d.height);
     maskChanged(u.layer); skinStats();
   }
-  if(u.layer==='hair') dirty=true; else touch();
+  if(u.layer==='hair'){ dirty=true; revision++; } else touch();
   updButtons(); draw();
 }
 
@@ -2289,44 +2290,50 @@ async function maskPNG(){
     pngChunk('IHDR',header),pngChunk('IDAT',compressed),pngChunk('IEND',new Uint8Array())],
     {type:'image/png'});
 }
+async function projectBlob(){
+  const meta=structuredClone({app:'HairMask',v:2,name:file.name,type:file.type,w:W,h:H,precise,
+    hairModified:layers.hair.modified,makeup:makeupSettings(makeup),hair:{...roots,tips},
+    skin:sk,mouth,face:{values:fv,points:face,iris:irisValues()}});
+  // Start all canvas snapshots before yielding to the picker or other edits.
+  const entries={image:file,mask:maskPNG()};
+  if(fieldBox){
+    const {data,...box}=fieldPatch(fieldBox);
+    meta.field=box;
+    entries.field=new Blob([data]);
+  }
+  if(layers.skin?.modified) entries.skinMask=pngBlob(layers.skin.c);
+  if(irisFix){
+    meta.irisFix={x:irisFix.x,y:irisFix.y};
+    entries.irisFix=pngBlob(irisFix.c);
+  }
+  const parts=await Promise.all(Object.values(entries));
+  meta.parts=Object.keys(entries).map((name,i)=>[name,parts[i].size]);
+  const js=new TextEncoder().encode(JSON.stringify(meta)), len=new Uint8Array(4);
+  new DataView(len.buffer).setUint32(0,js.length,true);
+  return new Blob([PMAGIC,len,js,...parts],{type:'application/octet-stream'});
+}
+async function projectTarget(name){
+  if(projHandle || !window.showSaveFilePicker) return projHandle;
+  try{ return await showSaveFilePicker({suggestedName:name,types:[{description:'HairMask',accept:{'application/x-hairmask':['.hairmask']}}]}); }
+  catch(e){ if(e.name==='AbortError') throw e; return null; }
+}
 async function saveProject(){
   if(!layers.hair || busy) return;
   if(stroke || irisDrag) endStroke();
-  setErr('');
-  let h=projHandle;
-  if(!h && window.showSaveFilePicker){   // ask first: the picker needs the click that started the save
-    try{ h=await showSaveFilePicker({suggestedName:baseName+'.hairmask',types:[{description:'HairMask',accept:{'application/x-hairmask':['.hairmask']}}]}); }
-    catch(e){ if(e.name==='AbortError') return; h=null; }
-  }
-  setBusy(true);
+  const photo=img, savedRevision=revision, name=baseName+'.hairmask';
+  setErr(''); setBusy(true);
   try{
-    const mask=await maskPNG(), iris=irisValues();
-    const meta={app:'HairMask',v:2,name:file.name,type:file.type,w:W,h:H,precise,hairModified:layers.hair.modified,
-      makeup:makeupSettings(makeup),hair:{...roots,tips:{...tips}},skin:{...sk},mouth:{...mouth},face:{values:{...fv},points:face,iris},
-      parts:[['image',file.size],['mask',mask.size]]};
-    const parts=[file,mask];
-    if(fieldBox){
-      const {data,...box}=fieldPatch(fieldBox);
-      meta.field=box;
-      meta.parts.push(['field',data.byteLength]); parts.push(data);
+    const [h,blob]=await Promise.all([projectTarget(name),projectBlob()]);
+    if(h){
+      const w=await h.createWritable(); await w.write(blob); await w.close();
+      if(img===photo) projHandle=h;
+    }else{
+      const url=URL.createObjectURL(blob), l=document.createElement('a');
+      l.href=url; l.download=name; l.click(); setTimeout(()=>URL.revokeObjectURL(url),5000);
     }
-    if(layers.skin?.modified){
-      const skin=await pngBlob(layers.skin.c);
-      meta.parts.push(['skinMask',skin.size]); parts.push(skin);
-    }
-    if(irisFix){
-      const patch=await pngBlob(irisFix.c);
-      meta.irisFix={x:irisFix.x,y:irisFix.y};
-      meta.parts.push(['irisFix',patch.size]); parts.push(patch);
-    }
-    const js=new TextEncoder().encode(JSON.stringify(meta)), len=new Uint8Array(4);
-    new DataView(len.buffer).setUint32(0,js.length,true);
-    const blob=new Blob([PMAGIC,len,js,...parts],{type:'application/octet-stream'});
-    if(h){ const w=await h.createWritable(); await w.write(blob); await w.close(); projHandle=h; }
-    else{ const url=URL.createObjectURL(blob), l=document.createElement('a'); l.href=url; l.download=baseName+'.hairmask'; l.click(); setTimeout(()=>URL.revokeObjectURL(url),5000); }
-    dirty=edited=false;
-  }catch(e){ setErr(e.message||'Error'); }
-  finally{ setBusy(false); }
+    if(img===photo && savedRevision===revision) dirty=edited=false;
+  }catch(e){ if(e.name!=='AbortError') setErr(e.message||'Error'); }
+  finally{ if(img===photo) setBusy(false); }
 }
 // Validate the parsed JSON before any migration, object merge or editor mutation.
 function validateProject(m,file,start){
@@ -2448,15 +2455,16 @@ async function openProject(f){
 }
 
 async function save(){
-  if(!layers.hair) return;
+  if(!layers.hair || busy) return;
+  const photo=img, name=baseName;
   setBusy(true); setErr('');
   try{
     const url=URL.createObjectURL(await maskPNG());
-    const l=document.createElement('a'); l.href=url; l.download=baseName+'_mask.png'; l.click();
+    const l=document.createElement('a'); l.href=url; l.download=name+'_mask.png'; l.click();
     setTimeout(()=>URL.revokeObjectURL(url),5000);
-    dirty=false;
+    if(img===photo) dirty=false;
   }catch(e){ setErr(e.message||'Error'); }
-  finally{ setBusy(false); }
+  finally{ if(img===photo) setBusy(false); }
 }
 
 // /info runs on the model worker after the preload: it answers only when the models are ready

@@ -68,3 +68,19 @@ test('project import validates before replacing the current edit', async t => {
   await page.waitForFunction(() => faceErr !== '');
   assert.equal(await page.locator('#fpanel .ferr').textContent(), '<b>No face</b>');
 });
+
+test('edits during the picker stay unsaved and outside the project', async t=>{
+  const {page,png}=await editor(t);
+  await page.evaluate(bytes=>openFile(new File([new Uint8Array(bytes)],'first.png')), [...png]);
+  await page.waitForFunction(()=>!busy && layers.hair);
+  assert.deepEqual(await page.evaluate(async ()=>{
+    let release, saved;
+    window.showSaveFilePicker=()=>new Promise(resolve=>release=resolve);
+    const pending=saveProject();
+    sk.moles.push({x:1,y:2}); touch();
+    release({createWritable:async()=>({write:b=>saved=b,close:()=>{}})});
+    await pending;
+    const size=new DataView(await saved.slice(8,12).arrayBuffer()).getUint32(0,true);
+    return [edited,JSON.parse(await saved.slice(12,12+size).text()).skin.moles];
+  }),[true,[]]);
+});
