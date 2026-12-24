@@ -2,6 +2,8 @@
 
 Try a new hair color, blend dark roots into lighter ends, or adjust makeup on a portrait. HairMask runs on Windows and opens in your browser. Your photos are processed on your PC.
 
+[User guide](docs/guide.md) · [Guida in italiano](docs/guida.md) · [Project format](docs/hairmask-v2.md) · [Roadmap](ROADMAP.md)
+
 ![Before and after applying a copper and gold shade with the Professional color panel](docs/screenshots/hair.jpg)
 
 ## Set up on Windows
