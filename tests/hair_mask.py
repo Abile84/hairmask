@@ -3,6 +3,7 @@ import os
 import sys
 import tempfile
 import unittest
+from functools import partial
 from pathlib import Path
 from unittest.mock import patch
 
@@ -15,18 +16,70 @@ import segment
 
 
 class HairMaskTests(unittest.TestCase):
+    def client(self, app):
+        client = app.app.test_client()
+        client.open = partial(client.open, base_url=f"http://127.0.0.1:{app.PORT}")
+        return client
+
+    def test_only_local_requests(self):
+        import app
+        client = self.client(app)
+        local = f"localhost:{app.PORT}"
+        with patch.object(app, "load_rgb"), patch.object(app, "hair_mask", return_value=np.zeros((4, 4), np.uint8)) as run:
+            for headers, status in [({}, 200), ({"Host": local, "Origin": f"http://{local}"}, 200),
+                                    ({"Host": "evil.example"}, 403), ({"Host": f"evil.example:{app.PORT}"}, 403),
+                                    ({"Origin": "https://evil.example"}, 403), ({"Origin": "null"}, 403),
+                                    ({"Origin": "http://localhost:1"}, 403)]:
+                run.reset_mock()
+                self.assertEqual(client.post("/mask?precise=0", headers=headers).status_code, status, headers)
+                self.assertEqual(run.called, status == 200)
+        with patch.object(app.threading, "Timer") as timer:
+            self.assertEqual(client.post("/quit").status_code, 403)
+            self.assertEqual(client.post("/quit", headers={"X-HairMask": "1"}).status_code, 204)
+            timer.assert_called_once()
+
+    def test_size_limits(self):
+        import app
+        client = self.client(app)
+        with patch.dict(app.app.config, MAX_CONTENT_LENGTH=10):
+            response = client.post("/mask", data=b"x" * 11)
+        self.assertEqual((response.status_code, response.mimetype), (413, "text/plain"))
+        with patch.object(segment, "MAX_PIXELS", 15):
+            response = client.post("/face", data=self.png(np.zeros((4, 4), np.uint8)))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("too large", response.text)
+
+    def png(self, pixels):
+        import io
+        from PIL import Image
+        out = io.BytesIO()
+        Image.fromarray(pixels).save(out, "PNG")
+        return out.getvalue()
+
+    def test_image_formats(self):
+        gray = segment.load_rgb(self.png(np.array([[0, 257, 32896, 65535]], np.uint16)))
+        self.assertEqual(gray[0].tolist(), [[v] * 3 for v in (0, 1, 128, 255)])
+        rgba = np.array([[[255, 0, 0, 0], [255, 0, 0, 255], [0, 0, 0, 128]]], np.uint8)
+        clear, solid, half = segment.load_rgb(self.png(rgba))[0].tolist()
+        self.assertEqual((clear, solid), ([255] * 3, [255, 0, 0]))
+        self.assertTrue(all(abs(v - 127) <= 1 for v in half))
+        rgb = np.random.default_rng(1).integers(0, 256, (9, 7, 3), np.uint8)
+        np.testing.assert_array_equal(segment.load_rgb(self.png(rgb)), rgb)
+        with self.assertRaisesRegex(ValueError, "Invalid image"):
+            segment.load_rgb(self.png(rgb)[:-40])
+
     def test_version_endpoints(self):
         import app
         version = (ROOT / "VERSION").read_text().strip()
         self.assertRegex(version, r"^\d+\.\d+\.\d+$")
-        client = app.app.test_client()
+        client = self.client(app)
         self.assertEqual(client.get("/id").json["version"], version)
         with patch.object(app, "config", return_value={"model": "small"}), patch.object(app, "ultra_available", return_value=False):
             self.assertEqual(client.get("/info").json["version"], version)
 
     def test_model_errors(self):
         import app
-        client = app.app.test_client()
+        client = self.client(app)
         with patch.object(app, "load_rgb"), self.assertLogs(app.app.logger, level="ERROR"):
             for route, fn in [("/mask?precise=0", "hair_mask"), ("/mask?precise=1", "hair_mask"),
                               ("/skin", "skin_mask"), ("/face", "face_landmarks")]:

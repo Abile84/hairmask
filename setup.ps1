@@ -92,7 +92,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Environment creation failed' }
 $vpy = Join-Path $stage 'Scripts\python.exe'
 & $vpy -m pip install --upgrade pip
 if ($LASTEXITCODE -ne 0) { throw 'pip installation failed' }
-& $vpy -m pip install torch --index-url $index
+# Keep one version across the CPU, cu126 and cu130 indexes. Before changing it, check that
+# all three offer it for Python 3.14 and 3.15 and try Precise on CPU and CUDA.
+& $vpy -m pip install torch==2.14.1 --index-url $index
 if ($LASTEXITCODE -ne 0) { throw 'PyTorch installation failed' }
 & $vpy -m pip install -r requirements.txt
 if ($LASTEXITCODE -ne 0) { throw 'Package installation failed' }

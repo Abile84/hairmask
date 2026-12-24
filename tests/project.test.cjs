@@ -100,3 +100,68 @@ test('a new photo starts with fresh adjustments',async t=>{
     fv.eyeSizeL,makeup.cheeks.amount,edited,dirty,$('amt').value]),[0,false,0,0,0,0,false,false,'0']);
   assert.deepEqual(errors,[]);
 });
+
+test('the latest file opened wins over slower decodes',async t=>{
+  const {page,png,errors}=await editor(t);
+  const result=await page.evaluate(async bytes=>{
+    const photo=name=>new File([new Uint8Array(bytes)],name,{type:'image/png'});
+    const real=createImageBitmap, slow=new Set();
+    window.createImageBitmap=async(f,o)=>{
+      if(slow.has(f.name)) await new Promise(r=>setTimeout(r,150));
+      if(f.name==='bad.png') throw Error('decode');
+      return real(f,o);
+    };
+    const shown=[];
+    slow.add('slow.png').add('bad.png');
+    await Promise.all([openFile(photo('slow.png')),openFile(photo('fast.png'))]);
+    shown.push(baseName);
+    await Promise.all([openFile(photo('bad.png')),openFile(photo('good.png'))]);
+    shown.push(baseName,$('err').textContent);
+    while(busy || !layers.hair) await new Promise(r=>setTimeout(r,10));
+    const project=new File([await projectBlob()],'p.hairmask');
+    await Promise.all([openProject(project),openFile(photo('newer.png'))]);
+    shown.push(baseName);
+    slow.add('older.png');
+    await Promise.all([openFile(photo('older.png')),openProject(project)]);
+    shown.push(baseName);
+    return shown;
+  },[...png]);
+  assert.deepEqual(result,['fast','good','','newer','good']);
+  assert.deepEqual(errors,[]);
+});
+
+test('export keeps transparency, also under a warp',async t=>{
+  const {page,errors}=await editor(t);
+  const result=await page.evaluate(async()=>{
+    const c=document.createElement('canvas'); c.width=c.height=160;
+    const g=c.getContext('2d');
+    g.fillStyle='#c84'; g.fillRect(0,0,60,160);
+    g.fillStyle='rgba(200,136,68,.5)'; g.fillRect(60,0,40,160);
+    await openFile(new File([await new Promise(r=>c.toBlob(r))],'cut.png',{type:'image/png'}));
+    while(busy || !layers.hair) await new Promise(r=>setTimeout(r,10));
+    let blob; const url=URL.createObjectURL;
+    URL.createObjectURL=b=>{ blob=b; return url(b); };
+    const read=async()=>{
+      await saveColor();
+      const d=document.createElement('canvas'); d.width=d.height=160;
+      const h=d.getContext('2d'); h.drawImage(await createImageBitmap(blob),0,0);
+      return x=>[...h.getImageData(x,80,1,1).data];
+    };
+    const plain=await read();
+    // Move everything 10.5 px to the right to sample between pixels at the edges.
+    const data=new Float32Array(2*fw*fh);
+    for(let i=0;i<data.length;i+=2) data[i]=10.5;
+    restoreField({x0:0,y0:0,x1:fw,y1:fh,data}); colorDirty=true;
+    const warped=await read();
+    const edge=[]; for(let x=104;x<118;x++) edge.push(warped(x));
+    return {plain:[plain(10),plain(80),plain(150)],edge};
+  });
+  const [solid,half,clear]=result.plain;
+  assert.deepEqual(solid,[204,136,68,255]);
+  assert.ok(Math.abs(half[3]-128)<=1 && Math.abs(half[0]-200)<=3,String(half));
+  assert.deepEqual(clear,[0,0,0,0]);
+  assert.equal(result.edge[0][3],half[3]);
+  assert.equal(result.edge.at(-1)[3],0);
+  for(const [r,,,a] of result.edge) if(a>20) assert.ok(r>185,'Dark fringe '+r+' at alpha '+a);
+  assert.deepEqual(errors,[]);
+});

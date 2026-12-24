@@ -130,7 +130,9 @@ function splitOn(){ return split && !showOrig && (view==='color'||view==='face')
 function nearSplit(px){ return splitOn() && Math.abs(px-splitX*cssSize()[0])<8; }
 function drawSplit(){
   const [cw,ch]=cssSize(), x=Math.round(splitX*cw)+0.5;
-  ctx.save(); ctx.beginPath(); ctx.rect(0,0,x,ch); ctx.clip(); ctx.drawImage(img,ox,oy,W*s,H*s); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.rect(0,0,x,ch); ctx.clip();
+  ctx.fillStyle='#141414'; ctx.fillRect(0,0,x,ch);   // hide the result behind transparent areas
+  ctx.drawImage(img,ox,oy,W*s,H*s); ctx.restore();
   ctx.save();
   ctx.lineWidth=3; ctx.strokeStyle='#000a'; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,ch); ctx.stroke();
   ctx.lineWidth=1.5; ctx.strokeStyle='#fff'; ctx.stroke();
@@ -248,7 +250,8 @@ float underEye(vec4 eye){
   return (1.0-smoothstep(0.18,0.62,abs(x)))*smoothstep(0.02,0.15,y)*(1.0-smoothstep(0.19,0.51,y));
 }
 void main(){
-  vec3 src=texture2D(uImg,vUv).rgb;
+  vec4 photo=texture2D(uImg,vUv);
+  vec3 src=photo.rgb;
   vec3 x=toLin(src);
   float ha=texture2D(uMask,vUv).a, sk=texture2D(uSkin,vUv).a*(1.0-ha);
   vec3 r=x;
@@ -336,7 +339,8 @@ void main(){
     r=clamp(fromLab(o),0.0,1.0);
   }
   if(uShow>0.5) r=mix(r, vec3(0.0,0.9,0.15), 0.5*(uShow>1.5 ? texture2D(uIris,vUv).a : sk));
-  gl_FragColor=vec4(toSrgb(r), 1.0);
+  // Premultiplied, so the warp does not blend in colours hidden by transparency.
+  gl_FragColor=vec4(toSrgb(r)*photo.a, photo.a);
 }`;
 const NW=64;
 // Forward displacement in photo pixels, sampled at the centres of a half-size grid.
@@ -479,7 +483,8 @@ void main(){
   if(local || (uN>0 && p.x>uBox.x && p.y>uBox.y && p.x<uBox.z && p.y<uBox.w)){
     for(int k=0;k<8;k++) q=mix(q,p-disp(q,local),local?0.8:1.0);
   }
-  gl_FragColor=texture2D(uSrc, q/uSize);
+  vec4 c=texture2D(uSrc, q/uSize);
+  gl_FragColor=c.a>0.0 ? vec4(c.rgb/c.a, c.a) : vec4(0.0);
 }`;
 const VS=`attribute vec2 p; varying vec2 vUv; void main(){ vUv=vec2(p.x+1.0, 1.0-p.y)*0.5; gl_Position=vec4(p,0.0,1.0); }`;
 const VS_FBO=`attribute vec2 p; varying vec2 vUv; void main(){ vUv=vec2(p.x+1.0, p.y+1.0)*0.5; gl_Position=vec4(p,0.0,1.0); }`;
@@ -2167,11 +2172,15 @@ function openAny(f){
 function setErr(t){ $('err').textContent=t||''; $('err').title=t||''; }
 function setBusy(b){ busy=b; $('spin').classList.toggle('on',b); updButtons(); draw(); }
 
-async function openFile(f,proj=null){
+const MAX_FILE=512*2**20;   // same limit as app.py
+let opening=0;   // only the latest file requested may replace the editor contents
+async function openFile(f,proj=null,ticket=++opening){
   setErr('');
+  if(f.size>MAX_FILE){ setErr('The photo file is too large. The limit is 512 MB.'); return; }
   let bm;
-  try{ bm=await createImageBitmap(f,{imageOrientation:'from-image'}); }
-  catch{ setErr(proj?'Cannot read the project photo.':'Unsupported image format. Use JPG, PNG or WebP.'); return; }
+  try{ bm=await createImageBitmap(f,{imageOrientation:'from-image',premultiplyAlpha:'none'}); }
+  catch{ if(ticket===opening) setErr(proj?'Cannot read the project photo.':'Unsupported image format. Use JPG, PNG or WebP.'); return; }
+  if(ticket!==opening){ bm.close(); return; }
   if(proj && (bm.width!==proj.meta.w || bm.height!==proj.meta.h)){ setErr('The photo dimensions do not match the project.'); return; }
   file=f; baseName=f.name.replace(/\.[^.]+$/,''); preFaceView=null; projHandle=null;
   img=bm; W=bm.width; H=bm.height;
@@ -2435,6 +2444,7 @@ function validateProject(m,file,start){
   return parts;
 }
 async function openProject(f){
+  const ticket=++opening;
   setErr('');
   try{
     const head=await f.slice(0,12).arrayBuffer();
@@ -2463,8 +2473,9 @@ async function openProject(f){
       }else if(bm.width!==meta.w || bm.height!==meta.h) throw new Error('Invalid mask dimensions.');
       proj[key]=bm;
     }
-    await openFile(new File([part.image],meta.name,{type:meta.type}),proj);
-  }catch(e){ setErr(e.message||'Invalid project file.'); }
+    if(ticket!==opening) return;
+    await openFile(new File([part.image],meta.name,{type:meta.type}),proj,ticket);
+  }catch(e){ if(ticket===opening) setErr(e.message||'Invalid project file.'); }
 }
 
 async function save(){
