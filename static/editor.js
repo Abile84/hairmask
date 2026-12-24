@@ -783,7 +783,8 @@ function randomFace(add){
   recordEdit(before); buildFacePanel(); colorDirty=true; draw();
 }
 let fv={}, fTab='eyes', fSide='both';
-function resetFace(){ fv={irisHue:200,irisAmt:0,protect:true}; for(const g of Object.values(FACE_DEF)) for(const [k,,lo] of g.ctl) if(lo===undefined){ if(SIDED.has(k)){ fv[k+'L']=0; fv[k+'R']=0; } else fv[k]=0; } }
+const defaultIrisHue=200;
+function resetFace(){ fv={irisHue:defaultIrisHue,irisAmt:0,protect:true}; for(const g of Object.values(FACE_DEF)) for(const [k,,lo] of g.ctl) if(lo===undefined){ if(SIDED.has(k)){ fv[k+'L']=0; fv[k+'R']=0; } else fv[k]=0; } }
 resetFace();
 const EYE={ R:{c:[33,133],up:159,lo:145,iris:468,ring:[33,7,163,144,145,153,154,155,133,173,157,158,159,160,161,246],brow:[70,63,105,66,107]},
             L:{c:[263,362],up:386,lo:374,iris:473,ring:[362,382,381,380,374,373,390,249,263,466,388,387,386,385,384,398],brow:[300,293,334,296,336]} };
@@ -1269,7 +1270,7 @@ function buildFacePanel(){
     const k=el.dataset.k, sv=el.nextElementSibling, unit=k==='irisHue'?'°':k==='irisAmt'?'%':'';
     el.value=fv[sideKeys(k)[0]];
     sv.textContent=el.value+unit;
-    bindSlider(el,v=>{ for(const key of sideKeys(k)) fv[key]=v; sv.textContent=v+unit; colorDirty=true; draw(); if(k==='irisHue') tintHue(); });
+    bindSlider(el,v=>{ for(const key of sideKeys(k)) fv[key]=v; sv.textContent=v+unit; colorDirty=true; draw(); if(k==='irisHue') tintHue(); },k==='irisHue'?defaultIrisHue:0);
   });
   syncFreeControls(); tintHue();
 }
@@ -1772,7 +1773,7 @@ function recordEdit(before){
   pushUndo(before);
   touch();
 }
-function bindSlider(el,set){
+function bindSlider(el,set,initial=0){
   let start=null, clicks=[];
   el.onpointerdown=()=>{ start=editState(); };
   el.oninput=()=>{
@@ -1797,7 +1798,7 @@ function bindSlider(el,set){
     for(const state of clicks.reverse()){
       if(undo.at(-1)===state) undoBytes-=undoCost(undo.pop());
     }
-    clicks=[]; el.value=0; set(0); recordEdit(before); updButtons();
+    clicks=[]; el.value=initial; set(initial); recordEdit(before); updButtons();
   };
 }
 function doUndo(){
@@ -2050,7 +2051,7 @@ for(const el of $('chair').querySelectorAll('input[type=range]')){
     t[el.id]=v;
     if(hairControls.some(([key])=>el.id===key || el.id===key+'2')) delete t.oldLift;
     syncHair(); draw();
-  });
+  },(el.closest('#tips')?defaultTips:defaultRoots)[el.id]);
 }
 syncHair();
 $('vSplit').onclick=toggleSplit;
