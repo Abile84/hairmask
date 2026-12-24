@@ -2175,13 +2175,11 @@ async function openFile(f,proj=null){
   mouthBox=null;
   if(gl && !colorErr) upload(5,texMouth,null);
   if(moleTool) toggleMoles();
-  sk.moles=[];
   makeupPoints=makeupBox=detailTiles=null;
   $('paintFreckles').setAttribute('aria-pressed',false);
   makeupBypass=makeupShow=false;
   makeup=makeupSettings(proj?.meta.makeup); syncMakeup();
-  if(proj) applySettings(proj.meta);
-  else fv.protect=true;
+  applySettings(proj?.meta);
   if(proj?.irisFix){
     const {x,y}=proj.meta.irisFix, patch=proj.irisFix;
     irisFix=irisPatch(x,y,patch.width,patch.height);
@@ -2257,7 +2255,7 @@ function useFace(points,iris){
     Object.assign(irisGeom[S],{c:[...g.c],rx:g.rx,ry:g.ry,pc:[...g.pc],prx:g.prx,pry:g.pry}); }
   paintIris(); buildFacePanel(); buildSkin(); updButtons(); draw();
 }
-function applySettings(m){
+function applySettings(m={precise,hair:{},face:{}}){
   selectPrecision(m.precise===2 && !$('ultra').classList.contains('hide')?2:m.precise?1:0);
   restoreHair(m.hair);
   resetSkin(); Object.assign(sk,m.skin);

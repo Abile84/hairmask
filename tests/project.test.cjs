@@ -84,3 +84,19 @@ test('edits during the picker stay unsaved and outside the project', async t=>{
     return [edited,JSON.parse(await saved.slice(12,12+size).text()).skin.moles];
   }),[true,[]]);
 });
+
+test('a new photo starts with fresh adjustments',async t=>{
+  const {page,png,errors}=await editor(t);
+  const open=name=>page.evaluate(([bytes,name])=>openFile(new File([new Uint8Array(bytes)],name)),[[...png],name]);
+  await open('one.png');
+  await page.waitForFunction(()=>!busy && layers.hair);
+  await page.evaluate(()=>{
+    roots.amt=80; tips.enabled=true; sk.lum=30; mouth.amount=20;
+    fv.eyeSizeL=50; makeup.cheeks.amount=60; touch();
+  });
+  await open('two.png');
+  await page.waitForFunction(()=>!busy && layers.hair);
+  assert.deepEqual(await page.evaluate(()=>[roots.amt,tips.enabled,sk.lum,mouth.amount,
+    fv.eyeSizeL,makeup.cheeks.amount,edited,dirty,$('amt').value]),[0,false,0,0,0,0,false,false,'0']);
+  assert.deepEqual(errors,[]);
+});
