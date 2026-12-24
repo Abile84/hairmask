@@ -1,0 +1,41 @@
+# The .hairmask project format, version 2
+
+[User guide](guide.md) · [Guida in italiano](guida.md)
+
+A project includes the original photo bytes, potentially including camera metadata. Treat it as private. The file is a sequence of bytes with no padding between sections.
+
+| Byte offset | Length in bytes | Contents |
+| --- | --- | --- |
+| 0 | 8 | ASCII `HMPROJ1` followed by LF (0x0A) |
+| 8 | 4 | Unsigned little-endian integer N |
+| 12 | N | UTF-8 JSON metadata |
+| 12 + N | Rest of file | Binary parts in the order listed by `parts` |
+
+The signature stays the same for versions 1 and 2. Read the JSON field `v` to determine the version. Count UTF-8 **bytes** when calculating N, especially for filenames containing accented characters.
+
+## Metadata
+
+- `app` is `"HairMask"` and `v` is `2`. The reader also accepts version 1 and migrates its face adjustments.
+- `name` and `type` hold the original filename and MIME type. Positive integers `w` and `h` give the decoded image size in pixels after orientation.
+- `precise` selects Fast (0), Precise (1) or Ultra (2). The editor falls back to Precise when Ultra is unavailable. A missing `hairModified` flag is treated as true to protect older masks.
+- `hair` holds root settings and a nested `tips` object. `skin` includes beauty marks as `[x,y,radius]`. `mouth` and `makeup` store their respective adjustments.
+- `face.values` holds slider values and protection settings. When available, `face.points` contains 478 pixel-coordinate pairs. Without points the editor requests face detection again. Each entry in `face.iris` uses side key `L` or `R`, iris center `c` and radii `rx,ry`, and pupil center `pc` and radii `prx,pry`.
+- `parts` is an ordered array of unique `[name, byteLength]` pairs. Each length is a positive integer. The lengths must add up to the exact number of remaining bytes.
+
+## Binary parts
+
+| Name | When written | Contents |
+| --- | --- | --- |
+| `image` | Always | Original file bytes |
+| `mask` | Always | Full-size 8-bit grayscale hair PNG, from 0 (excluded) to 255 (selected) |
+| `field` | Liquify edits | Displacement patch described below |
+| `skinMask` | Retouched skin mask | Full-size canvas PNG with coverage in the alpha channel |
+| `irisFix` | Manual iris mask corrections | Canvas PNG placed at integer pixel coordinates `irisFix.x` and `irisFix.y`. Requires face points and must fit inside the image. |
+
+For example, with `"parts":[["image",12000],["mask",850]]`, the mask begins at byte `12 + N + 12000` and the file ends immediately after its 850 bytes.
+
+In the iris correction patch, red stores added coverage and green stores removed coverage. For an existing iris alpha A and channel values R and G in the range 0–255, the corrected alpha is `R + A * (255 - R - G) / 255`. A pixel with both channels zero leaves the iris unchanged.
+
+The Liquify grid is `ceil(w/2)` columns by `ceil(h/2)` rows. Metadata `field` gives a nonempty rectangle with inclusive `x0,y0` and exclusive `x1,y1` inside that grid. Each cell stores two finite Float32 offsets (x then y) in row-major order. The writer uses native Float32Array byte order, little-endian on supported Windows PCs. The part occupies exactly `8 * (x1 - x0) * (y1 - y0)` bytes.
+
+The editor loads a project with an empty undo history. See `projectBlob`, `validateProject` and `openProject` in [editor.js](../static/editor.js) and the [project round-trip tests](../tests/project.test.cjs).
