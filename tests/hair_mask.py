@@ -21,8 +21,26 @@ class HairMaskTests(unittest.TestCase):
         self.assertRegex(version, r"^\d+\.\d+\.\d+$")
         client = app.app.test_client()
         self.assertEqual(client.get("/id").json["version"], version)
-        with patch.object(app, "config", return_value={}), patch.object(app, "ultra_available", return_value=False):
+        with patch.object(app, "config", return_value={"model": "small"}), patch.object(app, "ultra_available", return_value=False):
             self.assertEqual(client.get("/info").json["version"], version)
+
+    def test_model_errors(self):
+        import app
+        client = app.app.test_client()
+        with patch.object(app, "load_rgb"), self.assertLogs(app.app.logger, level="ERROR"):
+            for route, fn in [("/mask?precise=0", "hair_mask"), ("/mask?precise=1", "hair_mask"),
+                              ("/skin", "skin_mask"), ("/face", "face_landmarks")]:
+                with patch.object(app, fn, side_effect=RuntimeError("internal detail")):
+                    response = client.post(route)
+                    self.assertEqual(response.status_code, 500)
+                    self.assertEqual(response.mimetype, "text/plain")
+                    self.assertNotIn(b"internal detail", response.data)
+
+    def test_missing_models(self):
+        with patch.object(Path, "is_file", return_value=False):
+            missing = segment.missing_models("small")
+        self.assertIn("face_landmarker.task", missing)
+        self.assertIn("vitmatte-small/model.safetensors", missing)
 
     def test_vitmatte_base_requires_both_files(self):
         with tempfile.TemporaryDirectory() as folder, \

@@ -1204,12 +1204,21 @@ function dragIris(px,py,shift){
   else if(k==='pv'){ const r=proj(G.pc)[1]; if(shift&&G.pry>0) G.prx*=r/G.pry; G.pry=r; }
   touch(); paintIris(); draw();
 }
+async function modelRequest(url,options){
+  let r;
+  try{ r=await fetch(url,options); }
+  catch{ throw new Error('Cannot reach HairMask. Restart HairMask.bat.'); }
+  if(!r.ok){
+    const message=await r.text();
+    throw new Error(!message || (r.status>=500 && message.trimStart().startsWith('<'))?'Processing failed. Check the HairMask console.':message);
+  }
+  return r;
+}
 async function runFace(){
   const f=file; face=null; delete layers.iris; irisGeom=null; irisData=null; faceErr=''; irisTexDirty=colorDirty=true; buildFacePanel();
   try{
-    const r=await fetch('/face',{method:'POST',body:f});
+    const r=await modelRequest('/face',{method:'POST',body:f});
     if(f!==file) return;
-    if(!r.ok) throw new Error(await r.text());
     const j=await r.json();
     if(f!==file) return;
     if(j.w!==W || j.h!==H) throw new Error('Face landmarks do not match the image.');
@@ -1406,9 +1415,8 @@ let sk={}; function resetSkin(){ sk.moles=[]; for(const [k] of SKIN_DEF) sk[k]=0
 async function runSkin(){
   const f=file; skinBm=null; delete layers.skin; skinErr=''; skinTexDirty=colorDirty=true;
   try{
-    const r=await fetch('/skin',{method:'POST',body:f});
+    const r=await modelRequest('/skin',{method:'POST',body:f});
     if(f!==file) return;
-    if(!r.ok) throw new Error(await r.text());
     const bm=await createImageBitmap(await r.blob());
     if(f!==file) return;
     if(bm.width!==W || bm.height!==H) throw new Error('The skin mask does not match the image.');
@@ -2202,8 +2210,7 @@ async function runModel(previous=precise){
   const id=++job, t0=performance.now();
   setErr(''); setBusy(true);
   try{
-    const r=await fetch('/mask?precise='+precise,{method:'POST',body:file});
-    if(!r.ok) throw new Error(await r.text());
+    const r=await modelRequest('/mask?precise='+precise,{method:'POST',body:file});
     const bm=await createImageBitmap(await r.blob());
     if(id!==job) return;
     const old=layers.hair;
@@ -2471,15 +2478,16 @@ async function save(){
 // /info runs on the model worker after the preload: it answers only when the models are ready
 const splash=$('splash');
 const splashDelay=setTimeout(()=>splash.classList.add('visible','play'),300);
-fetch('/info').then(r=>{
-  if(!r.ok) throw new Error('Device information unavailable.');
+modelRequest('/info').then(r=>{
   return r.json();
 }).then(c=>{
+  if(c.missing?.length) setErr('Missing models: '+c.missing.join(', ')+'. Run setup.bat.');
+  else if(c.preloadFailed) setErr('Model startup failed. Check the HairMask console.');
   if(c.version) $('appVersion').textContent='HairMask v'+c.version;
   $('ultra').classList.toggle('hide',!c.ultra);
   const d=$('dev'); d.textContent=c.device==='cuda'?c.name:'CPU'; d.classList.toggle('gpu',c.device==='cuda');
   d.title=`ViTMatte ${c.model} · ${c.size} px`;
-}).catch(()=>{ $('dev').textContent=''; $('dev').title=''; }).finally(()=>{
+}).catch(e=>{ setErr(e.message); $('dev').textContent=''; $('dev').title=''; }).finally(()=>{
   clearTimeout(splashDelay);
   splash.classList.remove('visible');
   setTimeout(()=>splash.remove(),200);
