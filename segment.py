@@ -748,19 +748,39 @@ def face_landmarks(rgb: np.ndarray):
         return pts.round(2).tolist()
 
 
+MAX_PIXELS = 16384 ** 2
+
+
 def load_rgb(data: bytes) -> np.ndarray:
     """Decode an image (EXIF rotation applied, as photo editors show it) to RGB uint8."""
     import io
 
     from PIL import Image, ImageOps
 
-    Image.MAX_IMAGE_PIXELS = None
+    Image.MAX_IMAGE_PIXELS = None  # checked below, before decoding
     try:
         im = Image.open(io.BytesIO(data))
-        im = ImageOps.exif_transpose(im)
+        size = im.width * im.height
     except Exception as e:
         raise ValueError("Invalid image") from e
-    return np.array(im.convert("RGB"))
+    if size > MAX_PIXELS:
+        raise ValueError(f"The photo is too large. The limit is {MAX_PIXELS // 10**6} megapixels.")
+    try:
+        im = ImageOps.exif_transpose(im)
+        if im.mode == "I" or im.mode.startswith("I;16"):
+            # Pillow clips 16-bit grayscale at 255 instead of scaling it.
+            gray = np.clip(np.asarray(im), 0, 65535).astype(np.uint32)
+            im = Image.fromarray(((gray + 128) // 257).astype(np.uint8))
+        elif im.has_transparency_data:
+            # Ignore the colours hidden under transparent pixels.
+            rgba = im.convert("RGBA")
+            im = Image.new("RGBA", im.size, "white")
+            im.alpha_composite(rgba)
+        return np.array(im.convert("RGB"))
+    except MemoryError:
+        raise
+    except Exception as e:
+        raise ValueError("Invalid image") from e
 
 
 if __name__ == "__main__":

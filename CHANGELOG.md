@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.1.1
+
+Bug fixes for opening, editing and saving photos. To update, extract the new **HairMask.zip** and run **setup.bat** in its folder. Existing projects open as before.
+
+**Photos**
+
+- Keep the last file requested when two photos or projects are opened in quick succession (#30).
+- Keep transparent areas in exported images instead of turning them black (#31).
+- Read 16-bit grayscale photos correctly when detecting hair, skin and faces (#31).
+- Start each new photo with fresh adjustments in every panel (#14).
+
+**Saving**
+
+- Save projects and masks even if the HairMask console was closed (#8).
+- Keep edits made during a save marked as unsaved (#9).
+
+**Controls and errors**
+
+- Restore each slider to its own default on double-click (#10).
+- Let Space activate the focused button and keep shortcuts from interfering with menus (#17).
+- Report missing models at startup and show readable processing errors (#11).
+
+**Setup and security**
+
+- Reject requests from other websites. Limit photos to 512 MB and 268 megapixels (#32).
+- Install the tested PyTorch version instead of the latest available (#33).
+
+The English and Italian user guides and the project format documentation are now included in `docs`.
+
 ## 0.1.0
 
 First versioned Windows release of HairMask. Download **HairMask.zip**, extract it and run **setup.bat**. Python 3.14 or 3.15 and an internet connection are required for installation. Model weights are downloaded separately.

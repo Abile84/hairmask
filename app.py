@@ -11,7 +11,6 @@ from pathlib import Path
 import webbrowser
 
 import cv2
-import numpy as np
 from flask import Flask, Response, request, send_file
 
 from segment import config, face_landmarks, hair_mask, load_rgb, missing_models, preload, skin_mask, ultra_available
@@ -20,8 +19,26 @@ PORT = int(os.environ.get("HAIRMASK_PORT", 5077))
 APP_ID = "HairMask"
 VERSION = Path(__file__).with_name("VERSION").read_text(encoding="ascii").strip()
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 512 * 2**20  # same limit as editor.js
+HOSTS = {f"{name}:{PORT}" for name in ("127.0.0.1", "localhost")}
+if PORT == 80:  # browsers omit the default port
+    HOSTS |= {"127.0.0.1", "localhost"}
 
 STATIC = Path(__file__).parent / "static"
+
+
+@app.before_request
+def local_only():
+    """Keep other websites from using the models, also through DNS rebinding."""
+    origin = request.headers.get("Origin")
+    # Another HairMask calling /quit sends no Origin. Browsers add it to every POST.
+    if request.host not in HOSTS or (origin and origin not in {f"http://{h}" for h in HOSTS}):
+        return "Open HairMask from its local address.", 403
+
+
+@app.errorhandler(413)
+def too_large(error):
+    return Response("The photo file is too large. The limit is 512 MB.", status=413, mimetype="text/plain")
 
 
 @app.get("/")
@@ -118,17 +135,6 @@ def face():
         return "No face detected.", 404
     h, w = rgb.shape[:2]
     return {"w": w, "h": h, "points": pts}
-
-
-@app.post("/gray")
-def gray():
-    """Raw 8-bit alpha bytes (w*h) from the editor -> grayscale PNG."""
-    w, h = int(request.args["w"]), int(request.args["h"])
-    data = np.frombuffer(request.get_data(), np.uint8)
-    if data.size != w * h:
-        return "Incomplete mask data. Try saving again.", 400
-    ok, png = cv2.imencode(".png", data.reshape(h, w))
-    return Response(png.tobytes(), mimetype="image/png")
 
 
 def _get(path, timeout):
