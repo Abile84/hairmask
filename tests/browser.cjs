@@ -18,7 +18,6 @@ exports.editor = async function editor(t) {
     if (name === '/info') return route.fulfill({ json: {version} });
     if (name === '/face') return route.fulfill({ status: 400, body: '<b>No face</b>' });
     if (['/skin','/mask'].includes(name)) return route.fulfill({ body: png, contentType: 'image/png' });
-    if (name === '/gray') return route.fulfill({ body: png, contentType: 'image/png' });
     return route.fulfill({ path: path.join(__dirname, '..', name === '/' ? 'static/index.html' : name) });
   });
   await page.goto('http://localhost/');

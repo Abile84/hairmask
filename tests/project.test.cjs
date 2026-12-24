@@ -23,11 +23,13 @@ test('project import validates before replacing the current edit', async t => {
     window.showSaveFilePicker = async () => ({createWritable:async()=>({
       write:async blob=>{ saved=blob; }, close:async()=>{}
     })});
+    layers.hair.A.forEach((_,i,a)=>a[i]=i%256);
     await saveProject();
     if (!saved) throw Error($('err').textContent || 'Failed to save');
     const end = 12 + new DataView(await saved.slice(8,12).arrayBuffer()).getUint32(0,true);
     const meta = JSON.parse(await saved.slice(12,end).text());
     await openProject(saved);
+    if(!layers.hair.A.every((v,i)=>v===i%256)) throw Error('Mask values changed');
     const reopened = [$('err').textContent, document.querySelector('[data-sk="lum"]').value, fv.eyeSizeL];
     meta.hair.sat = 100.00000000000036;
     await openProject(project(meta, saved.slice(end)));

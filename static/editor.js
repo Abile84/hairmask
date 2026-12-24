@@ -2264,6 +2264,31 @@ function pngBlob(c){
     if(blob) resolve(blob); else reject(new Error('Could not save the mask.'));
   },'image/png'));
 }
+// Canvas PNGs are RGBA. Keep the original single-channel, 8-bit mask format.
+function pngChunk(type,data){
+  const bytes=new Uint8Array(12+data.length), view=new DataView(bytes.buffer);
+  view.setUint32(0,data.length);
+  bytes.set(new TextEncoder().encode(type),4);
+  bytes.set(data,8);
+  let crc=-1;
+  for(let i=4;i<bytes.length-4;i++){
+    crc^=bytes[i];
+    for(let bit=0;bit<8;bit++) crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+  }
+  view.setUint32(bytes.length-4,~crc);
+  return bytes;
+}
+async function maskPNG(){
+  const header=new Uint8Array(13), view=new DataView(header.buffer);
+  view.setUint32(0,W); view.setUint32(4,H); header[8]=8;
+  const rows=new Uint8Array((W+1)*H); // filter byte 0 before each scanline
+  for(let y=0;y<H;y++) rows.set(layers.hair.A.subarray(y*W,(y+1)*W),y*(W+1)+1);
+  const stream=new Blob([rows]).stream().pipeThrough(new CompressionStream('deflate'));
+  const compressed=new Uint8Array(await new Response(stream).arrayBuffer());
+  return new Blob([new Uint8Array([137,80,78,71,13,10,26,10]),
+    pngChunk('IHDR',header),pngChunk('IDAT',compressed),pngChunk('IEND',new Uint8Array())],
+    {type:'image/png'});
+}
 async function saveProject(){
   if(!layers.hair || busy) return;
   if(stroke || irisDrag) endStroke();
@@ -2275,9 +2300,7 @@ async function saveProject(){
   }
   setBusy(true);
   try{
-    const r=await fetch(`/gray?w=${W}&h=${H}`,{method:'POST',body:layers.hair.A});
-    if(!r.ok) throw new Error(await r.text());
-    const mask=await r.blob(), iris=irisValues();
+    const mask=await maskPNG(), iris=irisValues();
     const meta={app:'HairMask',v:2,name:file.name,type:file.type,w:W,h:H,precise,hairModified:layers.hair.modified,
       makeup:makeupSettings(makeup),hair:{...roots,tips:{...tips}},skin:{...sk},mouth:{...mouth},face:{values:{...fv},points:face,iris},
       parts:[['image',file.size],['mask',mask.size]]};
@@ -2428,9 +2451,7 @@ async function save(){
   if(!layers.hair) return;
   setBusy(true); setErr('');
   try{
-    const r=await fetch(`/gray?w=${W}&h=${H}`,{method:'POST',body:layers.hair.A});
-    if(!r.ok) throw new Error(await r.text());
-    const url=URL.createObjectURL(await r.blob());
+    const url=URL.createObjectURL(await maskPNG());
     const l=document.createElement('a'); l.href=url; l.download=baseName+'_mask.png'; l.click();
     setTimeout(()=>URL.revokeObjectURL(url),5000);
     dirty=false;
