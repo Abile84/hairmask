@@ -481,13 +481,30 @@ vec2 disp(vec2 q,bool local){
   }
   return d;
 }
+vec4 cubic(float f){
+  return vec4(((2.0-f)*f-1.0)*f, (3.0*f-5.0)*f*f+2.0, ((4.0-3.0*f)*f+1.0)*f, (f-1.0)*f*f)*0.5;
+}
+// Catmull-Rom on premultiplied colours. Limiting it to the four nearest pixels prevents halos.
+vec4 sharp(vec2 q){
+  vec2 base=floor(q-0.5), f=q-0.5-base;
+  vec4 wx=cubic(f.x), wy=cubic(f.y), sum=vec4(0.0), lo=vec4(1.0), hi=vec4(0.0);
+  for(int j=0;j<4;j++) for(int i=0;i<4;i++){
+    vec4 c=texture2D(uSrc,(base+vec2(float(i),float(j))-0.5)/uSize);
+    float x=i==0?wx.x:i==1?wx.y:i==2?wx.z:wx.w, y=j==0?wy.x:j==1?wy.y:j==2?wy.z:wy.w;
+    sum+=x*y*c;
+    if(i>0 && i<3 && j>0 && j<3){ lo=min(lo,c); hi=max(hi,c); }
+  }
+  return clamp(sum,lo,hi);
+}
 void main(){
   vec2 p=vUv*uSize, q=p;
   bool local=uFree!=0 && p.x>uRegion.x && p.y>uRegion.y && p.x<uRegion.z && p.y<uRegion.w;
   if(local || (uN>0 && p.x>uBox.x && p.y>uBox.y && p.x<uBox.z && p.y<uBox.w)){
     for(int k=0;k<8;k++) q=mix(q,p-disp(q,local),local?0.8:1.0);
   }
-  vec4 c=texture2D(uSrc, q/uSize);
+  vec2 moved=abs(q-p);
+  // Pixels that do not move keep their exact value.
+  vec4 c=max(moved.x,moved.y)<0.002 ? texture2D(uSrc,q/uSize) : sharp(q);
   gl_FragColor=c.a>0.0 ? vec4(c.rgb/c.a, c.a) : vec4(0.0);
 }`;
 const VS=`attribute vec2 p; varying vec2 vUv; void main(){ vUv=vec2(p.x+1.0, 1.0-p.y)*0.5; gl_Position=vec4(p,0.0,1.0); }`;
