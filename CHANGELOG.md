@@ -7,6 +7,7 @@
 - Save directly to the open project in Chrome and Edge, also after a recovery. Use **Save project as** for a copy (#39).
 - Keep skin, eyelashes and hair sharper in areas reshaped with Face or Liquify. Existing projects with these edits look slightly sharper; the other pixels do not change (#41).
 - Keep irises round when you change **Opening** or **Width** in Eyes. Existing projects that use them look the same: select **Keep irises round** to update them. HairMask 0.1.1 cannot open new projects that use this option with those sliders (#42).
+- Fade Liquify edits in a single area with the new **Restore** brush (**U**) (#43).
 
 ## 0.1.1
 

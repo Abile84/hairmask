@@ -63,7 +63,7 @@ Press **V**. In **Eyes**, try a small change on both sides before adjusting one 
 
 In **Irises**, zoom in and fit the blue handles to the iris and the white handles to the pupil. Drag inside to move, hold **Shift** while dragging a handle to preserve proportions, or double-click inside to restore the estimate. **H** switches between handles and brush. In brush mode **A** shows the area. Adjust **Hue** and **Intensity** after checking the outline.
 
-In **Liquify**, drag with **Push** (**P**), expand with **Bloat** (**G**) or shrink with **Pucker** (**S**). Adjust **Size** and **Hardness** first. **Ctrl+Z** undoes one gesture. **Reset liquify** clears freehand distortions only.
+In **Liquify**, drag with **Push** (**P**), expand with **Bloat** (**G**) or shrink with **Pucker** (**S**). **Restore** (**U**) gradually brings the area under the brush back to its shape before Liquify and leaves the Face sliders alone. Adjust **Size** and **Hardness** first. **Ctrl+Z** undoes one gesture. **Reset liquify** clears freehand distortions only.
 
 ## Save and reopen
 

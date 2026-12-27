@@ -109,7 +109,7 @@ function render(){
   }
   if(showIrisEdit()) drawIrisEdit();
   if(ptr && !pan && !spaceDown && activeLayer() && !nearSplit(ptr.x)){
-    const r=Math.max(1,size/2*s), sub=activeLayer()===freeLayer ? freeTool==='deflate' : (stroke?stroke.mode:curMode(ptr.alt))==='sub';
+    const r=Math.max(1,size/2*s), sub=activeLayer()===freeLayer ? freeTool==='deflate'||freeTool==='restore' : (stroke?stroke.mode:curMode(ptr.alt))==='sub';
     ctx.lineWidth=3; ctx.strokeStyle='#000a';
     ctx.beginPath(); ctx.arc(ptr.x,ptr.y,r,0,7); ctx.stroke();
     ctx.lineWidth=1.2; ctx.strokeStyle='#fff';
@@ -415,7 +415,8 @@ function fieldAt([x,y]){
 function freeDab(st,x,y,p){
   const dx=x-st.lastX, dy=y-st.lastY;
   st.lastX=x; st.lastY=y;
-  const push=st.tool==='push';
+  const push=st.tool==='push', restore=st.tool==='restore';
+  if(restore && !fieldBox) return;
   let strength=penOpacity()?p:1;
   if(!push){
     // A pressure ramp at rest counts as one tap, regardless of the pen's sample rate.
@@ -427,8 +428,9 @@ function freeDab(st,x,y,p){
   if(!strength || (push && !dx && !dy)) return;
   const r=Math.max(2,size*brushScale(p)/2);
   const [cx,cy]=st.source([x-dx/2,y-dy/2]);
-  const x0=Math.max(0,Math.floor((cx-r)*fw/W)), x1=Math.min(fw,Math.ceil((cx+r)*fw/W));
-  const y0=Math.max(0,Math.floor((cy-r)*fh/H)), y1=Math.min(fh,Math.ceil((cy+r)*fh/H));
+  const edge=restore?fieldBox:{x0:0,y0:0,x1:fw,y1:fh};
+  const x0=Math.max(edge.x0,Math.floor((cx-r)*fw/W)), x1=Math.min(edge.x1,Math.ceil((cx+r)*fw/W));
+  const y0=Math.max(edge.y0,Math.floor((cy-r)*fh/H)), y1=Math.min(edge.y1,Math.ceil((cy+r)*fh/H));
   if(x0>=x1 || y0>=y1) return;
   field??=new Float32Array(2*fw*fh);
   // Snapshot each touched tile only once, including on a looping stroke.
@@ -437,13 +439,20 @@ function freeDab(st,x,y,p){
     if(!st.tiles.has(key)) st.tiles.set(key,fieldPatch({x0:i,y0:j,x1:Math.min(fw,i+32),y1:Math.min(fh,j+32)}));
   }
   const core=.65*hard/100, sign=st.tool==='inflate'?1:-1;
-  const gain=strength*(push ? .26 : .075*sign);
+  const gain=strength*(push ? .26 : restore ? .15 : .075*sign);
+  if(!restore) st.changed=true;
   for(let j=y0;j<y1;j++) for(let i=x0;i<x1;i++){
     const ex=(i+.5)*W/fw-cx, ey=(j+.5)*H/fh-cy;
     const d=Math.sqrt(ex*ex+ey*ey)/r;
     if(d>=1) continue;
     // Keep a soft rim even at full hardness to avoid tearing the image.
     const t=Math.max(0,(d-core)/(1-core)), w=gain*(1-t*t*(3-2*t)), n=2*(j*fw+i);
+    if(restore){
+      if(!field[n] && !field[n+1]) continue;
+      // Fade towards the original. Drop what is too small to see, so the area gets there.
+      for(const k of [n,n+1]){ field[k]*=1-w; if(Math.abs(field[k])<.03) field[k]=0; }
+      st.changed=true; continue;
+    }
     field[n]+=w*(push?dx:ex);
     field[n+1]+=w*(push?dy:ey);
   }
@@ -1290,7 +1299,8 @@ function sideKeys(k){ return !SIDED.has(k) ? [k] : fSide==='both' ? [k+'L',k+'R'
 const freeTools={
   push:['Push (P)','M3 12h18m-7-7 7 7-7 7'],
   inflate:['Bloat (G)','M4 10V4h6M4 4l6 6m10 4v6h-6m6 0-6-6M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6'],
-  deflate:['Pucker (S)','M4 4l6 6m-6 0h6V4m10 16-6-6m6 0h-6v6M20 4l-6 6m6 0h-6V4M4 20l6-6m-6 0h6v6']
+  deflate:['Pucker (S)','M4 4l6 6m-6 0h6V4m10 16-6-6m6 0h-6v6M20 4l-6 6m6 0h-6V4M4 20l6-6m-6 0h6v6'],
+  restore:['Restore (U)','M3 8q3-6 6 0t6 0 6 0M3 17h18']
 };
 function selectFree(tool){
   if(stroke) endStroke();
@@ -1793,7 +1803,7 @@ function endStroke(e){
     if(b.tool==='push' && (b.x!==b.lastX || b.y!==b.lastY)){
       freeDab(b,b.x,b.y,b.p);
     }
-    if(b.tiles.size){
+    if(b.changed){
       pushUndo({kind:'free',box:b.box,patches:[...b.tiles.values()]});
       touch();
     }
@@ -2237,7 +2247,7 @@ addEventListener('keydown',e=>{
   else if(k==='a' && view==='color' && cTab==='skin') toggleSkinShow();
   else if(k==='a' && view==='face' && fTab==='iris' && !irisHandlesOn){ irisShow=!irisShow; colorDirty=true; draw(); }
   else if(k==='h' && view==='face' && fTab==='iris') toggleIrisHandles();
-  else if(view==='face' && ['p','g','s'].includes(k)) selectFree({p:'push',g:'inflate',s:'deflate'}[k]);
+  else if(view==='face' && ['p','g','s','u'].includes(k)) selectFree({p:'push',g:'inflate',s:'deflate',u:'restore'}[k]);
   else if(k==='d' && view==='face') toggleProtection();
   else if(k==='r' && view==='face') randomFace(e.shiftKey);
   else if(k==='y') toggleSplit();

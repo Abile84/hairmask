@@ -113,3 +113,61 @@ test('projects keep their irises and store the option only when needed', async t
   });
   assert.deepEqual(errors, []);
 });
+
+test('Restore fades Liquify under the brush only', async t => {
+  const {page, errors} = await editor(t);
+  await openEyes(page);
+  await page.setViewportSize({width:1000, height:800});
+  const result = await page.evaluate(async () => {
+    cv.setPointerCapture = () => {};
+    const drag = (tool, x0, y0, x1, y1, pen) => {
+      selectFree(tool);
+      const send = (type, x, y) => {
+        const r = cv.getBoundingClientRect();
+        cv.dispatchEvent(new PointerEvent(type, {clientX:r.left+ox+s*x, clientY:r.top+oy+s*y, pointerId:1, button:0,
+          pointerType:pen ? 'pen' : 'mouse', pressure:pen || .5}));
+      };
+      send('pointerdown', x0, y0);
+      for (let i = 1; i <= 8; i++) send('pointermove', x0 + (x1-x0)*i/8, y0 + (y1-y0)*i/8);
+      send('pointerup', x1, y1);
+    };
+    const at = (x, y) => Math.hypot(...fieldAt([x, y])), out = {};
+    set({smile:30}); setView('face'); setSize(40); setHard(50);
+    drag('restore', 40, 40, 60, 40); out.nothing = [undo.length, field];
+    drag('push', 40, 40, 60, 40); drag('push', 110, 130, 125, 130);
+    const before = field.slice(), start = at(50, 40), far = at(118, 130), entries = undo.length;
+    drag('restore', 5, 150, 15, 150); out.outside = undo.length - entries;
+    const values = [start]; let overshoot = 0;
+    for (let i = 0; i < 25; i++) {
+      drag('restore', 25, 40, 75, 40); values.push(at(50, 40));
+      for (let k = 0; k < field.length; k++) if (field[k]*before[k] < 0 || Math.abs(field[k]) > Math.abs(before[k])) overshoot++;
+    }
+    out.values = values; out.overshoot = overshoot; out.far = at(118, 130) === far && far > 1;
+    out.smile = fv.smile;
+    const last = field.slice(), same = a => field.every((v, i) => v === a[i]);
+    const blob = await projectBlob();
+    while (undo.length > entries) doUndo(); out.undo = same(before);
+    while (redo.length) doRedo(); out.redo = same(last);
+    await openProject(new File([blob], 'p.hairmask')); out.saved = $('err').textContent + same(last);
+    // A light pen fades less than a firm one.
+    const fade = pressure => {
+      initField(); restoreField({x0:0, y0:0, x1:fw, y1:fh, data:new Float32Array(2*fw*fh).fill(6)});
+      drag('restore', 30, 40, 70, 40, pressure); return at(50, 40);
+    };
+    if (!penOpacity()) $('penOpacity').click();
+    out.pen = [fade(.2), fade(1)];
+    selectFree('push'); return out;
+  });
+  assert.deepEqual(result.nothing, [0, null]);
+  assert.equal(result.outside, 0);
+  const v = result.values;
+  assert.ok(v[0] > 1 && v[1] < v[0]*.8 && v[1] > v[0]*.1, 'one pass ' + v.slice(0, 4));
+  assert.ok(v.every((x, i) => !i || x <= v[i-1]), String(v));
+  assert.equal(v.at(-1), 0);
+  assert.equal(result.overshoot, 0);
+  assert.deepEqual([result.far, result.smile, result.undo, result.redo, result.saved], [true, 30, true, true, 'true']);
+  assert.ok(result.pen[1] < result.pen[0] - .5, 'pen ' + result.pen);
+  await page.keyboard.press('u');
+  assert.equal(await page.evaluate(() => freeTool), 'restore');
+  assert.deepEqual(errors, []);
+});

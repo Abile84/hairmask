@@ -65,7 +65,7 @@ Premi **V**. In **Eyes** prova una piccola modifica su entrambi i lati prima di 
 
 In **Irises** ingrandisci l’occhio e adatta le maniglie blu all’iride e quelle bianche alla pupilla. Trascina all’interno per spostare l’ellisse, tieni premuto **Shift** mentre trascini una maniglia per mantenere le proporzioni o fai doppio clic all’interno per ripristinare la stima. **H** alterna maniglie e pennello. Con il pennello attivo, **A** mostra l’area. Controlla il bordo prima di regolare **Hue** e **Intensity**.
 
-In **Liquify** trascina con **Push** (**P**), espandi con **Bloat** (**G**) o restringi con **Pucker** (**S**). Regola prima **Size** e **Hardness**. **Ctrl+Z** annulla un gesto. **Reset liquify** elimina solo le deformazioni a mano libera.
+In **Liquify** trascina con **Push** (**P**), espandi con **Bloat** (**G**) o restringi con **Pucker** (**S**). **Restore** (**U**) riporta gradualmente la zona sotto il pennello alla forma precedente al Liquify, senza modificare i cursori di Face. Regola prima **Size** e **Hardness**. **Ctrl+Z** annulla un gesto. **Reset liquify** elimina solo le deformazioni a mano libera.
 
 ## Salvare e riaprire
 
