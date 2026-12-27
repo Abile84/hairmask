@@ -1,14 +1,26 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+Recovery after a crash, redo, direct project saving and more precise face adjustments. To update, extract the new **HairMask.zip** and run **setup.bat** in its folder.
+
+**Before you update**
+
+- Existing projects open with the same settings. Areas reshaped with Face or Liquify look slightly sharper.
+- HairMask 0.1.1 and earlier cannot open some projects saved with 0.2.0: those using **Opening** or **Width** with round irises, those where **Keep irises round** was turned off without using these sliders, and those with different values on the two sides of the nose, mouth or face shape.
+
+**Saving and history**
 
 - Recover the photo, masks and adjustments after a browser or PC crash. A copy of unsaved work, including the photo, stays in the browser until you save the project, open another photo or discard it (#34). On a slow disk the work is offered as soon as the copy can be read.
+- Save directly to the open project in Chrome and Edge, also after a recovery. Use **Save project as** (Ctrl+Alt+Shift+S) for a copy (#39).
 - Redo undone edits with Ctrl+Y or Ctrl+Shift+Z. The history of hair and skin masks uses a quarter of the memory (#15).
-- Save directly to the open project in Chrome and Edge, also after a recovery. Use **Save project as** for a copy (#39).
-- Keep skin, eyelashes and hair sharper in areas reshaped with Face or Liquify. Existing projects with these edits look slightly sharper; the other pixels do not change (#41).
-- Keep irises round when you change **Opening** or **Width** in Eyes. Existing projects that use them look the same: select **Keep irises round** to update them. HairMask 0.1.1 cannot open new projects that use this option with those sliders (#42).
+
+**Face and Liquify**
+
+- Keep skin, eyelashes and hair sharper in reshaped areas. The other pixels do not change (#41).
+- Keep irises round when you change **Opening** or **Width** in Eyes. Existing projects that use these sliders keep their look: select **Keep irises round** to update them (#42).
 - Fade Liquify edits in a single area with the new **Restore** brush (**U**) (#43).
-- Adjust the left and right sides separately for face sides, temples, jaw, cheekbones, cheeks, nostrils and smile. HairMask 0.1.1 cannot open projects where the two sides differ (#44).
+- Adjust the left and right sides separately for face sides, temples, jaw, cheekbones, cheeks, nostrils and smile (#44).
 
 ## 0.1.1
 

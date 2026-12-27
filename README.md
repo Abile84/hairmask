@@ -61,7 +61,7 @@ Ultra uses an additional [face parsing model](https://huggingface.co/jonathandin
 
 ## Edit your first portrait
 
-**1. Check the hair mask.** Drag a portrait into the window or press **Ctrl+O**. Press **M** to switch between the overlay and the mask. Paint missing strands with **B** and remove unwanted areas with **E**. Use **Ctrl+Z** to undo.
+**1. Check the hair mask.** Drag a portrait into the window or press **Ctrl+O**. Press **M** to switch between the overlay and the mask. Paint missing strands with **B** and remove unwanted areas with **E**. Use **Ctrl+Z** to undo and **Ctrl+Y** to redo.
 
 ![Hair selection over the original portrait and brush controls](docs/screenshots/mask.jpg)
 
@@ -83,7 +83,7 @@ Hair colors are visual previews. Actual dye results depend on the hair and produ
 | Face and Liquify | Irises |
 | --- | --- |
 | ![Eye and face adjustments](docs/screenshots/face.jpg) | ![Iris and pupil handles](docs/screenshots/irises.jpg) |
-| Press **V** to adjust facial features. Choose **Liquify** to push, expand or shrink an area with a brush. | Choose **Irises**. Drag the blue handles around the iris and the white handles around the pupil, then adjust hue and intensity. |
+| Press **V** to adjust facial features. Choose **Left** or **Right** to correct one side. Choose **Liquify** to push, expand or shrink an area with a brush, or **Restore** to fade those edits. | Choose **Irises**. Drag the blue handles around the iris and the white handles around the pupil, then adjust hue and intensity. |
 
 Hold **\** to see the original. Double-click a slider to reset it. Press **F1** for all shortcuts.
 
@@ -92,10 +92,15 @@ Hold **\** to see the original. Double-click a slider to reset it. Press **F1** 
 | Action | Shortcut | Result |
 | --- | --- | --- |
 | Save project | Ctrl+Alt+S | An editable `.hairmask` file that includes the original photo |
+| Save project as | Ctrl+Alt+Shift+S | A copy of the project in a new file |
 | Save image | Ctrl+Shift+S | A full-size PNG of the edited portrait |
 | Save mask | Ctrl+S | A grayscale PNG of the hair selection |
 
-To keep editing later, open the project with **Ctrl+O**. Switching mask modes asks for confirmation if the mask was retouched. Press **Ctrl+Z** to restore the previous mask and mode.
+In Chrome and Edge, **Save project** updates the open project. Other browsers download a new file each time. To keep editing later, open the project with **Ctrl+O**.
+
+If the browser or PC crashes, HairMask offers your unsaved work at the next start.
+
+Switching mask modes asks for confirmation if the mask was retouched. Press **Ctrl+Z** to restore the previous mask and mode.
 
 ## Versions and support
 
