@@ -58,13 +58,15 @@ async function writeDraft(){
   if(draftWriting || stroke || irisDrag){ scheduleDraft(); return; }
   draftWriting=true;
   const photo=img, saved=revision, token=draftToken, image=file, name=file.name;
+  // After a recovery, Save project still updates the same file.
+  const handle=window.FileSystemFileHandle && projHandle instanceof FileSystemFileHandle ? projHandle : null;
   try{
     const [{head,tail},db]=await Promise.all([projectParts(true),openDrafts()]);
     draftUnlock??=await lockDraft(draftId);
     if(token!==draftToken) return;
     await draftTx(db,'readwrite',(drafts,photos)=>{
       if(draftPhoto!==photo) photos.put(image,draftId);
-      drafts.put({id:draftId,name,time:Date.now(),head:new Blob(head),tail:new Blob(tail)});
+      drafts.put({id:draftId,name,handle,time:Date.now(),head:new Blob(head),tail:new Blob(tail)});
     });
     if(token!==draftToken) return;
     draftPhoto=photo; draftRevision=saved;
@@ -123,7 +125,9 @@ async function recoverDrafts(){
         if(choice!=='restore') continue;
         if(!photo.result) throw new Error('The autosave copy is incomplete.');
         const before=img;
-        await openProject(new Blob([draft.head,photo.result,draft.tail]));
+        const work=new Blob([draft.head,photo.result,draft.tail]);
+        if(draft.handle) fileHandles.set(work,draft.handle);
+        await openProject(work);
         if(img===before) return;   // openProject has shown the error
         draftId=id; draftUnlock=unlock; draftPhoto=img; draftRevision=revision; kept=true;
         edited=true;

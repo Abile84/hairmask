@@ -1964,7 +1964,7 @@ function restoreHair({tips:ends,...base}){
   syncHair();
 }
 function setCursor(){ cv.className = !img ? '' : (spaceDown||pan) ? 'pan' : activeLayer() ? 'brush' : editingFreckles() ? 'freckles' : ''; }
-function updButtons(){ $('undo').disabled=busy||!undo.length; $('redo').disabled=busy||!redo.length; $('save').disabled=$('saveP').disabled=!layers.hair||busy; $('saveC').disabled=!(layers.hair||face)||busy||!!colorErr||!!gl?.isContextLost(); }
+function updButtons(){ $('undo').disabled=busy||!undo.length; $('redo').disabled=busy||!redo.length; $('save').disabled=$('saveP').disabled=$('saveAs').disabled=!layers.hair||busy; $('saveC').disabled=!(layers.hair||face)||busy||!!colorErr||!!gl?.isContextLost(); }
 $('size').oninput=e=>setSize(slider2s(+e.target.value));
 $('hard').oninput=e=>setHard(+e.target.value);
 $('opac').oninput=e=>setOpac(e.target.value/100);
@@ -2109,7 +2109,9 @@ for(const el of $('chair').querySelectorAll('input[type=range]')){
 }
 syncHair();
 $('vSplit').onclick=toggleSplit;
-$('saveP').onclick=saveProject;
+$('saveP').onclick=()=>saveProject();
+$('saveAs').onclick=()=>saveProject(true);
+if(!window.showSaveFilePicker) $('saveAs').classList.add('hide');   // every save is already a new download
 $('saveC').onclick=saveColor;
 $('undo').onclick=doUndo;
 $('redo').onclick=doRedo;
@@ -2122,8 +2124,7 @@ $('z100').onclick=()=>zoomTo(1/dpr);
 const helpDialog=$('help');
 $('helpB').onclick=()=>helpDialog.showModal();
 helpDialog.onclick=()=>helpDialog.close();
-$('open').onclick=()=>$('file').click();
-$('drop').onclick=()=>$('file').click();
+$('open').onclick=$('drop').onclick=pickFile;
 $('save').onclick=save;
 function selectPrecision(value){
   precise=value;
@@ -2150,13 +2151,13 @@ addEventListener('keydown',e=>{
   if(helpDialog.open || recoverDialog.open) return;
   if(e.target.matches?.('select,input,textarea,[contenteditable]') && !e.ctrlKey && !e.metaKey) return;
   if(e.key===' ' && e.target.closest?.('button,input,select')) return;
-  if((e.ctrlKey||e.metaKey) && e.altKey && k==='s'){ e.preventDefault(); if(!$('saveP').disabled) saveProject(); return; }
+  if((e.ctrlKey||e.metaKey) && e.altKey && k==='s'){ e.preventDefault(); if(!$('saveP').disabled) saveProject(e.shiftKey); return; }
   if(e.key==='\\' || e.code==='Backquote'){ e.preventDefault(); if(!showOrig && img){ showOrig=true; colorDirty=true; draw(); } return; }
   if((e.ctrlKey||e.metaKey) && !e.altKey){  // AltGr = Ctrl+Alt: allow [ ] on Italian keyboards
     if(k==='z'){ e.preventDefault(); e.shiftKey?doRedo():doUndo(); }
     else if(k==='y'){ e.preventDefault(); doRedo(); }
     else if(k==='s'){ e.preventDefault(); if(e.shiftKey){ if(!$('saveC').disabled) saveColor(); } else if(!$('save').disabled) save(); }
-    else if(k==='o'){ e.preventDefault(); $('file').click(); }
+    else if(k==='o'){ e.preventDefault(); pickFile(); }
     else if(e.key==='+'||e.key==='='||e.code==='NumpadAdd'){ e.preventDefault(); zoomCenter(1.25); }
     else if(e.key==='-'||e.code==='NumpadSubtract'){ e.preventDefault(); zoomCenter(1/1.25); }
     else if(e.code==='Digit1'||e.code==='Numpad1'){ e.preventDefault(); zoomTo(1/dpr); }
@@ -2200,7 +2201,27 @@ addEventListener('blur',()=>{ spaceDown=false; showOrig=false; setCursor(); draw
 /* ---------- files ---------- */
 ['dragenter','dragover'].forEach(t=>addEventListener(t,e=>{e.preventDefault(); $('drop').classList.add('over'); document.body.classList.add('dragging');}));
 ['dragleave','drop'].forEach(t=>addEventListener(t,e=>{e.preventDefault(); $('drop').classList.remove('over'); document.body.classList.remove('dragging');}));
-addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) openAny(f); });
+const fileHandles=new WeakMap();   // opened file -> its handle on disk, to save the project over it
+addEventListener('drop',async e=>{
+  const f=e.dataTransfer.files[0]; if(!f) return;
+  if(/\.hairmask$/i.test(f.name)){
+    // Ask during the event: the items are gone afterwards. Without a handle, saving asks where.
+    const item=[...e.dataTransfer.items].find(i=>i.kind==='file');
+    const h=await item?.getAsFileSystemHandle?.().catch(()=>null);
+    if(h?.kind==='file') fileHandles.set(f,h);
+  }
+  openAny(f);
+});
+const PICK_TYPES=[{description:'Photos and projects',accept:{
+  'image/*':['.jpg','.jpeg','.png','.webp','.avif','.bmp','.gif'],
+  'application/x-hairmask':['.hairmask'],'application/x-hmlook':['.hmlook']}}];
+async function pickFile(){
+  if(!window.showOpenFilePicker){ $('file').click(); return; }
+  try{
+    const [h]=await showOpenFilePicker({types:PICK_TYPES}), f=await h.getFile();
+    fileHandles.set(f,h); openAny(f);
+  }catch(e){ if(e.name!=='AbortError') setErr(e.message||'Cannot open the file.'); }
+}
 $('file').onchange=()=>{ const f=$('file').files[0]; $('file').value=''; if(f) openAny(f); };
 addEventListener('beforeunload',e=>{ if(dirty||edited){ e.preventDefault(); e.returnValue=''; } });
 
@@ -2228,7 +2249,7 @@ async function openFile(f,proj=null,ticket=++opening){
   catch{ if(ticket===opening) setErr(proj?'Cannot read the project photo.':'Unsupported image format. Use JPG, PNG or WebP.'); return; }
   if(ticket!==opening){ bm.close(); return; }
   if(proj && (bm.width!==proj.meta.w || bm.height!==proj.meta.h)){ setErr('The photo dimensions do not match the project.'); return; }
-  file=f; baseName=f.name.replace(/\.[^.]+$/,''); preFaceView=null; projHandle=null;
+  file=f; baseName=f.name.replace(/\.[^.]+$/,''); preFaceView=null; projHandle=proj?.handle||null;
   img=bm; W=bm.width; H=bm.height;
   layers={}; irisFix=null; skinBm=null; stroke=irisDrag=lastCentre=null; job++;
   strokeC=document.createElement('canvas'); strokeC.width=W; strokeC.height=H; sctx=strokeC.getContext('2d',{willReadFrequently:true});
@@ -2309,7 +2330,7 @@ function applyMask(bm){  // grayscale mask bitmap -> alpha channel of a white la
    (original photo bytes, edited mask as grayscale PNG). The face points are stored too, so the
    liquify and the iris ellipses come back exactly even if the face model changes. */
 const PMAGIC='HMPROJ1\n';
-let projHandle=null;   // file chosen at the first save: later saves overwrite it
+let projHandle=null;   // project file opened or last saved: Save project overwrites it
 function useFace(points,iris){
   face=points; faceErr=''; buildIris(); buildMouth(); bandsDirty=colorDirty=true;
   if(iris) for(const S of ['R','L']) if(iris[S]){ const g=iris[S];
@@ -2399,28 +2420,39 @@ async function projectBlob(){
   const {head,image,tail}=await projectParts();
   return new Blob([...head,image,...tail],{type:'application/octet-stream'});
 }
-async function projectTarget(name){
-  if(projHandle || !window.showSaveFilePicker) return projHandle;
+async function projectTarget(name,as){
+  if(projHandle && !as){
+    // The browser asks once before changing a file that was only opened.
+    const h=projHandle, state=await h.requestPermission?.({mode:'readwrite'});
+    if(state && state!=='granted') throw new Error('Permission to change the project file denied. Use Save project as.');
+    return h;
+  }
+  if(!window.showSaveFilePicker) return null;
   try{ return await showSaveFilePicker({suggestedName:name,types:[{description:'HairMask',accept:{'application/x-hairmask':['.hairmask']}}]}); }
   catch(e){ if(e.name==='AbortError') throw e; return null; }
 }
-async function saveProject(){
+async function saveProject(as=false){
   if(!layers.hair || busy) return;
   if(stroke || irisDrag) endStroke();
-  const photo=img, savedRevision=revision, name=baseName+'.hairmask';
+  const photo=img, savedRevision=revision, name=projHandle?.name||baseName+'.hairmask';
   setErr(''); setBusy(true);
   try{
-    const [h,blob]=await Promise.all([projectTarget(name),projectBlob()]);
+    const [h,blob]=await Promise.all([projectTarget(name,as),projectBlob()]);
     if(h){
-      const w=await h.createWritable(); await w.write(blob); await w.close();
+      const w=await h.createWritable();
+      try{ await w.write(blob); }
+      catch(e){ await w.abort?.().catch(()=>{}); throw e; }   // leaves the previous project intact
+      await w.close();
       if(img===photo) projHandle=h;
     }else{
       const url=URL.createObjectURL(blob), l=document.createElement('a');
       l.href=url; l.download=name; l.click(); setTimeout(()=>URL.revokeObjectURL(url),5000);
     }
     if(img===photo && savedRevision===revision){ dirty=edited=false; dropDraft(); }
-  }catch(e){ if(e.name!=='AbortError') setErr(e.message||'Error'); }
-  finally{ if(img===photo) setBusy(false); }
+  }catch(e){
+    if(e.name==='NotFoundError') setErr('The project file was moved or deleted. Use Save project as.');
+    else if(e.name!=='AbortError') setErr(e.message||'Error');
+  }finally{ if(img===photo) setBusy(false); }
 }
 // Validate the parsed JSON before any migration, object merge or editor mutation.
 function validateProject(m,file,start){
@@ -2518,7 +2550,7 @@ async function openProject(f){
     if(n>f.size-12) throw new Error('Incomplete project file.');
     const meta=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await f.slice(12,12+n).arrayBuffer()));
     const part=validateProject(meta,f,12+n);
-    const proj={meta};
+    const proj={meta,handle:fileHandles.get(f)};
     if(part.field){
       const {x0,y0,x1,y1}=meta.field||{};
       if(![x0,y0,x1,y1].every(Number.isInteger) || x0<0 || y0<0 || x1<=x0 || y1<=y0 ||
@@ -2539,7 +2571,10 @@ async function openProject(f){
       proj[key]=bm;
     }
     if(ticket!==opening) return;
-    await openFile(new File([part.image],meta.name,{type:meta.type}),proj,ticket);
+    // Read the photo now: saving over the project makes the file it was opened from unreadable.
+    const photo=await part.image.arrayBuffer();
+    if(ticket!==opening) return;
+    await openFile(new File([photo],meta.name,{type:meta.type}),proj,ticket);
   }catch(e){ if(ticket===opening) setErr(e.message||'Invalid project file.'); }
 }
 

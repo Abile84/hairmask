@@ -4,6 +4,7 @@
 
 - Recover the photo, masks and adjustments after a browser or PC crash. A copy of unsaved work, including the photo, stays in the browser until you save the project, open another photo or discard it (#34).
 - Redo undone edits with Ctrl+Y or Ctrl+Shift+Z. The history of hair and skin masks uses a quarter of the memory (#15).
+- Save directly to the open project in Chrome and Edge, also after a recovery. Use **Save project as** for a copy (#39).
 
 ## 0.1.1
 

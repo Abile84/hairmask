@@ -9,7 +9,6 @@ Follow the linked issues for scope and progress. See the [changelog](CHANGELOG.m
 - [#26 Process a folder of photos and export images and masks](https://github.com/Abile84/hairmask/issues/26)
 - [#36 Export JPEG and WebP, resize and create before/after images](https://github.com/Abile84/hairmask/issues/36)
 - [#35 Compare several looks on the same photo](https://github.com/Abile84/hairmask/issues/35)
-- [#39 Save directly to the open project file](https://github.com/Abile84/hairmask/issues/39)
 - [#38 Open HEIC photos](https://github.com/Abile84/hairmask/issues/38)
 
 ## Hair color

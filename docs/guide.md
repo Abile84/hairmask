@@ -70,10 +70,11 @@ In **Liquify**, drag with **Push** (**P**), expand with **Bloat** (**G**) or shr
 | Action | Shortcut | Result |
 | --- | --- | --- |
 | Save project | Ctrl+Alt+S | Editable `.hairmask` including the original photo |
+| Save project as | Ctrl+Alt+Shift+S | Copy of the project in another file, used by later saves |
 | Save image | Ctrl+Shift+S | Full-size edited portrait, `_edit.png` |
 | Save mask | Ctrl+S | Grayscale hair selection, `_mask.png` |
 
-Save the project before switching photos. Where the browser offers a file picker, later saves may overwrite the chosen file. Save again if you edit during a save. Reopening restores adjustments with an empty undo history. Keep projects private if the photo is private.
+Save the project before switching photos. In Chrome and Edge, **Save project** updates the open project or the last file you chose. The first time you save a reopened project, the browser may ask for permission to change it. Other browsers download a new file at each save. Save again if you edit during a save. Reopening restores adjustments with an empty undo history. Keep projects private if the photo is private.
 
 ### Recover unsaved work
 
@@ -87,6 +88,8 @@ The copy includes the original photo and stays on your PC, in the browser profil
 | --- | --- |
 | `Cannot reach HairMask. Restart HairMask.bat.` | Keep the tab open. If the hair mask is loaded, save the project or mask locally before restarting. |
 | `Autosave failed: the browser storage is full. Save the project.` | Save the project now, then free some disk space. The previous automatic copy is still available. |
+| `Permission to change the project file denied. Use Save project as.` | Save again and allow the change, or use **Save project as**. |
+| `The project file was moved or deleted. Use Save project as.` | Use **Save project as** to choose another file. |
 | `Missing models` | Note the filenames, close HairMask and rerun **setup.bat**. |
 | `Model startup failed. Check the HairMask console.` | Check the console for details and verify the installation. |
 | `No face detected.` | Try a clearer portrait with the face visible. |

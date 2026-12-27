@@ -72,10 +72,11 @@ In **Liquify** trascina con **Push** (**P**), espandi con **Bloat** (**G**) o re
 | Comando | Scorciatoia | Risultato |
 | --- | --- | --- |
 | Save project | Ctrl+Alt+S | Progetto modificabile `.hairmask` con la foto originale |
+| Save project as | Ctrl+Alt+Shift+S | Copia del progetto in un altro file, su cui proseguono i salvataggi |
 | Save image | Ctrl+Shift+S | Ritratto modificato a piena risoluzione, `_edit.png` |
 | Save mask | Ctrl+S | Selezione dei capelli in scala di grigi, `_mask.png` |
 
-Salva il progetto prima di cambiare foto. Se il browser permette di scegliere il file di destinazione, i salvataggi successivi possono sovrascriverlo. Salva di nuovo se fai modifiche durante il salvataggio. Alla riapertura ritrovi le regolazioni e la cronologia di **Undo** riparte vuota. Se la foto è privata, mantieni privato anche il progetto.
+Salva il progetto prima di cambiare foto. In Chrome ed Edge **Save project** aggiorna il progetto aperto o l’ultimo file scelto. Al primo salvataggio di un progetto riaperto il browser può chiedere il permesso di modificarlo. Negli altri browser ogni salvataggio scarica un nuovo file. Salva di nuovo se fai modifiche durante il salvataggio. Alla riapertura ritrovi le regolazioni e la cronologia di **Undo** riparte vuota. Se la foto è privata, mantieni privato anche il progetto.
 
 ### Recuperare il lavoro non salvato
 
@@ -89,6 +90,8 @@ La copia contiene la foto originale e resta sul PC, nel profilo del browser. Hai
 | --- | --- |
 | `Cannot reach HairMask. Restart HairMask.bat.` | Lascia aperta la scheda. Se la maschera dei capelli è caricata, salva il progetto o la maschera in locale prima di riavviare. |
 | `Autosave failed: the browser storage is full. Save the project.` | Salva subito il progetto, poi libera spazio sul disco. La copia automatica precedente resta disponibile. |
+| `Permission to change the project file denied. Use Save project as.` | Salva di nuovo e consenti la modifica oppure usa **Save project as**. |
+| `The project file was moved or deleted. Use Save project as.` | Usa **Save project as** per scegliere un altro file. |
 | `Missing models` | Annota i nomi dei file, chiudi HairMask e riesegui **setup.bat**. |
 | `Model startup failed. Check the HairMask console.` | Controlla i dettagli nella console e verifica l’installazione. |
 | `No face detected.` | Prova un ritratto più nitido con il viso ben visibile. |
