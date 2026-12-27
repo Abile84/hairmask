@@ -2301,6 +2301,10 @@ addEventListener('beforeunload',e=>{ if(dirty||edited){ e.preventDefault(); e.re
 
 function confirmLoss(){ return !(dirty||edited) || confirm('Discard unsaved changes?'); }
 let starting=true, pendingFile=null;
+function finishStart(){
+  starting=false;
+  if(pendingFile){ const f=pendingFile; pendingFile=null; openAny(f); }
+}
 function openAny(f){
   if(starting){ pendingFile=f; return; }
   if(/\.hmlook$/i.test(f.name)) return openMakeupPreset(f);
@@ -2698,7 +2702,6 @@ modelRequest('/info').then(r=>{
   splash.classList.remove('visible');
   setTimeout(()=>splash.remove(),200);
   await recoverDrafts();   // files dropped meanwhile wait in pendingFile
-  starting=false;
-  if(pendingFile){ const f=pendingFile; pendingFile=null; openAny(f); }
+  finishStart();
 });
 buildFacePanel(); buildColorPanels(); setSize(size); setHard(hard); setOpac(opac); setMode('add'); setView('over'); updButtons();
