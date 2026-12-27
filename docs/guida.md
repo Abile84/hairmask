@@ -17,7 +17,7 @@ Premi **F1** per vedere la versione e le scorciatoie. **Esc** chiude la guida. S
 1. Premi **M** per alternare **Overlay** e **Mask**. Il bianco seleziona i capelli, il nero esclude lo sfondo e il grigio seleziona parzialmente i capelli sottili. **Opacity** regola la visibilità della sovrapposizione.
 2. Usa la rotella per lo zoom. Tieni premuto **Spazio** e trascina per spostare la foto. **Ctrl+1** mostra il 100% e **F** adatta la foto alla finestra.
 3. Premi **B** per aggiungere (**Add**) o **E** per rimuovere (**Remove**). Il tasto destro o **Alt** invertono temporaneamente il pennello. Usa **Shift+rotella** per **Size** e **Ctrl+rotella** per **Hardness**.
-4. Controlla l’attaccatura, le orecchie e gli spazi tra le ciocche. **Ctrl+Z** annulla una pennellata. Cambiando modalità, HairMask ricalcola la selezione e chiede conferma prima di sostituire una maschera ritoccata. **Undo** ripristina maschera e modalità precedenti.
+4. Controlla l’attaccatura, le orecchie e gli spazi tra le ciocche. **Ctrl+Z** annulla una pennellata. Cambiando modalità, HairMask ricalcola la selezione e chiede conferma prima di sostituire una maschera ritoccata. **Undo** ripristina maschera e modalità precedenti. **Ctrl+Y** o **Ctrl+Shift+Z** ripetono una modifica annullata. Una nuova modifica elimina quelle da ripetere.
 
 Al primo tocco della penna compaiono i controlli della pressione accanto a **Hardness**. I cerchi regolano il diametro e la goccia regola l’opacità. **Size** fissa il diametro massimo. Il browser ricorda entrambe le preferenze. Se una penna Wacom ignora la pressione, controlla Windows Ink nel driver.
 
@@ -79,7 +79,7 @@ Salva il progetto prima di cambiare foto. Se il browser permette di scegliere il
 
 ### Recuperare il lavoro non salvato
 
-Dopo una breve pausa nelle modifiche HairMask ne conserva una copia nel browser. Se il browser o il PC si blocca, al riavvio compare **Unsaved work** con il nome della foto e l’ora. **Restore** recupera foto, maschere e regolazioni, **Discard** elimina la copia. **Esc** la conserva per l’avvio successivo. La cronologia di **Undo** riparte vuota e le modifiche degli ultimi secondi possono mancare.
+Dopo una breve pausa nelle modifiche HairMask ne conserva una copia nel browser. Se il browser o il PC si blocca, al riavvio compare **Unsaved work** con il nome della foto e l’ora. **Restore** recupera foto, maschere e regolazioni, **Discard** elimina la copia. **Esc** la conserva per l’avvio successivo. La cronologia di **Undo** e **Redo** riparte vuota e le modifiche degli ultimi secondi possono mancare.
 
 La copia contiene la foto originale e resta sul PC, nel profilo del browser. HairMask la elimina quando salvi il progetto, apri un’altra foto o scegli **Discard**. Per rimuovere tutte le copie cancella i dati del sito `127.0.0.1` nelle impostazioni del browser. La copia si ritrova solo con lo stesso browser e lo stesso indirizzo e non sostituisce **Save project**. In una finestra in incognito si perde alla chiusura.
 

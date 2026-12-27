@@ -15,7 +15,7 @@ Press **F1** for the version and shortcuts. **Esc** closes help. If a menu has k
 1. Press **M** to alternate between **Overlay** and **Mask**. White selects hair, black excludes it and gray partially selects fine strands. **Opacity** changes the overlay display.
 2. Zoom with the wheel. Hold **Space** and drag to pan. **Ctrl+1** shows 100% and **F** fits the photo.
 3. Press **B** for **Add** or **E** for **Remove**. Right-click or hold **Alt** to reverse the brush temporarily. Use **Shift+wheel** for **Size** and **Ctrl+wheel** for **Hardness**.
-4. Check the hairline, ears and gaps between strands. **Ctrl+Z** undoes a stroke. Changing modes regenerates the selection. Confirm replacement of a retouched mask only if intended. Undo restores the previous mask and mode.
+4. Check the hairline, ears and gaps between strands. **Ctrl+Z** undoes a stroke. Changing modes regenerates the selection. Confirm replacement of a retouched mask only if intended. Undo restores the previous mask and mode. **Ctrl+Y** or **Ctrl+Shift+Z** repeats an undone edit. A new edit clears the edits left to redo.
 
 With a pen, touch the canvas to reveal pressure controls beside **Hardness**. The circles control size and the drop controls opacity. **Size** sets the maximum diameter. The browser remembers both switches. If a Wacom pen ignores pressure, check Windows Ink in its driver.
 
@@ -77,7 +77,7 @@ Save the project before switching photos. Where the browser offers a file picker
 
 ### Recover unsaved work
 
-After a short pause in editing, HairMask keeps a copy of your work in the browser. If the browser or PC crashes, **Unsaved work** appears at the next start with the photo name and time. **Restore** brings back the photo, masks and adjustments. **Discard** deletes the copy. **Esc** keeps it for the next start. The undo history starts empty and the last few seconds of edits may be missing.
+After a short pause in editing, HairMask keeps a copy of your work in the browser. If the browser or PC crashes, **Unsaved work** appears at the next start with the photo name and time. **Restore** brings back the photo, masks and adjustments. **Discard** deletes the copy. **Esc** keeps it for the next start. The undo and redo history starts empty and the last few seconds of edits may be missing.
 
 The copy includes the original photo and stays on your PC, in the browser profile. HairMask deletes it when you save the project, open another photo or choose **Discard**. To remove every copy, clear the site data for `127.0.0.1` in the browser settings. A copy is available only in the same browser at the same address and does not replace **Save project**. In a private window it is lost on closing.
 

@@ -23,7 +23,7 @@ let roots={...defaultRoots};
 let tips={...defaultTips};
 let s=1, ox=0, oy=0, dpr=1;
 let size=80, hard=60, mode='add', opac=0.5, view='over', precise=1;
-let busy=false, dirty=false, edited=false, undo=[], undoBytes=0, job=0, tModel=null;
+let busy=false, dirty=false, edited=false, undo=[], redo=[], undoBytes=0, job=0, tModel=null;
 let ptr=null, stroke=null, pan=null, spaceDown=false;
 let split=false, splitX=0.5, splitDrag=false, showOrig=false;   // before/after
 let revision=0;
@@ -1050,13 +1050,16 @@ function irisPatch(x,y,w,h){
   if(irisFix) ctx.drawImage(irisFix.c,irisFix.x-x,irisFix.y-y);
   return {x,y,c,ctx};
 }
-function commitIrisStroke(x,y,w,h,mode){
+function growIrisFix(x,y,w,h){
   const left=Math.min(x,irisFix?.x??x), top=Math.min(y,irisFix?.y??y);
   const right=Math.max(x+w,irisFix ? irisFix.x+irisFix.c.width : 0);
   const bottom=Math.max(y+h,irisFix ? irisFix.y+irisFix.c.height : 0);
   if(!irisFix || left!==irisFix.x || top!==irisFix.y || right-left!==irisFix.c.width || bottom-top!==irisFix.c.height)
     irisFix=irisPatch(left,top,right-left,bottom-top);
-  const g=irisFix.ctx, before=g.getImageData(x-left,y-top,w,h);
+}
+function commitIrisStroke(x,y,w,h,mode){
+  growIrisFix(x,y,w,h);
+  const {x:left,y:top,ctx:g}=irisFix, before=g.getImageData(x-left,y-top,w,h);
   const next=g.createImageData(w,h), coverage=sctx.getImageData(x,y,w,h).data;
   for(let i=0;i<coverage.length;i+=4){
     const v=coverage[i], keep=(255-v)/255;
@@ -1629,9 +1632,15 @@ function readAlpha(layer,x,y,w,h){
   const d=layer.ctx.getImageData(x,y,w,h).data;
   for(let j=0,p=3;j<h;j++) for(let i=0,bi=(y+j)*W+x;i<w;i++,bi++,p+=4) layer.A[bi]=d[p];
 }
-function alphaImage(layer,x,y,w,h){
+// History keeps only the alpha of hair and skin: a quarter of the RGBA pixels.
+function alphaCopy(layer,x,y,w,h){
+  const d=new Uint8Array(w*h);
+  for(let j=0;j<h;j++) d.set(layer.A.subarray((y+j)*W+x,(y+j)*W+x+w),j*w);
+  return d;
+}
+function alphaImage(d,w,h){
   const im=new ImageData(w,h), o=im.data;
-  for(let j=0,p=0;j<h;j++) for(let i=0,bi=(y+j)*W+x;i<w;i++,bi++,p+=4){ o[p]=o[p+1]=o[p+2]=255; o[p+3]=layer.A[bi]; }
+  for(let i=0,p=0;i<d.length;i++,p+=4){ o[p]=o[p+1]=o[p+2]=255; o[p+3]=d[i]; }
   return im;
 }
 function strokeTo(x,y,p){
@@ -1743,13 +1752,13 @@ function endStroke(e){
     let d;
     if(layer.name==='iris') d=commitIrisStroke(x0,y0,w,h,b.mode);
     else{
-      d=alphaImage(layer,x0,y0,w,h);
+      d=alphaCopy(layer,x0,y0,w,h);
       readAlpha(layer,x0,y0,w,h);
       skinStats();
     }
-    pushUndo({kind:'mask',layer:layer.name,x:x0,y:y0,d,modified:layer.modified});
+    pushUndo({kind:'mask',layer:layer.name,x:x0,y:y0,w,h,d,modified:layer.modified});
     layer.modified=true;
-    if(layer.name==='hair') touch(true); else touch();
+    touch(layer.name==='hair');
   }
   updButtons(); draw();
 }
@@ -1779,12 +1788,16 @@ function editState(){
 }
 function undoCost(entry){
   if(entry.kind==='free') return entry.patches.reduce((n,p)=>n+p.data.byteLength,0);
-  return entry.kind==='mask' ? entry.d.data.byteLength : 4096;
+  return entry.kind==='mask' ? (entry.d.data??entry.d).byteLength : 4096;   // ImageData or alpha
 }
 function pushUndo(entry){
+  for(const u of redo) undoBytes-=undoCost(u);
+  redo=[];
   undo.push(entry); undoBytes+=undoCost(entry);
-  while(undoBytes>UNDO_BYTES && undo.length>1) undoBytes-=undoCost(undo.shift());
-  updButtons();
+  trimHistory(); updButtons();
+}
+function trimHistory(){   // undo and redo share the limit: drop the entries farthest from now
+  while(undoBytes>UNDO_BYTES && (undo.length>1 || redo.length>1)) undoBytes-=undoCost((undo.length>1?undo:redo).shift());
 }
 function recordEdit(before){
   if(!img || JSON.stringify(before)===JSON.stringify(editState())) return;
@@ -1819,18 +1832,30 @@ function bindSlider(el,set,initial=0){
     clicks=[]; el.value=initial; set(initial); recordEdit(before); updButtons();
   };
 }
-function doUndo(){
-  if(busy) return;
-  if(irisDrag || stroke) endStroke();
-  const u=undo.pop(); if(!u) return;
-  undoBytes-=undoCost(u);
+// What must be stored to come back here after applying u, over the same area.
+function inverseOf(u){
+  if(u.kind==='state') return editState();
+  if(u.kind==='free'){
+    if(!fieldBox) return {kind:'free',box:null,patches:[]};
+    return {kind:'free',box:{...fieldBox},patches:(u.box?u.patches:[fieldBox]).map(fieldPatch)};
+  }
+  const layer=layers[u.layer], {x,y,w,h}=u;
+  const now={kind:'mask',layer:u.layer,x,y,w,h,modified:layer.modified};
+  if(u.layer==='iris'){
+    growIrisFix(x,y,w,h);
+    now.d=irisFix.ctx.getImageData(x-irisFix.x,y-irisFix.y,w,h);
+  }else now.d=alphaCopy(layer,x,y,w,h);
+  if(u.precision!==undefined) Object.assign(now,{precision:precise,time:tModel});
+  return now;
+}
+function applyEdit(u){
   if(u.kind==='free'){
     if(!u.box) initField();
     else{
       for(const patch of u.patches) restoreField(patch);
       fieldBox=u.box;
     }
-    colorDirty=true; touch(); updButtons(); draw(); return;
+    touch(); return;
   }
   if(u.kind==='state'){
     fv=u.fv; sk=u.sk; mouth=u.mouth; makeup=u.makeup; syncMakeup();
@@ -1839,7 +1864,7 @@ function doUndo(){
       for(const S of ['R','L']) Object.assign(irisGeom[S],u.iris[S]);
       paintIris();
     }
-    buildFacePanel(); buildColorPanels(); touch(); colorDirty=true; updButtons(); draw(); return;
+    buildFacePanel(); buildColorPanels(); touch(); return;
   }
   const layer=layers[u.layer];
   if(u.precision!==undefined){
@@ -1853,13 +1878,24 @@ function doUndo(){
     else irisFix.ctx.putImageData(u.d,u.x-irisFix.x,u.y-irisFix.y);
     paintIris();
   }else{
-    layer.ctx.putImageData(u.d,u.x,u.y);
-    readAlpha(layer,u.x,u.y,u.d.width,u.d.height);
+    layer.ctx.putImageData(alphaImage(u.d,u.w,u.h),u.x,u.y);
+    readAlpha(layer,u.x,u.y,u.w,u.h);
     maskChanged(u.layer); skinStats();
   }
-  if(u.layer==='hair') touch(true); else touch();
-  updButtons(); draw();
+  touch(u.layer==='hair');
 }
+function stepHistory(from,to){
+  if(busy) return;
+  if(irisDrag || stroke) endStroke();   // a finished stroke is a new edit and empties redo
+  const u=from.pop(); if(!u) return;
+  const back=inverseOf(u);
+  undoBytes+=undoCost(back)-undoCost(u);
+  to.push(back); trimHistory();
+  applyEdit(u);
+  colorDirty=true; updButtons(); draw();
+}
+function doUndo(){ stepHistory(undo,redo); }
+function doRedo(){ stepHistory(redo,undo); }
 
 /* ---------- controls ---------- */
 const SMIN=1, SMAX=1500;
@@ -1928,7 +1964,7 @@ function restoreHair({tips:ends,...base}){
   syncHair();
 }
 function setCursor(){ cv.className = !img ? '' : (spaceDown||pan) ? 'pan' : activeLayer() ? 'brush' : editingFreckles() ? 'freckles' : ''; }
-function updButtons(){ $('undo').disabled=busy||!undo.length; $('save').disabled=$('saveP').disabled=!layers.hair||busy; $('saveC').disabled=!(layers.hair||face)||busy||!!colorErr||!!gl?.isContextLost(); }
+function updButtons(){ $('undo').disabled=busy||!undo.length; $('redo').disabled=busy||!redo.length; $('save').disabled=$('saveP').disabled=!layers.hair||busy; $('saveC').disabled=!(layers.hair||face)||busy||!!colorErr||!!gl?.isContextLost(); }
 $('size').oninput=e=>setSize(slider2s(+e.target.value));
 $('hard').oninput=e=>setHard(+e.target.value);
 $('opac').oninput=e=>setOpac(e.target.value/100);
@@ -2076,6 +2112,7 @@ $('vSplit').onclick=toggleSplit;
 $('saveP').onclick=saveProject;
 $('saveC').onclick=saveColor;
 $('undo').onclick=doUndo;
+$('redo').onclick=doRedo;
 $('fit').onclick=fit;
 function zoomCenter(f){ if(!img) return; const [cw,ch]=cssSize(); zoomAt(cw/2,ch/2,f); }
 function zoomTo(ns){ if(!img) return; const [cw,ch]=cssSize(); zoomAt(cw/2,ch/2,ns/s); }
@@ -2116,7 +2153,8 @@ addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey) && e.altKey && k==='s'){ e.preventDefault(); if(!$('saveP').disabled) saveProject(); return; }
   if(e.key==='\\' || e.code==='Backquote'){ e.preventDefault(); if(!showOrig && img){ showOrig=true; colorDirty=true; draw(); } return; }
   if((e.ctrlKey||e.metaKey) && !e.altKey){  // AltGr = Ctrl+Alt: allow [ ] on Italian keyboards
-    if(k==='z'){ e.preventDefault(); doUndo(); }
+    if(k==='z'){ e.preventDefault(); e.shiftKey?doRedo():doUndo(); }
+    else if(k==='y'){ e.preventDefault(); doRedo(); }
     else if(k==='s'){ e.preventDefault(); if(e.shiftKey){ if(!$('saveC').disabled) saveColor(); } else if(!$('save').disabled) save(); }
     else if(k==='o'){ e.preventDefault(); $('file').click(); }
     else if(e.key==='+'||e.key==='='||e.code==='NumpadAdd'){ e.preventDefault(); zoomCenter(1.25); }
@@ -2217,7 +2255,7 @@ async function openFile(f,proj=null,ticket=++opening){
     layer.ctx.drawImage(proj.skinMask,0,0); layer.modified=true;
     skinErr=''; maskChanged('skin');
   }else runSkin();
-  undo=[]; undoBytes=0; dirty=false; edited=false; tModel=null; dropDraft();
+  undo=[]; redo=[]; undoBytes=0; dirty=false; edited=false; tModel=null; dropDraft();
   $('drop').classList.add('hidden'); setCursor(); fit(); updButtons();
   if(!proj){ runModel(); return; }
   applyMask(proj.mask);
@@ -2236,10 +2274,9 @@ async function runModel(previous=precise){
     const bm=await createImageBitmap(await r.blob());
     if(id!==job) return;
     const old=layers.hair;
-    const priorMask=old?.ctx.getImageData(0,0,W,H);
     applyMask(bm);
     if(old){
-      pushUndo({kind:'mask',layer:'hair',x:0,y:0,d:priorMask,
+      pushUndo({kind:'mask',layer:'hair',x:0,y:0,w:W,h:H,d:old.A,
         modified:old.modified,precision:previous,time:tModel});
       dirty=true;
       touch();
