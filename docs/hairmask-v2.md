@@ -19,7 +19,7 @@ The signature stays the same for versions 1 and 2. Read the JSON field `v` to de
 - `name` and `type` hold the original filename and MIME type. Positive integers `w` and `h` give the decoded image size in pixels after orientation.
 - `precise` selects Fast (0), Precise (1) or Ultra (2). The editor falls back to Precise when Ultra is unavailable. A missing `hairModified` flag is treated as true to protect older masks.
 - `hair` holds root settings and a nested `tips` object. `skin` includes beauty marks as `[x,y,radius]`. `mouth` and `makeup` store their respective adjustments.
-- `face.values` holds slider values and protection settings. When available, `face.points` contains 478 pixel-coordinate pairs. Without points the editor requests face detection again. Each entry in `face.iris` uses side key `L` or `R`, iris center `c` and radii `rx,ry`, and pupil center `pc` and radii `prx,pry`.
+- `face.values` holds slider values and protection settings. The boolean `roundIris` keeps irises round under the eye Opening and Width sliders. It is written only when it differs from its default: false if any of those sliders is nonzero, true otherwise. HairMask 0.1.1 and earlier reject projects containing it. When available, `face.points` contains 478 pixel-coordinate pairs. Without points the editor requests face detection again. Each entry in `face.iris` uses side key `L` or `R`, iris center `c` and radii `rx,ry`, and pupil center `pc` and radii `prx,pry`.
 - `parts` is an ordered array of unique `[name, byteLength]` pairs. Each length is a positive integer. The lengths must add up to the exact number of remaining bytes.
 
 ## Binary parts

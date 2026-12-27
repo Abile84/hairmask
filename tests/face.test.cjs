@@ -1,0 +1,115 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { editor } = require('./browser.cjs');
+
+// Two dark discs as irises on a light photo.
+async function openEyes(page) {
+  await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = c.height = 160;
+    const g = c.getContext('2d');
+    g.fillStyle = '#eee'; g.fillRect(0, 0, 160, 160); g.fillStyle = '#111';
+    for (const x of [45, 115]) { g.beginPath(); g.arc(x, 70, 8, 0, 7); g.fill(); }
+    window.photo = new File([await new Promise(r => c.toBlob(r))], 'eyes.png', {type:'image/png'});
+    await openFile(photo);
+    while (busy || !layers.hair || !layers.skin || !faceErr) await new Promise(r => setTimeout(r, 10));
+    const points = Array.from({length:478}, (_, i) => [80 + 50*Math.cos(i), 90 + 50*Math.sin(i)]);
+    NOSE.forEach((p, i) => points[p] = [80 + 6*Math.cos(i/3), 100 + 6*Math.sin(i/3)]);
+    LIPS.forEach((p, i) => points[p] = [80 + 14*Math.cos(i/3), 130 + 5*Math.sin(i/3)]);
+    for (const [S, x] of [['R', 45], ['L', 115]]) {
+      const E = EYE[S], out = S === 'R' ? -1 : 1;
+      E.ring.forEach((p, i) => points[p] = [x + 20*Math.cos(i*Math.PI/8), 70 + 10*Math.sin(i*Math.PI/8)]);
+      points[E.c[0]] = [x + 20*out, 70]; points[E.c[1]] = [x - 20*out, 70];
+      points[E.up] = [x, 60]; points[E.lo] = [x, 80];
+      BROWS[S === 'R' ? 0 : 1].forEach((p, i) => points[p] = [x + 20*Math.cos(i*Math.PI/5), 38 + 3*Math.sin(i*Math.PI/5)]);
+      [[0,0],[9,0],[0,-9],[-9,0],[0,9]].forEach(([dx, dy], i) => points[E.iris+i] = [x+dx, 70+dy]);
+    }
+    useFace(points);
+    // Width and height of each rendered disc.
+    window.discs = () => {
+      warpOn = true; colorDirty = true; renderColor();
+      const d = new Uint8Array(4*160*160); gl.readPixels(0, 0, 160, 160, gl.RGBA, gl.UNSIGNED_BYTE, d);
+      const dark = (x, y) => (238 - d[4*((159-y)*160+x)]) / 221;
+      return [45, 115].map(x => {
+        let w = 0, h = 0;
+        for (let i = -20; i < 20; i++) { w += (dark(x+i, 69) + dark(x+i, 70))/2; h += (dark(x-1, 70+i) + dark(x, 70+i))/2; }
+        return [w, h];
+      });
+    };
+    window.set = values => { resetFace(); Object.assign(fv, values); };
+  });
+}
+
+test('irises stay round under Opening and Width', async t => {
+  const {page, errors} = await editor(t);
+  await openEyes(page);
+  const result = await page.evaluate(() => {
+    const ratio = values => { set(values); return discs().map(([w, h]) => h/w); };
+    const out = {round:[], oval:[]};
+    for (const protect of [true, false]) for (const k of ['eyeOpen', 'eyeWidth']) for (const v of [-100, 100]) {
+      const values = {protect, [k+'L']:v, [k+'R']:v};
+      out.round.push(...ratio(values));
+      out.oval.push(...ratio({...values, roundIris:false}));
+    }
+    out.one = ratio({eyeOpenL:100, roundIris:false});
+    // Size still scales the iris; handles follow the same warp as the pixels.
+    set({}); const plain = discs()[0][0];
+    set({irisSize:100}); out.size = discs()[0][0]/plain;
+    set({eyeOpenR:100, eyeWidthR:-40});
+    const {fwd, inv} = warpFns(), a = fwd([37, 70]), b = fwd([53, 70]), back = inv(fwd([48, 64]));
+    out.handles = Math.abs(b[0]-a[0] - discs()[0][0]);
+    // With only Liquify left, nothing remains of the previous iris correction.
+    set({}); restoreField({x0:0, y0:0, x1:fw, y1:fh, data:new Float32Array(2*fw*fh)});
+    out.cleared = Math.abs(discs()[0][0] - plain);
+    initField();
+    out.inverse = Math.hypot(back[0]-48, back[1]-64);
+    return out;
+  });
+  for (const r of result.round) assert.ok(Math.abs(r-1) < .05, 'round ' + result.round);
+  for (const r of result.oval) assert.ok(Math.abs(r-1) > .15, 'oval ' + result.oval);
+  assert.ok(Math.abs(result.one[0]-1) < .02 && result.one[1] > 1.15, 'one eye ' + result.one);
+  assert.ok(result.size > 1.1, 'size ' + result.size);
+  assert.ok(result.handles < .6 && result.inverse < .1 && result.cleared < .01, JSON.stringify(result));
+  assert.deepEqual(errors, []);
+});
+
+test('projects keep their irises and store the option only when needed', async t => {
+  const {page, errors} = await editor(t);
+  await openEyes(page);
+  const result = await page.evaluate(async () => {
+    const reopen = async (values, strip) => {
+      set(values);
+      let blob = await projectBlob();
+      const n = new DataView(await blob.slice(8, 12).arrayBuffer()).getUint32(0, true);
+      const meta = JSON.parse(await blob.slice(12, 12+n).text());
+      const stored = 'roundIris' in meta.face.values;
+      if (strip) {   // as written by 0.1.1
+        delete meta.face.values.roundIris;
+        const js = new TextEncoder().encode(JSON.stringify(meta)), len = new DataView(new ArrayBuffer(4));
+        len.setUint32(0, js.length, true);
+        blob = new Blob([PMAGIC, len.buffer, js, blob.slice(12+n)]);
+      }
+      await openProject(new File([blob], 'p.hairmask'));
+      return [$('err').textContent, stored, fv.roundIris];
+    };
+    const out = {
+      unused: await reopen({eyeSizeL:20}),
+      round: await reopen({eyeOpenL:50}),
+      oval: await reopen({eyeOpenL:50, roundIris:false}),
+      off: await reopen({roundIris:false}),
+      old: await reopen({eyeWidthR:50}, true),
+    };
+    view = 'face'; fTab = 'eyes'; buildFacePanel();
+    const pressed = () => $('fRound').getAttribute('aria-pressed');
+    out.button = [pressed()];
+    $('fRound').click(); out.button.push(pressed(), fv.roundIris);
+    doUndo(); out.button.push(pressed(), fv.roundIris);
+    await openFile(photo); out.next = fv.roundIris;
+    return out;
+  });
+  assert.deepEqual(result, {
+    unused: ['', false, true], round: ['', true, true], oval: ['', false, false],
+    off: ['', true, false], old: ['', true, false],
+    button: ['false', 'true', true, 'false', false], next: true,
+  });
+  assert.deepEqual(errors, []);
+});
