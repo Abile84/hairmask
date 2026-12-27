@@ -126,20 +126,30 @@
     #bar .primary{padding:0 8px}
     #bar [data-p]{padding:0 6px}
   }
-  @media(max-width:1440px){
+  @media(max-width:1520px){
     #bar,#bar.hasPen{gap:3px;font-size:12px}
     #bar button.ic{width:30px}
     #bar .sep{display:none}
     #bar input[type=range],#bar.hasPen input[type=range]{width:50px}
     #dev:empty{display:none}
   }
-  @media(max-width:1250px){
+  @media(max-width:1350px){
     #bar button.ic{width:28px}
     #bar .primary{padding:0 5px}
     #dev,#info{display:none}
     #save{margin-left:auto}
   }
+  @media(max-width:1290px){
+    #saveAs{display:none}   /* still available with Ctrl+Alt+Shift+S */
+    #bar input[type=range],#bar.hasPen input[type=range]{width:38px}
+  }
   #help{overflow:auto}
+  #recover{width:320px;padding:16px 18px;background:#1e1e1e;color:inherit;border:1px solid #333;border-radius:10px}
+  #recover::backdrop{background:#000a}
+  #recover h2{margin:0 0 10px;font-size:15px}
+  #recoverName{overflow-wrap:anywhere}
+  #recoverTime{color:#999;margin-top:2px}
+  #recover .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 </style></head><body>
 <canvas id="cv"></canvas>
 <div id="drop" title="Open image (Ctrl+O)">
@@ -369,6 +379,7 @@
 <div id="bar">
   <button class="ic" id="open" title="Open (Ctrl+O)"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
   <button class="ic" id="saveP" disabled title="Save project (Ctrl+Alt+S)"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v12a1 1 0 01-1 1H6a1 1 0 01-1-1z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg></button>
+  <button class="ic" id="saveAs" disabled title="Save project as (Ctrl+Alt+Shift+S)"><svg viewBox="0 0 24 24"><path d="M11 20H6a1 1 0 01-1-1V5a1 1 0 011-1h10l3 3v4"/><path d="M8 4v5h7V4M17 14v7M13.5 17.5h7"/></svg></button>
   <span class="seg">
     <button data-p="0" title="MediaPipe">Fast</button><button data-p="1" class="sel" title="MediaPipe + ViTMatte">Precise</button><button id="ultra" class="hide" data-p="2" title="Non-commercial research and education only (SegFormer)">Ultra</button>
   </span>
@@ -389,6 +400,7 @@
   <label title="Overlay opacity (1–9, 0)">Opacity <input type="range" id="opac" min="0" max="100"><span class="val" id="opacV"></span></label>
   <div class="sep"></div>
   <button class="ic" id="undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
+  <button class="ic" id="redo" disabled title="Redo (Ctrl+Y, Ctrl+Shift+Z)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
   <button class="ic" id="zOut" title="Zoom out (−, wheel)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6"/></svg></button>
   <button class="ic" id="zIn" title="Zoom in (+, wheel)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6M10.5 7.5v6"/></svg></button>
   <button class="ic" id="z100" title="100% (Ctrl+1)"><svg viewBox="0 0 24 24"><path d="M6 8l2-1.5V17M11 12h.01M11 15h.01M15 8l2-1.5V17"/></svg></button>
@@ -466,12 +478,22 @@
   <tr><td>Double-click inside iris</td><td>Auto iris</td></tr>
   <tr><td>1–9, 0</td><td>Opacity 10–90%, 100%</td></tr>
   <tr><td>Ctrl+Z</td><td>Undo</td></tr>
+  <tr><td>Ctrl+Y / Ctrl+Shift+Z</td><td>Redo</td></tr>
   <tr><td>Ctrl+O / Ctrl+S</td><td>Open / Save mask</td></tr>
   <tr><td>Ctrl+Shift+S</td><td>Save image</td></tr>
   <tr><td>Ctrl+Alt+S</td><td>Save project</td></tr>
+  <tr><td>Ctrl+Alt+Shift+S</td><td>Save project as</td></tr>
   <tr><th colspan="2"><button id="closeHelp" autofocus>Close</button></th></tr>
 </table></dialog>
 
+<dialog id="recover" aria-labelledby="recoverTitle">
+  <h2 id="recoverTitle">Unsaved work</h2>
+  <div id="recoverName"></div>
+  <div id="recoverTime"></div>
+  <div class="acts"><button id="recoverNo">Discard</button><button id="recoverYes" class="primary" autofocus>Restore</button></div>
+</dialog>
+
 <script src="/static/hair.js"></script>
 <script src="/static/makeup.js"></script>
+<script src="/static/autosave.js"></script>
 <script src="/static/editor.js"></script></body></html>

@@ -17,7 +17,7 @@ Premi **F1** per vedere la versione e le scorciatoie. **Esc** chiude la guida. S
 1. Premi **M** per alternare **Overlay** e **Mask**. Il bianco seleziona i capelli, il nero esclude lo sfondo e il grigio seleziona parzialmente i capelli sottili. **Opacity** regola la visibilità della sovrapposizione.
 2. Usa la rotella per lo zoom. Tieni premuto **Spazio** e trascina per spostare la foto. **Ctrl+1** mostra il 100% e **F** adatta la foto alla finestra.
 3. Premi **B** per aggiungere (**Add**) o **E** per rimuovere (**Remove**). Il tasto destro o **Alt** invertono temporaneamente il pennello. Usa **Shift+rotella** per **Size** e **Ctrl+rotella** per **Hardness**.
-4. Controlla l’attaccatura, le orecchie e gli spazi tra le ciocche. **Ctrl+Z** annulla una pennellata. Cambiando modalità, HairMask ricalcola la selezione e chiede conferma prima di sostituire una maschera ritoccata. **Undo** ripristina maschera e modalità precedenti.
+4. Controlla l’attaccatura, le orecchie e gli spazi tra le ciocche. **Ctrl+Z** annulla una pennellata. Cambiando modalità, HairMask ricalcola la selezione e chiede conferma prima di sostituire una maschera ritoccata. **Undo** ripristina maschera e modalità precedenti. **Ctrl+Y** o **Ctrl+Shift+Z** ripetono una modifica annullata. Una nuova modifica elimina quelle da ripetere.
 
 Al primo tocco della penna compaiono i controlli della pressione accanto a **Hardness**. I cerchi regolano il diametro e la goccia regola l’opacità. **Size** fissa il diametro massimo. Il browser ricorda entrambe le preferenze. Se una penna Wacom ignora la pressione, controlla Windows Ink nel driver.
 
@@ -72,16 +72,26 @@ In **Liquify** trascina con **Push** (**P**), espandi con **Bloat** (**G**) o re
 | Comando | Scorciatoia | Risultato |
 | --- | --- | --- |
 | Save project | Ctrl+Alt+S | Progetto modificabile `.hairmask` con la foto originale |
+| Save project as | Ctrl+Alt+Shift+S | Copia del progetto in un altro file, su cui proseguono i salvataggi |
 | Save image | Ctrl+Shift+S | Ritratto modificato a piena risoluzione, `_edit.png` |
 | Save mask | Ctrl+S | Selezione dei capelli in scala di grigi, `_mask.png` |
 
-Salva il progetto prima di cambiare foto. Se il browser permette di scegliere il file di destinazione, i salvataggi successivi possono sovrascriverlo. Salva di nuovo se fai modifiche durante il salvataggio. Alla riapertura ritrovi le regolazioni e la cronologia di **Undo** riparte vuota. Se la foto è privata, mantieni privato anche il progetto.
+Salva il progetto prima di cambiare foto. In Chrome ed Edge **Save project** aggiorna il progetto aperto o l’ultimo file scelto. Al primo salvataggio di un progetto riaperto il browser può chiedere il permesso di modificarlo. Negli altri browser ogni salvataggio scarica un nuovo file. Salva di nuovo se fai modifiche durante il salvataggio. Alla riapertura ritrovi le regolazioni e la cronologia di **Undo** riparte vuota. Se la foto è privata, mantieni privato anche il progetto.
+
+### Recuperare il lavoro non salvato
+
+Dopo una breve pausa nelle modifiche HairMask ne conserva una copia nel browser. Se il browser o il PC si blocca, al riavvio compare **Unsaved work** con il nome della foto e l’ora. **Restore** recupera foto, maschere e regolazioni, **Discard** elimina la copia. **Esc** la conserva per l’avvio successivo. La cronologia di **Undo** e **Redo** riparte vuota e le modifiche degli ultimi secondi possono mancare.
+
+La copia contiene la foto originale e resta sul PC, nel profilo del browser. HairMask la elimina quando salvi il progetto, apri un’altra foto o scegli **Discard**. Per rimuovere tutte le copie cancella i dati del sito `127.0.0.1` nelle impostazioni del browser. La copia si ritrova solo con lo stesso browser e lo stesso indirizzo e non sostituisce **Save project**. In una finestra in incognito si perde alla chiusura.
 
 ## Risolvere i problemi
 
 | Messaggio | Cosa fare |
 | --- | --- |
 | `Cannot reach HairMask. Restart HairMask.bat.` | Lascia aperta la scheda. Se la maschera dei capelli è caricata, salva il progetto o la maschera in locale prima di riavviare. |
+| `Autosave failed: the browser storage is full. Save the project.` | Salva subito il progetto, poi libera spazio sul disco. La copia automatica precedente resta disponibile. |
+| `Permission to change the project file denied. Use Save project as.` | Salva di nuovo e consenti la modifica oppure usa **Save project as**. |
+| `The project file was moved or deleted. Use Save project as.` | Usa **Save project as** per scegliere un altro file. |
 | `Missing models` | Annota i nomi dei file, chiudi HairMask e riesegui **setup.bat**. |
 | `Model startup failed. Check the HairMask console.` | Controlla i dettagli nella console e verifica l’installazione. |
 | `No face detected.` | Prova un ritratto più nitido con il viso ben visibile. |

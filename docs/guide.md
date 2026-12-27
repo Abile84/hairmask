@@ -15,7 +15,7 @@ Press **F1** for the version and shortcuts. **Esc** closes help. If a menu has k
 1. Press **M** to alternate between **Overlay** and **Mask**. White selects hair, black excludes it and gray partially selects fine strands. **Opacity** changes the overlay display.
 2. Zoom with the wheel. Hold **Space** and drag to pan. **Ctrl+1** shows 100% and **F** fits the photo.
 3. Press **B** for **Add** or **E** for **Remove**. Right-click or hold **Alt** to reverse the brush temporarily. Use **Shift+wheel** for **Size** and **Ctrl+wheel** for **Hardness**.
-4. Check the hairline, ears and gaps between strands. **Ctrl+Z** undoes a stroke. Changing modes regenerates the selection. Confirm replacement of a retouched mask only if intended. Undo restores the previous mask and mode.
+4. Check the hairline, ears and gaps between strands. **Ctrl+Z** undoes a stroke. Changing modes regenerates the selection. Confirm replacement of a retouched mask only if intended. Undo restores the previous mask and mode. **Ctrl+Y** or **Ctrl+Shift+Z** repeats an undone edit. A new edit clears the edits left to redo.
 
 With a pen, touch the canvas to reveal pressure controls beside **Hardness**. The circles control size and the drop controls opacity. **Size** sets the maximum diameter. The browser remembers both switches. If a Wacom pen ignores pressure, check Windows Ink in its driver.
 
@@ -70,16 +70,26 @@ In **Liquify**, drag with **Push** (**P**), expand with **Bloat** (**G**) or shr
 | Action | Shortcut | Result |
 | --- | --- | --- |
 | Save project | Ctrl+Alt+S | Editable `.hairmask` including the original photo |
+| Save project as | Ctrl+Alt+Shift+S | Copy of the project in another file, used by later saves |
 | Save image | Ctrl+Shift+S | Full-size edited portrait, `_edit.png` |
 | Save mask | Ctrl+S | Grayscale hair selection, `_mask.png` |
 
-Save the project before switching photos. Where the browser offers a file picker, later saves may overwrite the chosen file. Save again if you edit during a save. Reopening restores adjustments with an empty undo history. Keep projects private if the photo is private.
+Save the project before switching photos. In Chrome and Edge, **Save project** updates the open project or the last file you chose. The first time you save a reopened project, the browser may ask for permission to change it. Other browsers download a new file at each save. Save again if you edit during a save. Reopening restores adjustments with an empty undo history. Keep projects private if the photo is private.
+
+### Recover unsaved work
+
+After a short pause in editing, HairMask keeps a copy of your work in the browser. If the browser or PC crashes, **Unsaved work** appears at the next start with the photo name and time. **Restore** brings back the photo, masks and adjustments. **Discard** deletes the copy. **Esc** keeps it for the next start. The undo and redo history starts empty and the last few seconds of edits may be missing.
+
+The copy includes the original photo and stays on your PC, in the browser profile. HairMask deletes it when you save the project, open another photo or choose **Discard**. To remove every copy, clear the site data for `127.0.0.1` in the browser settings. A copy is available only in the same browser at the same address and does not replace **Save project**. In a private window it is lost on closing.
 
 ## Troubleshooting
 
 | Message | What to do |
 | --- | --- |
 | `Cannot reach HairMask. Restart HairMask.bat.` | Keep the tab open. If the hair mask is loaded, save the project or mask locally before restarting. |
+| `Autosave failed: the browser storage is full. Save the project.` | Save the project now, then free some disk space. The previous automatic copy is still available. |
+| `Permission to change the project file denied. Use Save project as.` | Save again and allow the change, or use **Save project as**. |
+| `The project file was moved or deleted. Use Save project as.` | Use **Save project as** to choose another file. |
 | `Missing models` | Note the filenames, close HairMask and rerun **setup.bat**. |
 | `Model startup failed. Check the HairMask console.` | Check the console for details and verify the installation. |
 | `No face detected.` | Try a clearer portrait with the face visible. |
