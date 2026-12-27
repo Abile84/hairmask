@@ -132,7 +132,7 @@ test('Restore fades Liquify under the brush only', async t => {
       send('pointerup', x1, y1);
     };
     const at = (x, y) => Math.hypot(...fieldAt([x, y])), out = {};
-    set({smile:30}); setView('face'); setSize(40); setHard(50);
+    set({smileL:30, smileR:30}); setView('face'); setSize(40); setHard(50);
     drag('restore', 40, 40, 60, 40); out.nothing = [undo.length, field];
     drag('push', 40, 40, 60, 40); drag('push', 110, 130, 125, 130);
     const before = field.slice(), start = at(50, 40), far = at(118, 130), entries = undo.length;
@@ -143,7 +143,7 @@ test('Restore fades Liquify under the brush only', async t => {
       for (let k = 0; k < field.length; k++) if (field[k]*before[k] < 0 || Math.abs(field[k]) > Math.abs(before[k])) overshoot++;
     }
     out.values = values; out.overshoot = overshoot; out.far = at(118, 130) === far && far > 1;
-    out.smile = fv.smile;
+    out.smile = fv.smileL;
     const last = field.slice(), same = a => field.every((v, i) => v === a[i]);
     const blob = await projectBlob();
     while (undo.length > entries) doUndo(); out.undo = same(before);
@@ -169,5 +169,59 @@ test('Restore fades Liquify under the brush only', async t => {
   assert.ok(result.pen[1] < result.pen[0] - .5, 'pen ' + result.pen);
   await page.keyboard.press('u');
   assert.equal(await page.evaluate(() => freeTool), 'restore');
+  assert.deepEqual(errors, []);
+});
+
+test('the two sides of the face, nose and mouth move separately', async t => {
+  const {page, errors} = await editor(t);
+  await openEyes(page);
+  const result = await page.evaluate(async () => {
+    warpOn = true;
+    const wrong = [], marks = {nostril:[98,327], smile:[61,291], faceWidth:[132,361], temples:[127,356],
+      jaw:[172,397], cheekbone:[116,345], cheekY:[116,345], cheeks:[205,425]};
+    // A roomier synthetic face, so that opposite sides do not overlap.
+    const points = structuredClone(face);
+    for (const [i, x, y] of [[98,70,100],[327,90,100],[129,68,100],[358,92,100],[61,64,130],[291,96,130],[132,15,95],[361,145,95],
+      [127,18,60],[356,142,60],[172,28,135],[397,132,135],[116,28,85],[345,132,85],[205,40,110],[425,120,110]]) points[i] = [x, y];
+    useFace(points); fv.protect = false;
+    const shift = i => { const p = [points[i][0]+1, points[i][1]+1], q = warpFns().fwd(p); return Math.hypot(q[0]-p[0], q[1]-p[1]); };
+    for (const k of PAIRED) for (const [S, own, other] of [['R',0,1],['L',1,0]]) {
+      set({protect:false, [k+S]:100});
+      const a = shift(marks[k][own]), b = shift(marks[k][other]);
+      if (!(a > .2 && b < a*.1)) wrong.push([k+S, a, b]);
+    }
+    // Protection damps combined sliders: one side must not change the other.
+    const near = () => { const p = [points[327][0]+1, points[327][1]+1]; return warpFns().fwd(p).join(); };
+    set({nostrilL:80}); const alone = near();
+    set({nostrilL:80, nostrilR:100}); if (near() !== alone) wrong.push('damping');
+
+    // Panel: Left is the left of the photo.
+    setView('face'); fTab = 'shape'; resetFace(); buildFacePanel();
+    const slide = (k, v) => { const e = document.querySelector(`[data-k="${k}"]`); e.value = v; e.dispatchEvent(new Event('input')); };
+    document.querySelector('[data-side="left"]').click();
+    slide('jaw', 40); slide('chinY', 10);
+    const panel = [fv.jawR, fv.jawL, fv.chinY, !!$('fRound')];
+    fTab = 'mouth'; buildFacePanel(); document.querySelector('[data-side="both"]').click(); slide('smile', 25);
+    panel.push(fv.smileL, fv.smileR);
+    doUndo(); panel.push(fv.smileL, fv.smileR); doRedo(); panel.push(fv.smileL);
+
+    const edited = {...fv}, blob = await projectBlob();
+    const n = new DataView(await blob.slice(8, 12).arrayBuffer()).getUint32(0, true);
+    const meta = JSON.parse(await blob.slice(12, 12+n).text()), v = meta.face.values;
+    const stored = [v.jaw, v.jawL, v.jawR, v.smile, 'smileL' in v];
+    await openProject(new File([blob], 'p.hairmask'));
+    const reopened = JSON.stringify(Object.entries(fv).sort()) === JSON.stringify(Object.entries(edited).sort());
+    const open = async values => {
+      const js = new TextEncoder().encode(JSON.stringify({...meta, face:{...meta.face, values}})), len = new DataView(new ArrayBuffer(4));
+      len.setUint32(0, js.length, true);
+      await openProject(new File([PMAGIC, len.buffer, js, blob.slice(12+n)], 'q.hairmask'));
+      return [$('err').textContent, fv.jawL, fv.jawR, 'jaw' in fv];
+    };
+    return {wrong, panel, stored, reopened, old:await open({jaw:-30, protect:true}), both:await open({jaw:5, jawL:9})};
+  });
+  assert.deepEqual(result, {
+    wrong: [], panel: [40, 0, 10, false, 25, 25, 0, 0, 25], stored: [undefined, 0, 40, 25, false], reopened: true,
+    old: ['', -30, -30, false], both: ['Invalid project data.', -30, -30, false],
+  });
   assert.deepEqual(errors, []);
 });

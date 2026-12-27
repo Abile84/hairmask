@@ -59,7 +59,7 @@ A preset carries colors, intensities, area settings and the automatic freckle pa
 
 ## Adjust the face and irises
 
-Press **V**. In **Eyes**, try a small change on both sides before adjusting one eye. **Keep irises round** compensates for **Opening** and **Width**. It is on for new photos and off in older projects that already use those sliders. In **Shape**, **Face width** scales the features too, while **Face sides** adjusts the outline. **D** toggles **Protect nearby features** for local adjustments.
+Press **V**. In **Eyes**, try a small change on both sides before adjusting one eye. **Keep irises round** compensates for **Opening** and **Width**. It is on for new photos and off in older projects that already use those sliders. In **Shape**, **Face width** scales the features too, while **Face sides** adjusts the outline. **Left** and **Right** follow the photo and apply to controls with two sides, such as **Jaw**, **Nostrils** and **Smile**. Central controls always affect the whole feature. **D** toggles **Protect nearby features** for local adjustments.
 
 In **Irises**, zoom in and fit the blue handles to the iris and the white handles to the pupil. Drag inside to move, hold **Shift** while dragging a handle to preserve proportions, or double-click inside to restore the estimate. **H** switches between handles and brush. In brush mode **A** shows the area. Adjust **Hue** and **Intensity** after checking the outline.
 

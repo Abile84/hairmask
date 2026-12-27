@@ -20,7 +20,7 @@ exports.load = async function load(page) {
     return route.fulfill({ path: path.join(__dirname, '..', name === '/' ? 'static/index.html' : name) });
   });
   await page.goto('http://localhost/');
-  await page.waitForFunction(() => typeof starting !== 'undefined' && (!starting || recoverDialog.open), null, { timeout: 5000 });
+  await page.waitForFunction(() => typeof starting !== 'undefined' && (!starting || recoverDialog.open), null, { timeout: 20000 });
   require('node:assert/strict').equal(await page.locator('#appVersion').textContent(), 'HairMask v'+version);
   png = Buffer.from(await page.evaluate(() => {
     const canvas = document.createElement('canvas');

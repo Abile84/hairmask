@@ -785,14 +785,16 @@ async function saveColor(){
    d = distance between the iris centers. Side s = -1 image-left eye, +1 image-right. */
 let face=null, faceErr='';
 const FACE_DEF={
-  eyes:{label:'Eyes',side:true,ctl:[['eyeSize','Size'],['eyeOpen','Opening'],['eyeWidth','Width'],['eyeInner','Inner corner'],['eyeOuter','Outer corner'],['eyeTilt','Tilt'],['eyeY','Height'],['eyeDist','Spacing'],['browY','Brows'],['browTilt','Brow arch']]},
+  eyes:{label:'Eyes',ctl:[['eyeSize','Size'],['eyeOpen','Opening'],['eyeWidth','Width'],['eyeInner','Inner corner'],['eyeOuter','Outer corner'],['eyeTilt','Tilt'],['eyeY','Height'],['eyeDist','Spacing'],['browY','Brows'],['browTilt','Brow arch']]},
   iris:{label:'Irises',ctl:[['irisSize','Size'],['irisHue','Hue',0,359],['irisAmt','Intensity',0,100]]},
   nose:{label:'Nose',ctl:[['noseSize','Size'],['noseWidth','Width'],['noseY','Height'],['noseLen','Length'],['noseTip','Tip'],['noseBridge','Bridge'],['nostril','Nostrils']]},
   mouth:{label:'Mouth',ctl:[['smile','Smile'],['mouthSize','Size'],['mouthWidth','Width'],['mouthH','Lip height'],['lipUp','Upper lip'],['lipLow','Lower lip'],['mouthY','Position'],['philtrum','Philtrum']]},
   shape:{label:'Shape',ctl:[['faceHeight','Face height'],['faceScaleX','Face width'],['faceWidth','Face sides'],['temples','Temples'],['jaw','Jaw'],['cheekbone','Cheekbones'],['cheekY','Cheek height'],['cheeks','Cheeks'],['chinY','Chin height'],['chinW','Chin width'],['forehead','Forehead'],['faceSize','Whole face']]},
   free:{label:'Liquify',ctl:[]},
 };
-const SIDED=new Set(FACE_DEF.eyes.ctl.map(c=>c[0]));
+// Controls with separate left and right values. Projects up to 0.1.1 store a single value for PAIRED.
+const PAIRED=['nostril','smile','faceWidth','temples','jaw','cheekbone','cheekY','cheeks'];
+const SIDED=new Set([...FACE_DEF.eyes.ctl.map(c=>c[0]),...PAIRED]);
 /* effect of each liquify slider at ±100: scale factor - 1, rotation in radians, move in units of
    the iris distance. FACE_GAIN_V1: the first, much wider ranges (projects v1 are converted). */
 const FACE_GAIN={eyeSize:0.25,eyeOpen:0.30,eyeWidth:0.20,eyeInner:0.035,eyeOuter:0.045,eyeTilt:0.15,eyeY:0.06,eyeDist:0.06,browY:0.08,browTilt:0.08,irisSize:0.20,
@@ -914,7 +916,8 @@ function warpPrims(){
   // Several extreme adjustments can fold the narrow transition to a fixed
   // neighbour. Limit their combined magnitude per feature, never across sides.
   const limit=(controls,side='')=>fv.protect
-    ? Math.max(100,Math.hypot(...controls.map(([k])=>fv[k+side]||0))) : 100;
+    ? Math.max(100,Math.hypot(...controls.map(([k])=>!SIDED.has(k) ? fv[k]||0 : side ? fv[k+side]||0 :
+      Math.max(Math.abs(fv[k+'L']||0),Math.abs(fv[k+'R']||0))))) : 100;
   let range=100;
   const x=(k,b=k)=>(fv[k]||0)/range*FACE_GAIN[b];
   for(const [S,s] of [['R',-1],['L',1]]){
@@ -951,14 +954,20 @@ function warpPrims(){
   move(mid(1,2),0.8*nw,0,x('noseLen'));
   scale(pt(1),0.55*nw,1+x('noseTip'),1+x('noseTip'));
   scale(mid(6,197),0.45*d,1+x('noseBridge'),1);
-  scale(pt(98),0.35*nw,1+x('nostril'),1+x('nostril'));
-  scale(pt(327),0.35*nw,1+x('nostril'),1+x('nostril'));
+  for(const [S,i] of [['R',98],['L',327]]){
+    range=limit(FACE_DEF.nose.ctl,S);
+    const v=x('nostril'+S,'nostril');
+    scale(pt(i),0.35*nw,1+v,1+v);
+  }
   // mouth (smile: corners up, and out by 0.3 of that)
   group=4;
-  range=limit(FACE_DEF.mouth.ctl);
   const mw=dist(pt(61),pt(291)), mc=mid(13,14);
-  move(pt(61),0.5*mw,-0.3*x('smile'),-x('smile'));
-  move(pt(291),0.5*mw,0.3*x('smile'),-x('smile'));
+  for(const [S,s,i] of [['R',-1,61],['L',1,291]]){
+    range=limit(FACE_DEF.mouth.ctl,S);
+    const v=x('smile'+S,'smile');
+    move(pt(i),0.5*mw,0.3*s*v,-v);
+  }
+  range=limit(FACE_DEF.mouth.ctl);
   scale(mc,1.0*mw,1+x('mouthSize'),1+x('mouthSize'));
   scale(mc,1.0*mw,1+x('mouthWidth'),1);
   scale(mc,0.9*mw,1,1+x('mouthH'));
@@ -969,13 +978,14 @@ function warpPrims(){
   // structure
   group=5;
   range=100;
-  for(const [s,side,jaw,cb,ck] of [[-1,132,172,116,205],[1,361,397,345,425]]){
-    move(pt(s<0?127:356),0.66*d,s*x('temples'),0);
-    move(pt(side),0.85*d,s*x('faceWidth'),0);
-    move(pt(jaw),0.6*d,s*x('jaw'),0);
-    move(pt(cb),0.55*d,s*x('cheekbone'),0);
-    move(pt(cb),0.55*d,0,-x('cheekY'));
-    scale(pt(ck),0.5*d,1+x('cheeks'),1+x('cheeks'));
+  for(const [S,s,side,jaw,cb,ck] of [['R',-1,132,172,116,205],['L',1,361,397,345,425]]){
+    const k=n=>x(n+S,n);
+    move(pt(s<0?127:356),0.66*d,s*k('temples'),0);
+    move(pt(side),0.85*d,s*k('faceWidth'),0);
+    move(pt(jaw),0.6*d,s*k('jaw'),0);
+    move(pt(cb),0.55*d,s*k('cheekbone'),0);
+    move(pt(cb),0.55*d,0,-k('cheekY'));
+    scale(pt(ck),0.5*d,1+k('cheeks'),1+k('cheeks'));
   }
   move(pt(152),0.75*d,0,x('chinY'));
   scale(pt(152),0.6*d,1+x('chinW'),1);
@@ -1328,7 +1338,7 @@ function buildFacePanel(){
   if(fTab==='free') h+='<div style="display:flex;gap:6px">'+Object.entries(freeTools).map(([k,[title,path]])=>
     `<button class="ic${freeTool===k?' on':''}" data-free="${k}" title="${title}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`).join('')+'</div>';
   if(fTab==='iris') h+=`<div class="frow"><button class="ic${irisHandlesOn?' on':''}" id="fHandles" title="Iris handles / brush (H)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`;
-  if(g.side) h+='<div class="frow"><span class="seg">'+[['both','Both'],['left','Left'],['right','Right']].map(([k,t])=>`<button data-side="${k}" class="${k===fSide?'sel':''}">${t}</button>`).join('')+`</span><button class="ic${fv.roundIris?' on':''}" id="fRound" title="Keep irises round" aria-pressed="${fv.roundIris}"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="4.5"/></svg></button></div>`;
+  if(g.ctl.some(([k])=>SIDED.has(k))) h+='<div class="frow"><span class="seg">'+[['both','Both'],['left','Left'],['right','Right']].map(([k,t])=>`<button data-side="${k}" class="${k===fSide?'sel':''}">${t}</button>`).join('')+`</span>${fTab==='eyes'?`<button class="ic${fv.roundIris?' on':''}" id="fRound" title="Keep irises round" aria-pressed="${fv.roundIris}"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="4.5"/></svg></button>`:''}</div>`;
   for(const [k,t,lo,hi] of g.ctl){
     h+=`<label class="fctl" title="Double-click to reset">${t}<input type="range" data-k="${k}" min="${lo??-100}" max="${hi??100}"${k==='irisHue'?' id="ihue"':''}><span class="val"></span></label>`;
   }
@@ -2403,10 +2413,14 @@ function useFace(points,iris){
 }
 // Projects without roundIris keep the oval irises they were saved with.
 const stretchedEyes=v=>['eyeOpenL','eyeOpenR','eyeWidthL','eyeWidthR'].some(k=>v[k]);
-// Stored only when it differs from that rule, so version 0.1.1 can open the other projects.
+// Version 0.1.1 rejects roundIris and separate sides: store them only when they matter.
 function faceValues(){
   const {roundIris,...values}=fv;
-  return roundIris===!stretchedEyes(values) ? values : fv;
+  for(const k of PAIRED) if(values[k+'L']===values[k+'R']){
+    values[k]=values[k+'L']; delete values[k+'L']; delete values[k+'R'];
+  }
+  if(roundIris!==!stretchedEyes(values)) values.roundIris=roundIris;
+  return values;
 }
 function applySettings(m={precise,hair:{},face:{}}){
   selectPrecision(m.precise===2 && !$('ultra').classList.contains('hide')?2:m.precise?1:0);
@@ -2418,7 +2432,9 @@ function applySettings(m={precise,hair:{},face:{}}){
   const values=m.face.values;
   if(values && values.protect===undefined && Object.keys(values).some(k=>k!=='irisHue' && k!=='irisAmt' && values[k])) fv.protect=false;
   fv.roundIris=!stretchedEyes(values||{});
-  Object.assign(fv,values); buildFacePanel();
+  Object.assign(fv,values);
+  for(const k of PAIRED) if(k in fv){ fv[k+'L']=fv[k+'R']=fv[k]; delete fv[k]; }
+  buildFacePanel();
 }
 function pngBlob(c){
   return new Promise((resolve,reject)=>c.toBlob(blob=>{
@@ -2581,9 +2597,11 @@ function validateProject(m,file,start){
   record(m.face);
   const rules={protect:bool,roundIris:bool};
   for(const group of Object.values(FACE_DEF)){
-    for(const suffix of group.side?['L','R']:['']) Object.assign(rules,sliders(group.ctl,suffix));
+    for(const def of group.ctl) for(const suffix of SIDED.has(def[0])?['L','R']:['']) Object.assign(rules,sliders([def],suffix));
+    Object.assign(rules,sliders(group.ctl.filter(([k])=>PAIRED.includes(k))));
   }
   settings(m.face.values,rules);
+  check(!PAIRED.some(k=>k in m.face.values && (k+'L' in m.face.values || k+'R' in m.face.values)));
   if(m.v===1) m.face.values=faceValuesV1(m.face.values);
   // Landmarks may extend beyond the photo when a face is partially cropped.
   const extent=2*Math.max(m.w,m.h);
