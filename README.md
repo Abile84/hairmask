@@ -118,4 +118,4 @@ Third-party libraries and models have their own licenses. Setup downloads the we
 
 Precise uses MediaPipe and ViTMatte without the restricted parser. Selfie Multiclass lacks the separate accessory labels used by Ultra, so it cannot directly replace that parser.
 
-Abile84 generated the screenshot portrait locally with ComfyUI. The checkpoint is undocumented. The portrait is excluded from the software license and no separate reuse permission is granted here.
+
