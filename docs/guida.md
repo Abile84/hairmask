@@ -77,11 +77,18 @@ In **Liquify** trascina con **Push** (**P**), espandi con **Bloat** (**G**) o re
 
 Salva il progetto prima di cambiare foto. Se il browser permette di scegliere il file di destinazione, i salvataggi successivi possono sovrascriverlo. Salva di nuovo se fai modifiche durante il salvataggio. Alla riapertura ritrovi le regolazioni e la cronologia di **Undo** riparte vuota. Se la foto è privata, mantieni privato anche il progetto.
 
+### Recuperare il lavoro non salvato
+
+Dopo una breve pausa nelle modifiche HairMask ne conserva una copia nel browser. Se il browser o il PC si blocca, al riavvio compare **Unsaved work** con il nome della foto e l’ora. **Restore** recupera foto, maschere e regolazioni, **Discard** elimina la copia. **Esc** la conserva per l’avvio successivo. La cronologia di **Undo** riparte vuota e le modifiche degli ultimi secondi possono mancare.
+
+La copia contiene la foto originale e resta sul PC, nel profilo del browser. HairMask la elimina quando salvi il progetto, apri un’altra foto o scegli **Discard**. Per rimuovere tutte le copie cancella i dati del sito `127.0.0.1` nelle impostazioni del browser. La copia si ritrova solo con lo stesso browser e lo stesso indirizzo e non sostituisce **Save project**. In una finestra in incognito si perde alla chiusura.
+
 ## Risolvere i problemi
 
 | Messaggio | Cosa fare |
 | --- | --- |
 | `Cannot reach HairMask. Restart HairMask.bat.` | Lascia aperta la scheda. Se la maschera dei capelli è caricata, salva il progetto o la maschera in locale prima di riavviare. |
+| `Autosave failed: the browser storage is full. Save the project.` | Salva subito il progetto, poi libera spazio sul disco. La copia automatica precedente resta disponibile. |
 | `Missing models` | Annota i nomi dei file, chiudi HairMask e riesegui **setup.bat**. |
 | `Model startup failed. Check the HairMask console.` | Controlla i dettagli nella console e verifica l’installazione. |
 | `No face detected.` | Prova un ritratto più nitido con il viso ben visibile. |

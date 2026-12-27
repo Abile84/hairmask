@@ -140,6 +140,12 @@
     #save{margin-left:auto}
   }
   #help{overflow:auto}
+  #recover{width:320px;padding:16px 18px;background:#1e1e1e;color:inherit;border:1px solid #333;border-radius:10px}
+  #recover::backdrop{background:#000a}
+  #recover h2{margin:0 0 10px;font-size:15px}
+  #recoverName{overflow-wrap:anywhere}
+  #recoverTime{color:#999;margin-top:2px}
+  #recover .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 </style></head><body>
 <canvas id="cv"></canvas>
 <div id="drop" title="Open image (Ctrl+O)">
@@ -472,6 +478,14 @@
   <tr><th colspan="2"><button id="closeHelp" autofocus>Close</button></th></tr>
 </table></dialog>
 
+<dialog id="recover" aria-labelledby="recoverTitle">
+  <h2 id="recoverTitle">Unsaved work</h2>
+  <div id="recoverName"></div>
+  <div id="recoverTime"></div>
+  <div class="acts"><button id="recoverNo">Discard</button><button id="recoverYes" class="primary" autofocus>Restore</button></div>
+</dialog>
+
 <script src="/static/hair.js"></script>
 <script src="/static/makeup.js"></script>
+<script src="/static/autosave.js"></script>
 <script src="/static/editor.js"></script></body></html>

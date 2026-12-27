@@ -27,7 +27,11 @@ let busy=false, dirty=false, edited=false, undo=[], undoBytes=0, job=0, tModel=n
 let ptr=null, stroke=null, pan=null, spaceDown=false;
 let split=false, splitX=0.5, splitDrag=false, showOrig=false;   // before/after
 let revision=0;
-function touch(){ if(img){ edited=true; revision++; } }   // settings changed since the last project save
+function touch(mask=false){   // changes since the last project save; mask: the hair mask, which can also be saved alone
+  if(!img) return;
+  if(mask) dirty=true; else edited=true;
+  revision++; scheduleDraft();
+}
 
 /* ---------- view ---------- */
 function resize(){
@@ -567,6 +571,7 @@ function maskChanged(name='hair'){
   if(name==='skin') skinTexDirty=true;
   else if(name==='iris') irisTexDirty=true;
   else maskTexDirty=true;
+  if(layers[name]) layers[name].png=null;   // encoded copy kept by autosave
   colorDirty=true;
 }
 function hsv(h,s){ const f=n=>{ const k=(n+h/60)%6; return 1-s*Math.max(0,Math.min(k,4-k,1)); }; return [f(5),f(3),f(1)]; }
@@ -1744,7 +1749,7 @@ function endStroke(e){
     }
     pushUndo({kind:'mask',layer:layer.name,x:x0,y:y0,d,modified:layer.modified});
     layer.modified=true;
-    if(layer.name==='hair'){ dirty=true; revision++; } else touch();
+    if(layer.name==='hair') touch(true); else touch();
   }
   updButtons(); draw();
 }
@@ -1852,7 +1857,7 @@ function doUndo(){
     readAlpha(layer,u.x,u.y,u.d.width,u.d.height);
     maskChanged(u.layer); skinStats();
   }
-  if(u.layer==='hair'){ dirty=true; revision++; } else touch();
+  if(u.layer==='hair') touch(true); else touch();
   updButtons(); draw();
 }
 
@@ -2105,7 +2110,7 @@ addEventListener('keydown',e=>{
     if(!e.repeat) helpDialog.open?helpDialog.close():helpDialog.showModal();
     return;
   }
-  if(helpDialog.open) return;
+  if(helpDialog.open || recoverDialog.open) return;
   if(e.target.matches?.('select,input,textarea,[contenteditable]') && !e.ctrlKey && !e.metaKey) return;
   if(e.key===' ' && e.target.closest?.('button,input,select')) return;
   if((e.ctrlKey||e.metaKey) && e.altKey && k==='s'){ e.preventDefault(); if(!$('saveP').disabled) saveProject(); return; }
@@ -2170,7 +2175,10 @@ function openAny(f){
   if(/\.hairmask$/i.test(f.name)) openProject(f); else openFile(f);
 }
 function setErr(t){ $('err').textContent=t||''; $('err').title=t||''; }
-function setBusy(b){ busy=b; $('spin').classList.toggle('on',b); updButtons(); draw(); }
+function setBusy(b){
+  busy=b; $('spin').classList.toggle('on',b); updButtons(); draw();
+  if(!b && draftRevision!==revision) scheduleDraft();   // edits made while busy
+}
 
 const MAX_FILE=512*2**20;   // same limit as app.py
 let opening=0;   // only the latest file requested may replace the editor contents
@@ -2209,7 +2217,7 @@ async function openFile(f,proj=null,ticket=++opening){
     layer.ctx.drawImage(proj.skinMask,0,0); layer.modified=true;
     skinErr=''; maskChanged('skin');
   }else runSkin();
-  undo=[]; undoBytes=0; dirty=false; edited=false; tModel=null;
+  undo=[]; undoBytes=0; dirty=false; edited=false; tModel=null; dropDraft();
   $('drop').classList.add('hidden'); setCursor(); fit(); updButtons();
   if(!proj){ runModel(); return; }
   applyMask(proj.mask);
@@ -2287,6 +2295,7 @@ function pngBlob(c){
     if(blob) resolve(blob); else reject(new Error('Could not save the mask.'));
   },'image/png'));
 }
+const CRC=Uint32Array.from({length:256},(_,n)=>{ for(let i=0;i<8;i++) n=(n>>>1)^((n&1)?0xedb88320:0); return n; });
 // Canvas PNGs are RGBA. Keep the original single-channel, 8-bit mask format.
 function pngChunk(type,data){
   const bytes=new Uint8Array(12+data.length), view=new DataView(bytes.buffer);
@@ -2294,36 +2303,50 @@ function pngChunk(type,data){
   bytes.set(new TextEncoder().encode(type),4);
   bytes.set(data,8);
   let crc=-1;
-  for(let i=4;i<bytes.length-4;i++){
-    crc^=bytes[i];
-    for(let bit=0;bit<8;bit++) crc=(crc>>>1)^((crc&1)?0xedb88320:0);
-  }
+  for(let i=4;i<bytes.length-4;i++) crc=(crc>>>8)^CRC[(crc^bytes[i])&255];
   view.setUint32(bytes.length-4,~crc);
   return bytes;
+}
+// Lets input events run. Timers would be throttled in hidden tabs.
+function pause(){
+  return new Promise(resolve=>{ const c=new MessageChannel(); c.port1.onmessage=()=>{ c.port1.close(); resolve(); }; c.port2.postMessage(0); });
 }
 async function maskPNG(){
   const header=new Uint8Array(13), view=new DataView(header.buffer);
   view.setUint32(0,W); view.setUint32(4,H); header[8]=8;
   const rows=new Uint8Array((W+1)*H); // filter byte 0 before each scanline
   for(let y=0;y<H;y++) rows.set(layers.hair.A.subarray(y*W,(y+1)*W),y*(W+1)+1);
-  const stream=new Blob([rows]).stream().pipeThrough(new CompressionStream('deflate'));
-  const compressed=new Uint8Array(await new Response(stream).arrayBuffer());
+  // Compression runs on this thread: feed it in small steps.
+  const deflate=new CompressionStream('deflate'), writer=deflate.writable.getWriter();
+  const write=async()=>{
+    for(let i=0;i<rows.length;i+=2**19){ await writer.write(rows.subarray(i,i+2**19)); await pause(); }
+    await writer.close();
+  };
+  const [buffer]=await Promise.all([new Response(deflate.readable).arrayBuffer(),write()]);
+  const compressed=new Uint8Array(buffer);
   return new Blob([new Uint8Array([137,80,78,71,13,10,26,10]),
     pngChunk('IHDR',header),pngChunk('IDAT',compressed),pngChunk('IEND',new Uint8Array())],
     {type:'image/png'});
 }
-async function projectBlob(){
+// The photo comes right after the header: autosave stores it apart from the rest.
+// reuse: keep the encoded masks until maskChanged().
+async function projectParts(reuse=false){
+  const encode=(layer,run)=>{
+    if(!reuse) return run();
+    if(!layer.png){ const png=layer.png=run(); png.catch(()=>{ if(layer.png===png) layer.png=null; }); }
+    return layer.png;
+  };
   const meta=structuredClone({app:'HairMask',v:2,name:file.name,type:file.type,w:W,h:H,precise,
     hairModified:layers.hair.modified,makeup:makeupSettings(makeup),hair:{...roots,tips},
     skin:sk,mouth,face:{values:fv,points:face,iris:irisValues()}});
   // Start all canvas snapshots before yielding to the picker or other edits.
-  const entries={image:file,mask:maskPNG()};
+  const entries={image:file,mask:encode(layers.hair,maskPNG)};
   if(fieldBox){
     const {data,...box}=fieldPatch(fieldBox);
     meta.field=box;
     entries.field=new Blob([data]);
   }
-  if(layers.skin?.modified) entries.skinMask=pngBlob(layers.skin.c);
+  if(layers.skin?.modified) entries.skinMask=encode(layers.skin,()=>pngBlob(layers.skin.c));
   if(irisFix){
     meta.irisFix={x:irisFix.x,y:irisFix.y};
     entries.irisFix=pngBlob(irisFix.c);
@@ -2332,7 +2355,12 @@ async function projectBlob(){
   meta.parts=Object.keys(entries).map((name,i)=>[name,parts[i].size]);
   const js=new TextEncoder().encode(JSON.stringify(meta)), len=new Uint8Array(4);
   new DataView(len.buffer).setUint32(0,js.length,true);
-  return new Blob([PMAGIC,len,js,...parts],{type:'application/octet-stream'});
+  const [image,...tail]=parts;
+  return {head:[PMAGIC,len,js],image,tail};
+}
+async function projectBlob(){
+  const {head,image,tail}=await projectParts();
+  return new Blob([...head,image,...tail],{type:'application/octet-stream'});
 }
 async function projectTarget(name){
   if(projHandle || !window.showSaveFilePicker) return projHandle;
@@ -2353,7 +2381,7 @@ async function saveProject(){
       const url=URL.createObjectURL(blob), l=document.createElement('a');
       l.href=url; l.download=name; l.click(); setTimeout(()=>URL.revokeObjectURL(url),5000);
     }
-    if(img===photo && savedRevision===revision) dirty=edited=false;
+    if(img===photo && savedRevision===revision){ dirty=edited=false; dropDraft(); }
   }catch(e){ if(e.name!=='AbortError') setErr(e.message||'Error'); }
   finally{ if(img===photo) setBusy(false); }
 }
@@ -2503,10 +2531,11 @@ modelRequest('/info').then(r=>{
   $('ultra').classList.toggle('hide',!c.ultra);
   const d=$('dev'); d.textContent=c.device==='cuda'?c.name:'CPU'; d.classList.toggle('gpu',c.device==='cuda');
   d.title=`ViTMatte ${c.model} · ${c.size} px`;
-}).catch(e=>{ setErr(e.message); $('dev').textContent=''; $('dev').title=''; }).finally(()=>{
+}).catch(e=>{ setErr(e.message); $('dev').textContent=''; $('dev').title=''; }).finally(async()=>{
   clearTimeout(splashDelay);
   splash.classList.remove('visible');
   setTimeout(()=>splash.remove(),200);
+  await recoverDrafts();   // files dropped meanwhile wait in pendingFile
   starting=false;
   if(pendingFile){ const f=pendingFile; pendingFile=null; openAny(f); }
 });

@@ -4,7 +4,6 @@ Follow the linked issues for scope and progress. See the [changelog](CHANGELOG.m
 
 ## Editing and workflow
 
-- [#34 Recover unsaved work automatically](https://github.com/Abile84/hairmask/issues/34)
 - [#15 Redo an undone edit](https://github.com/Abile84/hairmask/issues/15)
 - [#16 Stop processing the previous photo when another opens](https://github.com/Abile84/hairmask/issues/16)
 - [#25 Select and edit faces independently in group portraits](https://github.com/Abile84/hairmask/issues/25)

@@ -75,11 +75,18 @@ In **Liquify**, drag with **Push** (**P**), expand with **Bloat** (**G**) or shr
 
 Save the project before switching photos. Where the browser offers a file picker, later saves may overwrite the chosen file. Save again if you edit during a save. Reopening restores adjustments with an empty undo history. Keep projects private if the photo is private.
 
+### Recover unsaved work
+
+After a short pause in editing, HairMask keeps a copy of your work in the browser. If the browser or PC crashes, **Unsaved work** appears at the next start with the photo name and time. **Restore** brings back the photo, masks and adjustments. **Discard** deletes the copy. **Esc** keeps it for the next start. The undo history starts empty and the last few seconds of edits may be missing.
+
+The copy includes the original photo and stays on your PC, in the browser profile. HairMask deletes it when you save the project, open another photo or choose **Discard**. To remove every copy, clear the site data for `127.0.0.1` in the browser settings. A copy is available only in the same browser at the same address and does not replace **Save project**. In a private window it is lost on closing.
+
 ## Troubleshooting
 
 | Message | What to do |
 | --- | --- |
 | `Cannot reach HairMask. Restart HairMask.bat.` | Keep the tab open. If the hair mask is loaded, save the project or mask locally before restarting. |
+| `Autosave failed: the browser storage is full. Save the project.` | Save the project now, then free some disk space. The previous automatic copy is still available. |
 | `Missing models` | Note the filenames, close HairMask and rerun **setup.bat**. |
 | `Model startup failed. Check the HairMask console.` | Check the console for details and verify the installation. |
 | `No face detected.` | Try a clearer portrait with the face visible. |

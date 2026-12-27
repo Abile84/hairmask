@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Recover the photo, masks and adjustments after a browser or PC crash. A copy of unsaved work, including the photo, stays in the browser until you save the project, open another photo or discard it (#34).
+
 ## 0.1.1
 
 Bug fixes for opening, editing and saving photos. To update, extract the new **HairMask.zip** and run **setup.bat** in its folder. Existing projects open as before.
