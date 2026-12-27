@@ -80,7 +80,7 @@ Salva il progetto prima di cambiare foto. In Chrome ed Edge **Save project** agg
 
 ### Recuperare il lavoro non salvato
 
-Dopo una breve pausa nelle modifiche HairMask ne conserva una copia nel browser. Se il browser o il PC si blocca, al riavvio compare **Unsaved work** con il nome della foto e l’ora. **Restore** recupera foto, maschere e regolazioni, **Discard** elimina la copia. **Esc** la conserva per l’avvio successivo. La cronologia di **Undo** e **Redo** riparte vuota e le modifiche degli ultimi secondi possono mancare.
+Dopo una breve pausa nelle modifiche HairMask ne conserva una copia nel browser. Se il browser o il PC si blocca, al riavvio compare **Unsaved work** con il nome della foto e l’ora. **Restore** recupera foto, maschere e regolazioni, **Discard** elimina la copia. **Esc** la conserva per l’avvio successivo. Se il disco è lento e hai già aperto un’altra foto, compare `Unsaved work found. Reload the page to recover it.`: salva il lavoro corrente e ricarica la pagina. La cronologia di **Undo** e **Redo** riparte vuota e le modifiche degli ultimi secondi possono mancare.
 
 La copia contiene la foto originale e resta sul PC, nel profilo del browser. HairMask la elimina quando salvi il progetto, apri un’altra foto o scegli **Discard**. Per rimuovere tutte le copie cancella i dati del sito `127.0.0.1` nelle impostazioni del browser. La copia si ritrova solo con lo stesso browser e lo stesso indirizzo e non sostituisce **Save project**. In una finestra in incognito si perde alla chiusura.
 
