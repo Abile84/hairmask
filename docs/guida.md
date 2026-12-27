@@ -61,11 +61,11 @@ Il preset trasferisce colori, intensità, regolazioni delle zone e disposizione 
 
 ## Regolare il viso e le iridi
 
-Premi **V**. In **Eyes** prova una piccola modifica su entrambi i lati prima di intervenire su un solo occhio. In **Shape**, **Face width** ridimensiona anche i lineamenti, mentre **Face sides** modifica il contorno. **D** attiva o disattiva **Protect nearby features** per le regolazioni locali.
+Premi **V**. In **Eyes** prova una piccola modifica su entrambi i lati prima di intervenire su un solo occhio. **Keep irises round** compensa l’effetto di **Opening** e **Width** sulle iridi. È attivo nelle foto nuove e disattivato nei progetti precedenti che usano già quei cursori. In **Shape**, **Face width** ridimensiona anche i lineamenti, mentre **Face sides** modifica il contorno. **Left** e **Right** seguono la foto e agiscono sui controlli con due lati, come **Jaw**, **Nostrils** e **Smile**. I controlli centrali agiscono sempre su tutta la zona. **D** attiva o disattiva **Protect nearby features** per le regolazioni locali.
 
 In **Irises** ingrandisci l’occhio e adatta le maniglie blu all’iride e quelle bianche alla pupilla. Trascina all’interno per spostare l’ellisse, tieni premuto **Shift** mentre trascini una maniglia per mantenere le proporzioni o fai doppio clic all’interno per ripristinare la stima. **H** alterna maniglie e pennello. Con il pennello attivo, **A** mostra l’area. Controlla il bordo prima di regolare **Hue** e **Intensity**.
 
-In **Liquify** trascina con **Push** (**P**), espandi con **Bloat** (**G**) o restringi con **Pucker** (**S**). Regola prima **Size** e **Hardness**. **Ctrl+Z** annulla un gesto. **Reset liquify** elimina solo le deformazioni a mano libera.
+In **Liquify** trascina con **Push** (**P**), espandi con **Bloat** (**G**) o restringi con **Pucker** (**S**). **Restore** (**U**) riporta gradualmente la zona sotto il pennello alla forma precedente al Liquify, senza modificare i cursori di Face. Regola prima **Size** e **Hardness**. **Ctrl+Z** annulla un gesto. **Reset liquify** elimina solo le deformazioni a mano libera.
 
 ## Salvare e riaprire
 

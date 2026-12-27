@@ -109,7 +109,7 @@ function render(){
   }
   if(showIrisEdit()) drawIrisEdit();
   if(ptr && !pan && !spaceDown && activeLayer() && !nearSplit(ptr.x)){
-    const r=Math.max(1,size/2*s), sub=activeLayer()===freeLayer ? freeTool==='deflate' : (stroke?stroke.mode:curMode(ptr.alt))==='sub';
+    const r=Math.max(1,size/2*s), sub=activeLayer()===freeLayer ? freeTool==='deflate'||freeTool==='restore' : (stroke?stroke.mode:curMode(ptr.alt))==='sub';
     ctx.lineWidth=3; ctx.strokeStyle='#000a';
     ctx.beginPath(); ctx.arc(ptr.x,ptr.y,r,0,7); ctx.stroke();
     ctx.lineWidth=1.2; ctx.strokeStyle='#fff';
@@ -415,7 +415,8 @@ function fieldAt([x,y]){
 function freeDab(st,x,y,p){
   const dx=x-st.lastX, dy=y-st.lastY;
   st.lastX=x; st.lastY=y;
-  const push=st.tool==='push';
+  const push=st.tool==='push', restore=st.tool==='restore';
+  if(restore && !fieldBox) return;
   let strength=penOpacity()?p:1;
   if(!push){
     // A pressure ramp at rest counts as one tap, regardless of the pen's sample rate.
@@ -427,8 +428,9 @@ function freeDab(st,x,y,p){
   if(!strength || (push && !dx && !dy)) return;
   const r=Math.max(2,size*brushScale(p)/2);
   const [cx,cy]=st.source([x-dx/2,y-dy/2]);
-  const x0=Math.max(0,Math.floor((cx-r)*fw/W)), x1=Math.min(fw,Math.ceil((cx+r)*fw/W));
-  const y0=Math.max(0,Math.floor((cy-r)*fh/H)), y1=Math.min(fh,Math.ceil((cy+r)*fh/H));
+  const edge=restore?fieldBox:{x0:0,y0:0,x1:fw,y1:fh};
+  const x0=Math.max(edge.x0,Math.floor((cx-r)*fw/W)), x1=Math.min(edge.x1,Math.ceil((cx+r)*fw/W));
+  const y0=Math.max(edge.y0,Math.floor((cy-r)*fh/H)), y1=Math.min(edge.y1,Math.ceil((cy+r)*fh/H));
   if(x0>=x1 || y0>=y1) return;
   field??=new Float32Array(2*fw*fh);
   // Snapshot each touched tile only once, including on a looping stroke.
@@ -437,13 +439,20 @@ function freeDab(st,x,y,p){
     if(!st.tiles.has(key)) st.tiles.set(key,fieldPatch({x0:i,y0:j,x1:Math.min(fw,i+32),y1:Math.min(fh,j+32)}));
   }
   const core=.65*hard/100, sign=st.tool==='inflate'?1:-1;
-  const gain=strength*(push ? .26 : .075*sign);
+  const gain=strength*(push ? .26 : restore ? .15 : .075*sign);
+  if(!restore) st.changed=true;
   for(let j=y0;j<y1;j++) for(let i=x0;i<x1;i++){
     const ex=(i+.5)*W/fw-cx, ey=(j+.5)*H/fh-cy;
     const d=Math.sqrt(ex*ex+ey*ey)/r;
     if(d>=1) continue;
     // Keep a soft rim even at full hardness to avoid tearing the image.
     const t=Math.max(0,(d-core)/(1-core)), w=gain*(1-t*t*(3-2*t)), n=2*(j*fw+i);
+    if(restore){
+      if(!field[n] && !field[n+1]) continue;
+      // Fade towards the original. Drop what is too small to see, so the area gets there.
+      for(const k of [n,n+1]){ field[k]*=1-w; if(Math.abs(field[k])<.03) field[k]=0; }
+      st.changed=true; continue;
+    }
     field[n]+=w*(push?dx:ex);
     field[n+1]+=w*(push?dy:ey);
   }
@@ -451,6 +460,7 @@ function freeDab(st,x,y,p){
   fieldDirty=unionBox(fieldDirty,{x0,y0,x1,y1});
 }
 
+const ROUND_END='2.2';   // end of the blend around the iris, in iris radii
 const FS_WARP=`precision highp float;
 uniform highp sampler2D uField;
 uniform sampler2D uGuard;
@@ -459,9 +469,16 @@ uniform int uFree;
 uniform vec4 uRegion;
 uniform sampler2D uSrc; uniform vec2 uSize; uniform vec4 uBox; uniform int uN;
 uniform vec4 uC[${NW}]; uniform vec4 uA[${NW}]; uniform vec2 uTr[${NW}];
+uniform vec4 uRound[2]; uniform vec4 uRoundMove[2];
 varying vec2 vUv;
+// Scale the iris evenly, then blend into the stretch of the eye around it.
+vec2 roundIris(vec2 q,vec2 stretch,vec4 iris,vec4 move){
+  vec2 e=q-iris.xy;
+  float t=length(e)*iris.z;
+  return t<${ROUND_END} ? mix(move.xy+iris.w*e,stretch,smoothstep(1.0,${ROUND_END},t)) : stretch;
+}
 vec2 disp(vec2 q,bool local){
-  vec2 d=vec2(0.0);
+  vec2 d=vec2(0.0), right=vec2(0.0), left=vec2(0.0);
   vec4 weights=vec4(1.0);
   if(uGuardMap.z>0.0) weights=texture2D(uGuard,(q-uGuardMap.xy)*uGuardMap.z);
   for(int i=0;i<${NW};i++){
@@ -469,17 +486,34 @@ vec2 disp(vec2 q,bool local){
     vec2 e=q-uC[i].xy; float t=dot(e,e)*uC[i].z;   // z = 1/r^2
     if(t<1.0){
       float w=1.0-t; w*=w;
-      float g=uC[i].w;
-      if(g>0.0) w*=g==1.0?weights.r:g==2.0?weights.g:g==3.0?weights.b:g==4.0?weights.a:
+      float g=uC[i].w, eye=abs(g);   // 6, 7: stretch of the right, left eye
+      if(g>0.0) w*=g==1.0||g>5.5?weights.r:g==2.0?weights.g:g==3.0?weights.b:g==4.0?weights.a:
         1.0-max(max(weights.r,weights.g),max(weights.b,weights.a));
-      d+=w*(mat2(uA[i].x,uA[i].z,uA[i].y,uA[i].w)*e+uTr[i]);
+      vec2 m=w*(mat2(uA[i].x,uA[i].z,uA[i].y,uA[i].w)*e+uTr[i]);
+      if(eye==6.0) right+=m; else if(eye==7.0) left+=m; else d+=m;
     }
   }
+  if(uN>0) d+=roundIris(q,right,uRound[0],uRoundMove[0])+roundIris(q,left,uRound[1],uRoundMove[1]);
   if(local){
     vec4 f=texture2D(uField,q/uSize);
     d+=uFree==1 ? f.ra : ((f.rb*256.0+f.ga)*255.0-32768.0)/16.0;
   }
   return d;
+}
+vec4 cubic(float f){
+  return vec4(((2.0-f)*f-1.0)*f, (3.0*f-5.0)*f*f+2.0, ((4.0-3.0*f)*f+1.0)*f, (f-1.0)*f*f)*0.5;
+}
+// Catmull-Rom on premultiplied colours. Limiting it to the four nearest pixels prevents halos.
+vec4 sharp(vec2 q){
+  vec2 base=floor(q-0.5), f=q-0.5-base;
+  vec4 wx=cubic(f.x), wy=cubic(f.y), sum=vec4(0.0), lo=vec4(1.0), hi=vec4(0.0);
+  for(int j=0;j<4;j++) for(int i=0;i<4;i++){
+    vec4 c=texture2D(uSrc,(base+vec2(float(i),float(j))-0.5)/uSize);
+    float x=i==0?wx.x:i==1?wx.y:i==2?wx.z:wx.w, y=j==0?wy.x:j==1?wy.y:j==2?wy.z:wy.w;
+    sum+=x*y*c;
+    if(i>0 && i<3 && j>0 && j<3){ lo=min(lo,c); hi=max(hi,c); }
+  }
+  return clamp(sum,lo,hi);
 }
 void main(){
   vec2 p=vUv*uSize, q=p;
@@ -487,7 +521,9 @@ void main(){
   if(local || (uN>0 && p.x>uBox.x && p.y>uBox.y && p.x<uBox.z && p.y<uBox.w)){
     for(int k=0;k<8;k++) q=mix(q,p-disp(q,local),local?0.8:1.0);
   }
-  vec4 c=texture2D(uSrc, q/uSize);
+  vec2 moved=abs(q-p);
+  // Pixels that do not move keep their exact value.
+  vec4 c=max(moved.x,moved.y)<0.002 ? texture2D(uSrc,q/uSize) : sharp(q);
   gl_FragColor=c.a>0.0 ? vec4(c.rgb/c.a, c.a) : vec4(0.0);
 }`;
 const VS=`attribute vec2 p; varying vec2 vUv; void main(){ vUv=vec2(p.x+1.0, 1.0-p.y)*0.5; gl_Position=vec4(p,0.0,1.0); }`;
@@ -538,7 +574,7 @@ function initColor(restoring=false){
       if(!gl.getProgramParameter(pr,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
       const u={pr}; for(const n of names) u[n]=gl.getUniformLocation(pr,n); u.loc=gl.getAttribLocation(pr,'p'); return u; };
     pColor=prog(VS_FBO,FS_COLOR,['uRootFinish','uTipFinish','uAdaptive','uRootsCurve[0]','uEndsCurve[0]','uMakeup','uMakeupBox','uFoundation','uBrowAxis[0]','uBrowStyle','uBrowGradient','uVisibility','uContours[0]','uEyeSoft','uLines[0]','uShapes[0]','uSoft','uPigments[0]','uPreviewZone','uMoles','uMoleBox','uTipColor','uHairAxis','uTips','uBands','uRetouch','uPhotoSize','uRightEye','uLeftEye','uImg','uMask','uIris','uSkin','uMouth','uMouthBox','uLipAB','uLipStyle','uMouthAmt','uT','uIT','uAmt','uOldLift','uIAmt','uSkOn','uSkL','uSkC','uSkR','uSkU','uShow','uSkAB','uSkMean']);
-    pWarp=prog(VS,FS_WARP,['uGuard','uGuardMap','uField','uFree','uRegion','uSrc','uSize','uBox','uN','uC','uA','uTr']);
+    pWarp=prog(VS,FS_WARP,['uGuard','uGuardMap','uField','uFree','uRegion','uSrc','uSize','uBox','uN','uC','uA','uTr','uRound','uRoundMove']);
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
     const tex=filter=>{ const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t);
@@ -715,7 +751,7 @@ function renderColor(exporting=false){
       gl.uniform3f(pWarp.uGuardMap,g.x,g.y,1/g.span);
     }else gl.uniform3f(pWarp.uGuardMap,0,0,0);
     if(w && w.n){
-      gl.uniform1i(pWarp.uN,w.n); gl.uniform4fv(pWarp.uC,w.C); gl.uniform4fv(pWarp.uA,w.A); gl.uniform2fv(pWarp.uTr,w.T); gl.uniform4fv(pWarp.uBox,w.box);
+      gl.uniform1i(pWarp.uN,w.n); gl.uniform4fv(pWarp.uC,w.C); gl.uniform4fv(pWarp.uA,w.A); gl.uniform2fv(pWarp.uTr,w.T); gl.uniform4fv(pWarp.uRound,w.round); gl.uniform4fv(pWarp.uRoundMove,w.roundMove); gl.uniform4fv(pWarp.uBox,w.box);
     }else gl.uniform1i(pWarp.uN,0);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     gl.bindTexture(gl.TEXTURE_2D,texImg);
@@ -749,14 +785,16 @@ async function saveColor(){
    d = distance between the iris centers. Side s = -1 image-left eye, +1 image-right. */
 let face=null, faceErr='';
 const FACE_DEF={
-  eyes:{label:'Eyes',side:true,ctl:[['eyeSize','Size'],['eyeOpen','Opening'],['eyeWidth','Width'],['eyeInner','Inner corner'],['eyeOuter','Outer corner'],['eyeTilt','Tilt'],['eyeY','Height'],['eyeDist','Spacing'],['browY','Brows'],['browTilt','Brow arch']]},
+  eyes:{label:'Eyes',ctl:[['eyeSize','Size'],['eyeOpen','Opening'],['eyeWidth','Width'],['eyeInner','Inner corner'],['eyeOuter','Outer corner'],['eyeTilt','Tilt'],['eyeY','Height'],['eyeDist','Spacing'],['browY','Brows'],['browTilt','Brow arch']]},
   iris:{label:'Irises',ctl:[['irisSize','Size'],['irisHue','Hue',0,359],['irisAmt','Intensity',0,100]]},
   nose:{label:'Nose',ctl:[['noseSize','Size'],['noseWidth','Width'],['noseY','Height'],['noseLen','Length'],['noseTip','Tip'],['noseBridge','Bridge'],['nostril','Nostrils']]},
   mouth:{label:'Mouth',ctl:[['smile','Smile'],['mouthSize','Size'],['mouthWidth','Width'],['mouthH','Lip height'],['lipUp','Upper lip'],['lipLow','Lower lip'],['mouthY','Position'],['philtrum','Philtrum']]},
   shape:{label:'Shape',ctl:[['faceHeight','Face height'],['faceScaleX','Face width'],['faceWidth','Face sides'],['temples','Temples'],['jaw','Jaw'],['cheekbone','Cheekbones'],['cheekY','Cheek height'],['cheeks','Cheeks'],['chinY','Chin height'],['chinW','Chin width'],['forehead','Forehead'],['faceSize','Whole face']]},
   free:{label:'Liquify',ctl:[]},
 };
-const SIDED=new Set(FACE_DEF.eyes.ctl.map(c=>c[0]));
+// Controls with separate left and right values. Projects up to 0.1.1 store a single value for PAIRED.
+const PAIRED=['nostril','smile','faceWidth','temples','jaw','cheekbone','cheekY','cheeks'];
+const SIDED=new Set([...FACE_DEF.eyes.ctl.map(c=>c[0]),...PAIRED]);
 /* effect of each liquify slider at ±100: scale factor - 1, rotation in radians, move in units of
    the iris distance. FACE_GAIN_V1: the first, much wider ranges (projects v1 are converted). */
 const FACE_GAIN={eyeSize:0.25,eyeOpen:0.30,eyeWidth:0.20,eyeInner:0.035,eyeOuter:0.045,eyeTilt:0.15,eyeY:0.06,eyeDist:0.06,browY:0.08,browTilt:0.08,irisSize:0.20,
@@ -794,7 +832,7 @@ function randomFace(add){
 }
 let fv={}, fTab='eyes', fSide='both';
 const defaultIrisHue=200;
-function resetFace(){ fv={irisHue:defaultIrisHue,irisAmt:0,protect:true}; for(const g of Object.values(FACE_DEF)) for(const [k,,lo] of g.ctl) if(lo===undefined){ if(SIDED.has(k)){ fv[k+'L']=0; fv[k+'R']=0; } else fv[k]=0; } }
+function resetFace(){ fv={irisHue:defaultIrisHue,irisAmt:0,protect:true,roundIris:true}; for(const g of Object.values(FACE_DEF)) for(const [k,,lo] of g.ctl) if(lo===undefined){ if(SIDED.has(k)){ fv[k+'L']=0; fv[k+'R']=0; } else fv[k]=0; } }
 resetFace();
 const EYE={ R:{c:[33,133],up:159,lo:145,iris:468,ring:[33,7,163,144,145,153,154,155,133,173,157,158,159,160,161,246],brow:[70,63,105,66,107]},
             L:{c:[263,362],up:386,lo:374,iris:473,ring:[362,382,381,380,374,373,390,249,263,466,388,387,386,385,384,398],brow:[300,293,334,296,336]} };
@@ -868,7 +906,7 @@ function warpPrims(){
   let group=0;
   let bx0=1e9, by0=1e9, bx1=-1e9, by1=-1e9;
   const add=(c,r,m,t)=>{ if(C.length/4>=NW) return;
-    C.push(c[0],c[1],1/(r*r),fv.protect?group:0); A.push(m[0],m[1],m[2],m[3]); T.push(t[0],t[1]);
+    C.push(c[0],c[1],1/(r*r),fv.protect?group:group>5?-group:0); A.push(m[0],m[1],m[2],m[3]); T.push(t[0],t[1]);
     bx0=Math.min(bx0,c[0]-r); by0=Math.min(by0,c[1]-r); bx1=Math.max(bx1,c[0]+r); by1=Math.max(by1,c[1]+r); };
   // local frame helpers: scale (su, sv) along u/v, rotation, translation (du, dv) in units of d
   const scale=(c,r,su,sv)=>{ if(su===1&&sv===1) return; const a=su-1, b=sv-1;
@@ -878,7 +916,8 @@ function warpPrims(){
   // Several extreme adjustments can fold the narrow transition to a fixed
   // neighbour. Limit their combined magnitude per feature, never across sides.
   const limit=(controls,side='')=>fv.protect
-    ? Math.max(100,Math.hypot(...controls.map(([k])=>fv[k+side]||0))) : 100;
+    ? Math.max(100,Math.hypot(...controls.map(([k])=>!SIDED.has(k) ? fv[k]||0 : side ? fv[k+side]||0 :
+      Math.max(Math.abs(fv[k+'L']||0),Math.abs(fv[k+'R']||0))))) : 100;
   let range=100;
   const x=(k,b=k)=>(fv[k]||0)/range*FACE_GAIN[b];
   for(const [S,s] of [['R',-1],['L',1]]){
@@ -886,8 +925,10 @@ function warpPrims(){
     group=1;
     range=limit(FACE_DEF.eyes.ctl.filter(([key])=>key.startsWith('eye')),S);
     scale(ec,1.5*ew,1+k('eyeSize'),1+k('eyeSize'));
+    if(fv.roundIris) group=s<0?6:7;
     scale(ec,1.4*ew,1,1+k('eyeOpen'));
     scale(ec,1.5*ew,1+k('eyeWidth'),1);
+    group=1;
     move(pt(E.c[1]),0.44*ew,0,-k('eyeInner'));
     move(pt(E.c[0]),0.48*ew,0,-k('eyeOuter'));
     rot(ec,1.4*ew,-s*k('eyeTilt'));
@@ -913,14 +954,20 @@ function warpPrims(){
   move(mid(1,2),0.8*nw,0,x('noseLen'));
   scale(pt(1),0.55*nw,1+x('noseTip'),1+x('noseTip'));
   scale(mid(6,197),0.45*d,1+x('noseBridge'),1);
-  scale(pt(98),0.35*nw,1+x('nostril'),1+x('nostril'));
-  scale(pt(327),0.35*nw,1+x('nostril'),1+x('nostril'));
+  for(const [S,i] of [['R',98],['L',327]]){
+    range=limit(FACE_DEF.nose.ctl,S);
+    const v=x('nostril'+S,'nostril');
+    scale(pt(i),0.35*nw,1+v,1+v);
+  }
   // mouth (smile: corners up, and out by 0.3 of that)
   group=4;
-  range=limit(FACE_DEF.mouth.ctl);
   const mw=dist(pt(61),pt(291)), mc=mid(13,14);
-  move(pt(61),0.5*mw,-0.3*x('smile'),-x('smile'));
-  move(pt(291),0.5*mw,0.3*x('smile'),-x('smile'));
+  for(const [S,s,i] of [['R',-1,61],['L',1,291]]){
+    range=limit(FACE_DEF.mouth.ctl,S);
+    const v=x('smile'+S,'smile');
+    move(pt(i),0.5*mw,0.3*s*v,-v);
+  }
+  range=limit(FACE_DEF.mouth.ctl);
   scale(mc,1.0*mw,1+x('mouthSize'),1+x('mouthSize'));
   scale(mc,1.0*mw,1+x('mouthWidth'),1);
   scale(mc,0.9*mw,1,1+x('mouthH'));
@@ -931,13 +978,14 @@ function warpPrims(){
   // structure
   group=5;
   range=100;
-  for(const [s,side,jaw,cb,ck] of [[-1,132,172,116,205],[1,361,397,345,425]]){
-    move(pt(s<0?127:356),0.66*d,s*x('temples'),0);
-    move(pt(side),0.85*d,s*x('faceWidth'),0);
-    move(pt(jaw),0.6*d,s*x('jaw'),0);
-    move(pt(cb),0.55*d,s*x('cheekbone'),0);
-    move(pt(cb),0.55*d,0,-x('cheekY'));
-    scale(pt(ck),0.5*d,1+x('cheeks'),1+x('cheeks'));
+  for(const [S,s,side,jaw,cb,ck] of [['R',-1,132,172,116,205],['L',1,361,397,345,425]]){
+    const k=n=>x(n+S,n);
+    move(pt(s<0?127:356),0.66*d,s*k('temples'),0);
+    move(pt(side),0.85*d,s*k('faceWidth'),0);
+    move(pt(jaw),0.6*d,s*k('jaw'),0);
+    move(pt(cb),0.55*d,s*k('cheekbone'),0);
+    move(pt(cb),0.55*d,0,-k('cheekY'));
+    scale(pt(ck),0.5*d,1+k('cheeks'),1+k('cheeks'));
   }
   move(pt(152),0.75*d,0,x('chinY'));
   scale(pt(152),0.6*d,1+x('chinW'),1);
@@ -946,8 +994,21 @@ function warpPrims(){
   group=0; // whole-face scaling intentionally moves every feature
   scale(fc,1.1*fsz,1+x('faceSize')+x('faceScaleX'),1+x('faceSize')+x('faceHeight'));
   const n=C.length/4;
-  const pad=0.15*d;
-  return {n, guard:n && fv.protect ? faceGuard(P,d) : null, C:new Float32Array(C), A:new Float32Array(A), T:new Float32Array(T),
+  const pad=0.15*d, guard=n && fv.protect ? faceGuard(P,d) : null;
+  // Move and scale each iris as its centre would, keeping its proportions and area.
+  const round=[], roundMove=[];
+  for(const [S,id] of [['R',6],['L',7]]){
+    const c=pt(EYE[S].iris), weight=guard?guardWeights(guard,c)[1]:1;
+    let a=1, b=0, e=0, f=1, dx=0, dy=0;
+    for(let i=0;i<n;i++) if(Math.abs(C[4*i+3])===id){
+      const x=c[0]-C[4*i], y=c[1]-C[4*i+1], w=weight*Math.max(0,1-(x*x+y*y)*C[4*i+2])**2;
+      a+=w*A[4*i]; b+=w*A[4*i+1]; e+=w*A[4*i+2]; f+=w*A[4*i+3];
+      dx+=w*(A[4*i]*x+A[4*i+1]*y); dy+=w*(A[4*i+2]*x+A[4*i+3]*y);
+    }
+    round.push(c[0],c[1],1/Math.max(1,dist(c,pt(EYE[S].iris+1))),Math.sqrt(a*f-b*e)-1);
+    roundMove.push(dx,dy,0,0);
+  }
+  return {n, guard, round:new Float32Array(round), roundMove:new Float32Array(roundMove), C:new Float32Array(C), A:new Float32Array(A), T:new Float32Array(T),
           box:new Float32Array([bx0-pad,by0-pad,bx1+pad,by1+pad])};
 }
 /* The landmark iris circle is only a start: it is often 10-20% too large and a little off
@@ -1149,9 +1210,14 @@ function warpFns(){
   const free=warpOn && (fieldBox || fTab==='free');
   if(!free && !w?.n) return {fwd:p=>p, inv:p=>p};
   const disp=q=>{ let [dx,dy]=free && field?fieldAt(q):[0,0];
-    const weights=w?.guard && guardWeights(w.guard,q);
+    const weights=w?.guard && guardWeights(w.guard,q), stretch=[[0,0],[0,0]];
     for(let i=0;i<(w?.n||0);i++){ const ex=q[0]-w.C[4*i], ey=q[1]-w.C[4*i+1], t=(ex*ex+ey*ey)*w.C[4*i+2];
-      if(t<1){ const f=(1-t)*(1-t)*(weights?weights[w.C[4*i+3]]:1); dx+=f*(w.A[4*i]*ex+w.A[4*i+1]*ey+w.T[2*i]); dy+=f*(w.A[4*i+2]*ex+w.A[4*i+3]*ey+w.T[2*i+1]); } }
+      if(t<1){ const g=w.C[4*i+3], f=(1-t)*(1-t)*(weights?weights[g>5?1:g]:1), mx=f*(w.A[4*i]*ex+w.A[4*i+1]*ey+w.T[2*i]), my=f*(w.A[4*i+2]*ex+w.A[4*i+3]*ey+w.T[2*i+1]);
+        if(Math.abs(g)>5){ const m=stretch[Math.abs(g)-6]; m[0]+=mx; m[1]+=my; } else{ dx+=mx; dy+=my; } } }
+    if(w?.n) stretch.forEach((m,i)=>{
+      const [cx,cy,inv,scale]=w.round.subarray(4*i,4*i+4), ex=q[0]-cx, ey=q[1]-cy, t=ssf(1,+ROUND_END,Math.hypot(ex,ey)*inv);
+      dx+=m[0]*t+(1-t)*(w.roundMove[4*i]+scale*ex); dy+=m[1]*t+(1-t)*(w.roundMove[4*i+1]+scale*ey);
+    });
     return [dx,dy]; };
   return { fwd:p=>{ const d=disp(p); return [p[0]+d[0],p[1]+d[1]]; },
            inv:p=>{ let q=p; for(let k=0;k<8;k++){ const d=disp(q); q=free?[.2*q[0]+.8*(p[0]-d[0]),.2*q[1]+.8*(p[1]-d[1])]:[p[0]-d[0],p[1]-d[1]]; } return q; } };
@@ -1243,7 +1309,8 @@ function sideKeys(k){ return !SIDED.has(k) ? [k] : fSide==='both' ? [k+'L',k+'R'
 const freeTools={
   push:['Push (P)','M3 12h18m-7-7 7 7-7 7'],
   inflate:['Bloat (G)','M4 10V4h6M4 4l6 6m10 4v6h-6m6 0-6-6M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6'],
-  deflate:['Pucker (S)','M4 4l6 6m-6 0h6V4m10 16-6-6m6 0h-6v6M20 4l-6 6m6 0h-6V4M4 20l6-6m-6 0h6v6']
+  deflate:['Pucker (S)','M4 4l6 6m-6 0h6V4m10 16-6-6m6 0h-6v6M20 4l-6 6m6 0h-6V4M4 20l6-6m-6 0h6v6'],
+  restore:['Restore (U)','M3 8q3-6 6 0t6 0 6 0M3 17h18']
 };
 function selectFree(tool){
   if(stroke) endStroke();
@@ -1253,6 +1320,12 @@ function toggleProtection(){
   if(stroke || irisDrag || fTab==='free') return;
   const before=editState();
   fv.protect=!fv.protect;
+  recordEdit(before); buildFacePanel(); colorDirty=true; draw();
+}
+function toggleRoundIris(){
+  if(stroke || irisDrag) return;
+  const before=editState();
+  fv.roundIris=!fv.roundIris;
   recordEdit(before); buildFacePanel(); colorDirty=true; draw();
 }
 function buildFacePanel(){
@@ -1265,7 +1338,7 @@ function buildFacePanel(){
   if(fTab==='free') h+='<div style="display:flex;gap:6px">'+Object.entries(freeTools).map(([k,[title,path]])=>
     `<button class="ic${freeTool===k?' on':''}" data-free="${k}" title="${title}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`).join('')+'</div>';
   if(fTab==='iris') h+=`<div class="frow"><button class="ic${irisHandlesOn?' on':''}" id="fHandles" title="Iris handles / brush (H)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`;
-  if(g.side) h+='<div class="frow"><span class="seg">'+[['both','Both'],['left','Left'],['right','Right']].map(([k,t])=>`<button data-side="${k}" class="${k===fSide?'sel':''}">${t}</button>`).join('')+'</span></div>';
+  if(g.ctl.some(([k])=>SIDED.has(k))) h+='<div class="frow"><span class="seg">'+[['both','Both'],['left','Left'],['right','Right']].map(([k,t])=>`<button data-side="${k}" class="${k===fSide?'sel':''}">${t}</button>`).join('')+`</span>${fTab==='eyes'?`<button class="ic${fv.roundIris?' on':''}" id="fRound" title="Keep irises round" aria-pressed="${fv.roundIris}"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="4.5"/></svg></button>`:''}</div>`;
   for(const [k,t,lo,hi] of g.ctl){
     h+=`<label class="fctl" title="Double-click to reset">${t}<input type="range" data-k="${k}" min="${lo??-100}" max="${hi??100}"${k==='irisHue'?' id="ihue"':''}><span class="val"></span></label>`;
   }
@@ -1279,6 +1352,7 @@ function buildFacePanel(){
   p.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{ fSide=b.dataset.side; buildFacePanel(); });
   if($('fHandles')) $('fHandles').onclick=toggleIrisHandles;
   if($('fProtect')) $('fProtect').onclick=toggleProtection;
+  if($('fRound')) $('fRound').onclick=toggleRoundIris;
   $('fRand').onclick=e=>{ randomFace(e.shiftKey); $('fRand')?.blur(); };
   $('fReset').title=fTab==='free'?'Reset liquify':'Reset face and iris adjustments';
   $('fReset').onclick=()=>{
@@ -1739,7 +1813,7 @@ function endStroke(e){
     if(b.tool==='push' && (b.x!==b.lastX || b.y!==b.lastY)){
       freeDab(b,b.x,b.y,b.p);
     }
-    if(b.tiles.size){
+    if(b.changed){
       pushUndo({kind:'free',box:b.box,patches:[...b.tiles.values()]});
       touch();
     }
@@ -2183,7 +2257,7 @@ addEventListener('keydown',e=>{
   else if(k==='a' && view==='color' && cTab==='skin') toggleSkinShow();
   else if(k==='a' && view==='face' && fTab==='iris' && !irisHandlesOn){ irisShow=!irisShow; colorDirty=true; draw(); }
   else if(k==='h' && view==='face' && fTab==='iris') toggleIrisHandles();
-  else if(view==='face' && ['p','g','s'].includes(k)) selectFree({p:'push',g:'inflate',s:'deflate'}[k]);
+  else if(view==='face' && ['p','g','s','u'].includes(k)) selectFree({p:'push',g:'inflate',s:'deflate',u:'restore'}[k]);
   else if(k==='d' && view==='face') toggleProtection();
   else if(k==='r' && view==='face') randomFace(e.shiftKey);
   else if(k==='y') toggleSplit();
@@ -2337,6 +2411,17 @@ function useFace(points,iris){
     Object.assign(irisGeom[S],{c:[...g.c],rx:g.rx,ry:g.ry,pc:[...g.pc],prx:g.prx,pry:g.pry}); }
   paintIris(); buildFacePanel(); buildSkin(); updButtons(); draw();
 }
+// Projects without roundIris keep the oval irises they were saved with.
+const stretchedEyes=v=>['eyeOpenL','eyeOpenR','eyeWidthL','eyeWidthR'].some(k=>v[k]);
+// Version 0.1.1 rejects roundIris and separate sides: store them only when they matter.
+function faceValues(){
+  const {roundIris,...values}=fv;
+  for(const k of PAIRED) if(values[k+'L']===values[k+'R']){
+    values[k]=values[k+'L']; delete values[k+'L']; delete values[k+'R'];
+  }
+  if(roundIris!==!stretchedEyes(values)) values.roundIris=roundIris;
+  return values;
+}
 function applySettings(m={precise,hair:{},face:{}}){
   selectPrecision(m.precise===2 && !$('ultra').classList.contains('hide')?2:m.precise?1:0);
   restoreHair(m.hair);
@@ -2346,7 +2431,10 @@ function applySettings(m={precise,hair:{},face:{}}){
   // Older projects with existing warps must reopen with the original falloff.
   const values=m.face.values;
   if(values && values.protect===undefined && Object.keys(values).some(k=>k!=='irisHue' && k!=='irisAmt' && values[k])) fv.protect=false;
-  Object.assign(fv,values); buildFacePanel();
+  fv.roundIris=!stretchedEyes(values||{});
+  Object.assign(fv,values);
+  for(const k of PAIRED) if(k in fv){ fv[k+'L']=fv[k+'R']=fv[k]; delete fv[k]; }
+  buildFacePanel();
 }
 function pngBlob(c){
   return new Promise((resolve,reject)=>c.toBlob(blob=>{
@@ -2396,7 +2484,7 @@ async function projectParts(reuse=false){
   };
   const meta=structuredClone({app:'HairMask',v:2,name:file.name,type:file.type,w:W,h:H,precise,
     hairModified:layers.hair.modified,makeup:makeupSettings(makeup),hair:{...roots,tips},
-    skin:sk,mouth,face:{values:fv,points:face,iris:irisValues()}});
+    skin:sk,mouth,face:{values:faceValues(),points:face,iris:irisValues()}});
   // Start all canvas snapshots before yielding to the picker or other edits.
   const entries={image:file,mask:encode(layers.hair,maskPNG)};
   if(fieldBox){
@@ -2507,11 +2595,13 @@ function validateProject(m,file,start){
   m.hair={...base,tips:ends};
 
   record(m.face);
-  const rules={protect:bool};
+  const rules={protect:bool,roundIris:bool};
   for(const group of Object.values(FACE_DEF)){
-    for(const suffix of group.side?['L','R']:['']) Object.assign(rules,sliders(group.ctl,suffix));
+    for(const def of group.ctl) for(const suffix of SIDED.has(def[0])?['L','R']:['']) Object.assign(rules,sliders([def],suffix));
+    Object.assign(rules,sliders(group.ctl.filter(([k])=>PAIRED.includes(k))));
   }
   settings(m.face.values,rules);
+  check(!PAIRED.some(k=>k in m.face.values && (k+'L' in m.face.values || k+'R' in m.face.values)));
   if(m.v===1) m.face.values=faceValuesV1(m.face.values);
   // Landmarks may extend beyond the photo when a face is partially cropped.
   const extent=2*Math.max(m.w,m.h);

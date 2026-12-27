@@ -46,6 +46,7 @@ test('redo repeats masks, irises, liquify, adjustments and mask modes', async t 
       irisShape: change(() => { irisGeom.R.rx += 2; paintIris(); }),
       push: () => { selectFree('push'); paint(80, 100); },
       bloat: () => { selectFree('inflate'); paint(120, 120); },
+      restore: () => { selectFree('restore'); paint(120, 120); },
       resetLiquify: () => $('fReset').click(),
       pushAgain: () => { selectFree('push'); paint(40, 120); },
       mode: async () => { document.querySelector('[data-p="0"]').click(); while (busy) await new Promise(r => setTimeout(r, 10)); },

@@ -165,3 +165,41 @@ test('export keeps transparency, also under a warp',async t=>{
   for(const [r,,,a] of result.edge) if(a>20) assert.ok(r>185,'Dark fringe '+r+' at alpha '+a);
   assert.deepEqual(errors,[]);
 });
+
+test('a warp keeps fine detail without halos and leaves other pixels alone',async t=>{
+  const {page,errors}=await editor(t);
+  const result=await page.evaluate(async()=>{
+    const c=document.createElement('canvas'); c.width=c.height=160;
+    const g=c.getContext('2d'), im=g.createImageData(160,160);
+    // Top: waves four pixels long. Bottom: a hard edge.
+    for(let y=0;y<160;y++) for(let x=0;x<160;x++){
+      const v=y<80 ? Math.round(128+80*Math.cos(x*Math.PI/2)) : x<80 ? 60 : 200;
+      im.data.set([v,v,v,255],4*(y*160+x));
+    }
+    g.putImageData(im,0,0);
+    await openFile(new File([await new Promise(r=>c.toBlob(r))],'detail.png',{type:'image/png'}));
+    while(busy || !layers.hair) await new Promise(r=>setTimeout(r,10));
+    const read=()=>{
+      colorDirty=true; renderColor();
+      const d=new Uint8Array(4*160*160); gl.readPixels(0,0,160,160,gl.RGBA,gl.UNSIGNED_BYTE,d);
+      return (x,y)=>d[4*((159-y)*160+x)];
+    };
+    warpOn=true;
+    const plain=read();
+    // Half a pixel to the right, except in the last columns.
+    const data=new Float32Array(2*fw*fh);
+    for(let y=0;y<fh;y++) for(let x=0;x<60;x++) data[2*(y*fw+x)]=.5;
+    restoreField({x0:0,y0:0,x1:fw,y1:fh,data});
+    const moved=read();
+    let waves=0, still=0; const edge=[];
+    for(let x=20;x<60;x++) waves=Math.max(waves,Math.abs(moved(x,40)-128));
+    for(let x=70;x<90;x++) edge.push(moved(x,120));
+    for(let y=0;y<160;y++) for(let x=124;x<160;x++) still=Math.max(still,Math.abs(moved(x,y)-plain(x,y)));
+    return {waves,edge,still};
+  });
+  // The true amplitude is 57. Bilinear sampling leaves 40.
+  assert.ok(result.waves>46,'Lost detail: '+result.waves);
+  assert.ok(Math.min(...result.edge)>=60 && Math.max(...result.edge)<=200,'Halo: '+result.edge);
+  assert.equal(result.still,0);
+  assert.deepEqual(errors,[]);
+});
