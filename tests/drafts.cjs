@@ -18,7 +18,7 @@ const drafts = page => page.evaluate(async () => {
   const photos = await draftTx(await openDrafts(), 'readonly', (_, p) => p.getAllKeys());
   return { names: list.map(d => d.name).sort(), photos: photos.length };
 });
-const stored = page => page.waitForFunction(() => draftRevision === revision && draftPhoto === state.img, null, { timeout: 8000 });
+const stored = page => page.waitForFunction(() => draftRevision === state.revision && draftPhoto === state.img, null, { timeout: 8000 });
 const ready = page => page.waitForFunction(() => !state.starting && !state.busy);
 // On a slow disk the dialog comes after the editor has started.
 const offered = page => page.waitForFunction(() => recoverDialog.open);

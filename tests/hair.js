@@ -1,6 +1,6 @@
 // Run the actual colour pass on strips with known lightness and mask edges.
 async function testHair(){
-  const check=(ok,label)=>{ if(!ok) throw Error(label+' '+colorErr); };
+  const check=(ok,label)=>{ if(!ok) throw Error(label+' '+state.colorErr); };
   while(state.starting) await new Promise(resolve=>setTimeout(resolve,50));
   state.W=128; state.H=64;
   const photo=document.createElement('canvas'), mask=document.createElement('canvas');

@@ -20,7 +20,7 @@ async function openHair(t) {
     function photo_() { return window.photo; }
     cv.setPointerCapture = () => {};
     window.render = () => {
-      state.colorDirty = true; if (!renderColor()) throw Error(colorErr);
+      state.colorDirty = true; if (!renderColor()) throw Error(state.colorErr);
       const d = new Uint8Array(4*state.W*state.H); gl.readPixels(0, 0, state.W, state.H, gl.RGBA, gl.UNSIGNED_BYTE, d);
       return (x, y) => [...d.subarray(4*((state.H-1-y)*state.W+x), 4*((state.H-1-y)*state.W+x)+3)];
     };

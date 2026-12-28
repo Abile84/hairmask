@@ -41,7 +41,7 @@ test('redo repeats masks, irises, liquify, adjustments and mask modes', async t 
       hairRemove: () => paint(32, 30, 2),
       skin: () => { setView('color'); setCTab('skin'); paint(60, 60); },
       slider: change(() => { state.sk.lum = 20; state.roots.amt = 40; }),
-      iris: () => { setView('face'); fTab = 'iris'; irisHandlesOn = false; buildFacePanel(); paint(55, 70); },
+      iris: () => { setView('face'); state.fTab = 'iris'; state.irisHandlesOn = false; buildFacePanel(); paint(55, 70); },
       irisWider: () => paint(105, 72, 2),
       irisShape: change(() => { state.irisGeom.R.rx += 2; paintIris(); }),
       push: () => { selectFree('push'); paint(80, 100); },

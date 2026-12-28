@@ -81,8 +81,8 @@ test('edits during an autosave stay unsaved and get copied next', async t => {
       const n = new DataView(await d.head.slice(8, 12).arrayBuffer()).getUint32(0, true);
       return JSON.parse(await d.head.slice(12, 12 + n).text()).skin.lum;
     };
-    const first = [await read(), state.edited, draftRevision === revision];
-    while (draftRevision !== revision) await new Promise(r => setTimeout(r, 50));
+    const first = [await read(), state.edited, draftRevision === state.revision];
+    while (draftRevision !== state.revision) await new Promise(r => setTimeout(r, 50));
     return [...first, await read(), state.edited];
   });
   assert.deepEqual(result, [10, true, false, 20, true]);

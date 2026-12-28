@@ -43,4 +43,4 @@ In the iris correction patch, red stores added coverage and green stores removed
 
 The Liquify grid is `ceil(w/2)` columns by `ceil(h/2)` rows. Metadata `field` gives a nonempty rectangle with inclusive `x0,y0` and exclusive `x1,y1` inside that grid. Each cell stores two finite Float32 offsets (x then y) in row-major order. The writer uses native Float32Array byte order, little-endian on supported Windows PCs. The part occupies exactly `8 * (x1 - x0) * (y1 - y0)` bytes.
 
-The editor loads a project with an empty undo history. See `projectBlob`, `validateProject` and `openProject` in [project.js](../static/project.js) and the [project round-trip tests](../tests/project.test.cjs).
+The editor loads a project with an empty undo history. See `projectBlob` and `validateProject` in [project.js](../static/project.js), `openProject` in [files.js](../static/files.js) and the [project round-trip tests](../tests/project.test.cjs).

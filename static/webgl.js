@@ -200,121 +200,6 @@ void main(){
   // Premultiplied, so the warp does not blend in colours hidden by transparency.
   gl_FragColor=vec4(toSrgb(r)*photo.a, photo.a);
 }`;
-const NW=64;
-// Forward displacement in photo pixels, sampled at the centres of a half-size grid.
-const freeLayer={name:'free'};
-let field=null, fieldDirty=null, fw=0, fh=0;
-let texField, floatField, fieldAllocated=false;
-function initField(patch){
-  fw=Math.ceil(state.W/2); fh=Math.ceil(state.H/2);
-  field=state.fieldBox=fieldDirty=null; fieldAllocated=false;
-  if(patch) restoreField(patch);
-}
-function unionBox(a,b){
-  if(!a) return {...b};
-  grow(a,b.x0,b.y0,b.x1,b.y1);
-  return a;
-}
-function copyRect(src,srcWidth,dst,x,y,w,h,write){
-  for(let j=0;j<h;j++){
-    const a=2*((y+j)*srcWidth+x), b=2*j*w;
-    if(write) src.set(dst.subarray(b,b+2*w),a);
-    else dst.set(src.subarray(a,a+2*w),b);
-  }
-}
-function fieldPatch(box){
-  const {x0,y0,x1,y1}=box, w=x1-x0, h=y1-y0;
-  const data=new Float32Array(2*w*h);
-  copyRect(field,fw,data,x0,y0,w,h,false);
-  return {x0,y0,x1,y1,data};
-}
-function restoreField(patch){
-  const {x0,y0,x1,y1,data}=patch;
-  field??=new Float32Array(2*fw*fh);
-  copyRect(field,fw,data,x0,y0,x1-x0,y1-y0,true);
-  state.fieldBox=unionBox(state.fieldBox,{x0,y0,x1,y1});
-  fieldDirty=unionBox(fieldDirty,{x0,y0,x1,y1});
-}
-function bindField(){
-  gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D,texField);
-  gl.uniform1i(pWarp.uField,6);
-  gl.uniform1i(pWarp.uFree,state.warpOn && state.fieldBox ? (floatField?1:2) : 0);
-  if(!state.warpOn || !state.fieldBox) return;
-  const b=state.fieldBox;
-  gl.uniform4f(pWarp.uRegion,(b.x0-1)*state.W/fw,(b.y0-1)*state.H/fh,(b.x1+1)*state.W/fw,(b.y1+1)*state.H/fh);
-  if(!fieldDirty) return;
-  const {x0,y0,x1,y1}=fieldAllocated?fieldDirty:{x0:0,y0:0,x1:fw,y1:fh};
-  let data=fieldAllocated?fieldPatch(fieldDirty).data:field;
-  const fmt=floatField?gl.LUMINANCE_ALPHA:gl.RGBA, type=floatField?gl.FLOAT:gl.UNSIGNED_BYTE;
-  if(!floatField){
-    // Two signed fixed-point components. Linear decoding commutes with bilinear filtering.
-    const bytes=new Uint8Array(data.length*2);
-    for(let i=0;i<data.length;i++){
-      const n=Math.max(0,Math.min(65535,Math.round(data[i]*16)+32768));
-      bytes[i*2]=n>>8; bytes[i*2+1]=n&255;
-    }
-    data=bytes;
-  }
-  if(fieldAllocated) gl.texSubImage2D(gl.TEXTURE_2D,0,x0,y0,x1-x0,y1-y0,fmt,type,data);
-  else gl.texImage2D(gl.TEXTURE_2D,0,fmt,fw,fh,0,fmt,type,data);
-  fieldAllocated=true; fieldDirty=null;
-}
-function fieldAt([x,y]){
-  const u=Math.max(0,Math.min(fw-1,x*fw/state.W-.5)), v=Math.max(0,Math.min(fh-1,y*fh/state.H-.5));
-  const i=Math.floor(u), j=Math.floor(v), a=u-i, b=v-j;
-  const at=(x,y,k)=>field[2*(Math.min(y,fh-1)*fw+Math.min(x,fw-1))+k];
-  const row=(y,k)=>at(i,y,k)*(1-a)+at(i+1,y,k)*a;
-  return [0,1].map(k=>row(j,k)*(1-b)+row(j+1,k)*b);
-}
-function freeDab(st,x,y,p){
-  const dx=x-st.lastX, dy=y-st.lastY;
-  st.lastX=x; st.lastY=y;
-  const push=st.tool==='push', restore=st.tool==='restore';
-  if(restore && !state.fieldBox) return;
-  let strength=penOpacity()?p:1;
-  if(!push){
-    // A pressure ramp at rest counts as one tap, regardless of the pen's sample rate.
-    const spacing=Math.max(.5,state.size*brushScale(p)*.08);
-    const previous=Math.max(0,st.applied-Math.hypot(dx,dy)/spacing);
-    st.applied=Math.max(previous,strength);
-    strength=st.applied-previous;
-  }
-  if(!strength || (push && !dx && !dy)) return;
-  const r=Math.max(2,state.size*brushScale(p)/2);
-  const [cx,cy]=st.source([x-dx/2,y-dy/2]);
-  const edge=restore?state.fieldBox:{x0:0,y0:0,x1:fw,y1:fh};
-  const x0=Math.max(edge.x0,Math.floor((cx-r)*fw/state.W)), x1=Math.min(edge.x1,Math.ceil((cx+r)*fw/state.W));
-  const y0=Math.max(edge.y0,Math.floor((cy-r)*fh/state.H)), y1=Math.min(edge.y1,Math.ceil((cy+r)*fh/state.H));
-  if(x0>=x1 || y0>=y1) return;
-  field??=new Float32Array(2*fw*fh);
-  // Snapshot each touched tile only once, including on a looping stroke.
-  for(let j=y0&~31;j<y1;j+=32) for(let i=x0&~31;i<x1;i+=32){
-    const key=j*fw+i;
-    if(!st.tiles.has(key)) st.tiles.set(key,fieldPatch({x0:i,y0:j,x1:Math.min(fw,i+32),y1:Math.min(fh,j+32)}));
-  }
-  const core=.65*state.hard/100, sign=st.tool==='inflate'?1:-1;
-  const gain=strength*(push ? .26 : restore ? .15 : .075*sign);
-  if(!restore) st.changed=true;
-  for(let j=y0;j<y1;j++) for(let i=x0;i<x1;i++){
-    const ex=(i+.5)*state.W/fw-cx, ey=(j+.5)*state.H/fh-cy;
-    const d=Math.sqrt(ex*ex+ey*ey)/r;
-    if(d>=1) continue;
-    // Keep a soft rim even at full hardness to avoid tearing the image.
-    const t=Math.max(0,(d-core)/(1-core)), w=gain*(1-t*t*(3-2*t)), n=2*(j*fw+i);
-    if(restore){
-      if(!field[n] && !field[n+1]) continue;
-      // Fade towards the original. Drop what is too small to see, so the area gets there.
-      for(const k of [n,n+1]){ field[k]*=1-w; if(Math.abs(field[k])<.03) field[k]=0; }
-      st.changed=true; continue;
-    }
-    field[n]+=w*(push?dx:ex);
-    field[n+1]+=w*(push?dy:ey);
-  }
-  state.fieldBox=unionBox(state.fieldBox,{x0,y0,x1,y1});
-  fieldDirty=unionBox(fieldDirty,{x0,y0,x1,y1});
-}
-
-const ROUND_END='2.2';   // end of the blend around the iris, in iris radii
 const FS_WARP=`precision highp float;
 uniform highp sampler2D uField;
 uniform sampler2D uGuard;
@@ -384,48 +269,34 @@ void main(){
 // uStep: 1 while warping into a texture, whose first row is the top of the photo; -1 on the canvas.
 const VS=`attribute vec2 p; uniform float uStep; varying vec2 vUv; void main(){ vUv=vec2(p.x+1.0, 1.0+uStep*p.y)*0.5; gl_Position=vec4(p,0.0,1.0); }`;
 const VS_FBO=`attribute vec2 p; varying vec2 vUv; void main(){ vUv=vec2(p.x+1.0, p.y+1.0)*0.5; gl_Position=vec4(p,0.0,1.0); }`;
-let gl=null, glC=null, pColor=null, pWarp=null, texImg=null, texMask=null, texIris=null, texSkin=null, texMid=null, fbo=null;
+let pWarp=null, texImg=null, texMask=null, texIris=null, texSkin=null, texMid=null, fbo=null;
 let texSteps=null, stepFbo=null, stepSize='';   // photo between the warps of two faces
 let blurX, blurY, blurFbo, texTmp, texBands, bandsSize='';
-let maskTexDirty=true, colorErr='';
 const contextError='Graphics context lost. Save your project or wait for graphics to recover.';
 let contextGeneration=0;
 function loseGraphics(event){
   event.preventDefault();
   contextGeneration++;
-  colorErr=contextError;
-  setErr(colorErr); updButtons(); draw();
+  state.colorErr=contextError;
+  setErr(state.colorErr); updButtons(); draw();
 }
 function restoreGraphics(){
   try{
     bandsSize=''; texSteps=pPack=null;
     if(state.layers.hair) delete state.layers.hair.curveKey;
-    fieldAllocated=false; fieldDirty=state.fieldBox;
     state.cachedMoles=null;
-    faces[faceIndex]=faceEntry();
-    for(const f of faces) f.guardCache=f.makeupPoints=f.makeupBox=f.detailTiles=f.texGuard=f.texMouth=f.texMakeup=null;
+    state.faces[state.faceIndex]=faceEntry();
+    for(const f of state.faces) f.guardCache=f.makeupPoints=f.makeupBox=f.detailTiles=f.texGuard=f.texMouth=f.texMakeup=null;
     state.guardCache=state.makeupPoints=state.makeupBox=state.detailTiles=null;
     initColor(true);
-    if(!colorErr){
+    if(!state.colorErr){
       eachFace(buildMouth);
       renderColor();
     }
   }catch{
-    colorErr='Could not restore graphics. Save the project and reload the page.';
+    state.colorErr='Could not restore graphics. Save the project and reload the page.';
   }
-  setErr(colorErr); updButtons(); draw();
-}
-function newProgram(vs,fs,names){
-  const pr=gl.createProgram();
-  for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
-    const o=gl.createShader(type); gl.shaderSource(o,src); gl.compileShader(o);
-    if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o));
-    gl.attachShader(pr,o);
-  }
-  gl.linkProgram(pr);
-  if(!gl.getProgramParameter(pr,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-  const u={pr}; for(const n of names) u[n]=gl.getUniformLocation(pr,n);
-  u.loc=gl.getAttribLocation(pr,'p'); return u;
+  setErr(state.colorErr); updButtons(); draw();
 }
 // All eight units are taken: painted highlights travel in the red channel of the hair mask.
 let pPack=null, packFbo, texPack;
@@ -445,37 +316,19 @@ void main(){ gl_FragColor=vec4(texture2D(uLights,vUv).a,0.0,0.0,texture2D(uHair,
   gl.uniform1i(pPack.uHair,6); gl.uniform1i(pPack.uLights,3);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
 }
-function newTexture(filter){
-  const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t);
-  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,filter],[gl.TEXTURE_MAG_FILTER,filter],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v);
-  return t;
-}
-function faceTextures(){
-  gl.activeTexture(gl.TEXTURE6);   // free between passes
-  state.texGuard=newTexture(gl.LINEAR); upload(6,state.texGuard,null);
-  state.texMakeup=newTexture(gl.LINEAR); upload(6,state.texMakeup,null);
-  state.texMouth=newTexture(gl.NEAREST); upload(6,state.texMouth,null);
-}
 function initColor(restoring=false){
-  if(gl?.isContextLost()){ colorErr=contextError; setErr(colorErr); return; }
-  colorErr=''; state.bandsDirty=state.colorDirty=maskTexDirty=state.irisTexDirty=state.skinTexDirty=true;
-  if(!glC){
-    glC=document.createElement('canvas');
-    gl=glC.getContext('webgl',{preserveDrawingBuffer:true,antialias:false,premultipliedAlpha:false});
-    glC.addEventListener('webglcontextlost',loseGraphics);
-    glC.addEventListener('webglcontextrestored',restoreGraphics);
-    restoring=true;
-  }
-  if(!gl){ colorErr='WebGL is unavailable. Update your browser or graphics driver.'; return; }
+  if(gl?.isContextLost()){ state.colorErr=contextError; setErr(state.colorErr); return; }
+  state.colorErr=''; state.bandsDirty=state.colorDirty=state.maskTexDirty=state.irisTexDirty=state.skinTexDirty=true;
+  if(!glC){ openContext(loseGraphics,restoreGraphics); restoring=true; }
+  if(!gl){ state.colorErr='WebGL is unavailable. Update your browser or graphics driver.'; return; }
   if(restoring){
     const prog=newProgram;
-    pColor=prog(VS_FBO,FS_COLOR,['uLight','uLightColor','uLightCurve[0]','uLightFinish','uRootFinish','uTipFinish','uAdaptive','uRootsCurve[0]','uEndsCurve[0]','uMakeup','uMakeupBox','uFoundation','uBrowAxis[0]','uBrowStyle','uBrowGradient','uVisibility','uContours[0]','uEyeSoft','uLines[0]','uShapes[0]','uSoft','uPigments[0]','uPreviewZone','uMoles','uMoleBox','uTipColor','uHairAxis','uTips','uBands','uRetouch','uPhotoSize','uRightEye','uLeftEye','uImg','uMask','uIris','uSkin','uMouth','uMouthBox','uLipAB','uLipStyle','uMouthAmt','uT','uIT','uAmt','uOldLift','uIAmt','uSkOn','uSkL','uSkC','uSkR','uSkU','uShow','uSkAB','uSkMean','uFaces[0]','uOwnFace','uFaceCount']);
+    setColorProgram(prog(VS_FBO,FS_COLOR,['uLight','uLightColor','uLightCurve[0]','uLightFinish','uRootFinish','uTipFinish','uAdaptive','uRootsCurve[0]','uEndsCurve[0]','uMakeup','uMakeupBox','uFoundation','uBrowAxis[0]','uBrowStyle','uBrowGradient','uVisibility','uContours[0]','uEyeSoft','uLines[0]','uShapes[0]','uSoft','uPigments[0]','uPreviewZone','uMoles','uMoleBox','uTipColor','uHairAxis','uTips','uBands','uRetouch','uPhotoSize','uRightEye','uLeftEye','uImg','uMask','uIris','uSkin','uMouth','uMouthBox','uLipAB','uLipStyle','uMouthAmt','uT','uIT','uAmt','uOldLift','uIAmt','uSkOn','uSkL','uSkC','uSkR','uSkU','uShow','uSkAB','uSkMean','uFaces[0]','uOwnFace','uFaceCount']));
     pWarp=prog(VS,FS_WARP,['uGuard','uGuardMap','uField','uFree','uRegion','uSrc','uSize','uBox','uN','uC','uA','uTr','uRound','uRoundMove','uStep']);
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
     const tex=newTexture;
-    floatField=!!(gl.getExtension('OES_texture_float') && gl.getExtension('OES_texture_float_linear'));
-    texField=tex(gl.LINEAR); upload(6,texField,null);
+    initFieldTexture();
     faceTextures();
     state.texMoles=tex(gl.NEAREST);
     texImg=tex(gl.NEAREST); texMask=tex(gl.NEAREST); texIris=tex(gl.NEAREST); texSkin=tex(gl.NEAREST); texMid=tex(gl.LINEAR);
@@ -486,7 +339,7 @@ function initColor(restoring=false){
     fbo=gl.createFramebuffer();
   }
   const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  if(state.W>max || state.H>max){ colorErr=`Color and face tools require an image no larger than ${max} px per side.`; return; }
+  if(state.W>max || state.H>max){ state.colorErr=`Color and face tools require an image no larger than ${max} px per side.`; return; }
   glC.width=state.W; glC.height=state.H;
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,texImg);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,state.img);
@@ -496,14 +349,6 @@ function initColor(restoring=false){
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texMid,0);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
 }
-function maskChanged(name='hair'){
-  if(name==='skin') state.skinTexDirty=true;
-  else if(name==='iris') state.irisTexDirty=true;
-  else maskTexDirty=true;
-  if(state.layers[name]) state.layers[name].png=null;   // encoded copy kept by autosave
-  state.colorDirty=true;
-}
-function hsv(h,s){ const f=n=>{ const k=(n+h/60)%6; return 1-s*Math.max(0,Math.min(k,4-k,1)); }; return [f(5),f(3),f(1)]; }
 // Project along the face vertical. Preserve the original bounds for free dye.
 function hairAxis(layer,points,robust=false){
   const {W,H}=state;
@@ -553,16 +398,6 @@ function hairAxis(layer,points,robust=false){
   layer.axis=[state.W*vx/span,state.H*vy/span,-root/span];
   return layer.axis;
 }
-function dyeColor(h,k){  // dye transmission (linear), brightest channel = 1
-  const lin=c=>c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);
-  const dens=0.4+1.2*k, t=hsv(h,0.9).map(c=>Math.pow(Math.max(lin(c),0.02),dens)), m=Math.max(...t);
-  return t.map(c=>c/m);
-}
-function upload(unit,t,src){
-  gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,t);
-  if(src) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
-  else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
-}
 function bindQuad(u){ gl.useProgram(u.pr); gl.enableVertexAttribArray(u.loc); gl.vertexAttribPointer(u.loc,2,gl.FLOAT,false,0,0); }
 function prepareBands(){
   const w=Math.ceil(state.W/2), h=Math.ceil(state.H/2);
@@ -589,7 +424,7 @@ function prepareBands(){
 }
 // Everything in the colour pass that depends on the current face.
 function faceUniforms(exporting){
-  skinUniforms(exporting);
+  skinUniforms(exporting,!!bandsSize);
   bindMakeup(exporting);
   gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D,state.texMouth);
   gl.uniform4fv(pColor.uMouthBox,state.mouthBox || [0,0,1,1]);
@@ -604,11 +439,11 @@ function faceUniforms(exporting){
 }
 // The first pass covers the photo with the colours of faces[0]. Repeat it around each other face.
 function drawOtherFaces(exporting){
-  if(faces.length<2 || !hasFaceColour()) return;
-  gl.uniform1i(pColor.uFaceCount,faces.length);
-  gl.uniform4fv(pColor['uFaces[0]'],faces.flatMap((_,i)=>faceCircle(i)));
+  if(state.faces.length<2 || !hasFaceColour()) return;
+  gl.uniform1i(pColor.uFaceCount,state.faces.length);
+  gl.uniform4fv(pColor['uFaces[0]'],state.faces.flatMap((_,i)=>faceCircle(i)));
   gl.enable(gl.SCISSOR_TEST);
-  for(let i=1;i<faces.length;i++){
+  for(let i=1;i<state.faces.length;i++){
     switchFace(i);
     const [x0,y0,x1,y1]=faceBounds(state.face), m=.3*Math.max(x1-x0,y1-y0);
     const x=Math.max(0,Math.floor(x0-m)), y=Math.max(0,Math.floor(y0-m));
@@ -625,13 +460,13 @@ function foundationBands(){
   return used;
 }
 function renderColor(exporting=false){
-  if(!gl || colorErr || gl.isContextLost()) return false;
-  if(maskTexDirty || state.skinTexDirty) state.bandsDirty=true;
-  if(maskTexDirty){ if(state.layers.lights) packMask(); else upload(1,texMask,state.layers.hair?.c); maskTexDirty=false; }
+  if(!gl || state.colorErr || gl.isContextLost()) return false;
+  if(state.maskTexDirty || state.skinTexDirty) state.bandsDirty=true;
+  if(state.maskTexDirty){ if(state.layers.lights) packMask(); else upload(1,texMask,state.layers.hair?.c); state.maskTexDirty=false; }
   if(state.irisTexDirty){ upload(2,texIris,state.layers.iris?.c); state.irisTexDirty=false; }
   if(state.skinTexDirty){ upload(4,texSkin,state.layers.skin?.c); state.skinTexDirty=false; }
   if(state.colorDirty){
-    const selected=state.shownFace=faceIndex;
+    const selected=state.shownFace=state.faceIndex;
     switchFace(0);
     if(state.bandsDirty && state.layers.skin && (state.sk.smooth || state.sk.detail || foundationBands())) prepareBands();
     gl.viewport(0,0,state.W,state.H);
@@ -657,7 +492,7 @@ function renderColor(exporting=false){
   }
   if(state.colorDirty || (state.warpOn && fieldDirty)){
     bindQuad(pWarp);
-    bindField();
+    bindField(pWarp);
     const free=state.warpOn && state.fieldBox ? (floatField?1:2) : 0;
     gl.uniform1i(pWarp.uSrc,3); gl.uniform2f(pWarp.uSize,state.W,state.H);
     // The source photo on unit 0 is only used in the colour pass.

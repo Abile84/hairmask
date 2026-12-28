@@ -1,78 +1,4 @@
-function irisValues(){
-  if(!state.irisGeom) return null;
-  const iris={};
-  for(const S of ['R','L']){
-    const {c,rx,ry,pc,prx,pry}=state.irisGeom[S];
-    iris[S]={c:[...c],rx,ry,pc:[...pc],prx,pry};
-  }
-  return iris;
-}
-function editState(){
-  const list=[];
-  eachFace(i=>{ list[i]={fv:{...state.fv},mouth:{...state.mouth},makeup:makeupSettings(state.makeup),iris:irisValues()}; });
-  return {kind:'state',face:faceIndex,faces:list,sk:{...state.sk},hair:hairState()};
-}
-// Takes ownership of the state. Faces it does not know keep their adjustments.
-function applyState(saved){
-  state.sk=saved.sk; restoreHair(saved.hair);
-  let moved=false;
-  eachFace(i=>{
-    const f=saved.faces[i]; if(!f) return;
-    ({fv:state.fv,mouth:state.mouth,makeup:state.makeup}=f);
-    if(!f.iris || !state.irisGeom || JSON.stringify(f.iris)===JSON.stringify(irisValues())) return;
-    setIrisGeom(f.iris); moved=true;
-  });
-  if(moved) paintIris();
-  if(saved.face<faces.length) switchFace(saved.face);   // show where the change is
-  syncMakeup(); buildFacePanel(); buildColorPanels(); touch();
-}
-function undoCost(entry){
-  if(entry.kind==='looks') return 4096+8192*entry.looks.length;
-  if(entry.kind==='free') return entry.patches.reduce((n,p)=>n+p.data.byteLength,0);
-  return entry.kind==='mask' ? (entry.d.data??entry.d).byteLength : 4096*entry.faces.length;   // ImageData or alpha
-}
-function pushUndo(entry){
-  for(const u of state.redo) state.undoBytes-=undoCost(u);
-  state.redo=[];
-  state.undo.push(entry); state.undoBytes+=undoCost(entry);
-  trimHistory(); updButtons();
-}
-function trimHistory(){   // undo and redo share the limit: drop the entries farthest from now
-  while(state.undoBytes>UNDO_BYTES && (state.undo.length>1 || state.redo.length>1)) state.undoBytes-=undoCost((state.undo.length>1?state.undo:state.redo).shift());
-}
-function recordEdit(before){
-  if(!state.img || JSON.stringify(before)===JSON.stringify(editState())) return;
-  pushUndo(before);
-  touch();
-}
-function bindSlider(el,set,initial=0){
-  let start=null, clicks=[];
-  el.onpointerdown=()=>{ start=editState(); };
-  el.oninput=()=>{
-    const before=start||editState();
-    set(+el.value);
-    if(start) touch(); else recordEdit(before); // keyboard
-  };
-  const finish=()=>{
-    if(start) recordEdit(start);
-    start=null;
-  };
-  el.onpointerup=()=>{ finish(); el.blur(); };
-  el.onpointercancel=el.onlostpointercapture=finish;
-  // A double click on the track may have already moved the thumb twice.
-  el.addEventListener('mousedown',e=>{
-    if(e.detail===1) clicks=[];
-    if(start && e.detail<=2) clicks.push(start);
-  });
-  el.ondblclick=()=>{
-    finish();
-    const before=clicks[0]||editState();
-    for(const entry of clicks.reverse()){
-      if(state.undo.at(-1)===entry) state.undoBytes-=undoCost(state.undo.pop());
-    }
-    clicks=[]; el.value=initial; set(initial); recordEdit(before); updButtons();
-  };
-}
+/* ---------- undo and redo ---------- */
 // What must be stored to come back here after applying u, over the same area.
 function inverseOf(u){
   if(u.kind==='state') return editState();
@@ -131,3 +57,5 @@ function stepHistory(from,to){
 }
 function doUndo(){ stepHistory(state.undo,state.redo); }
 function doRedo(){ stepHistory(state.redo,state.undo); }
+$('undo').onclick=doUndo;
+$('redo').onclick=doRedo;

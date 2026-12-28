@@ -1,7 +1,4 @@
-const HAIR_FINISH=[['shadows','Shadows'],['highlights','Highlights'],['shine','Shine'],['strand','Detail']];
-function hairFinishDefaults(s){
-  return Object.fromEntries(HAIR_FINISH.map(([k])=>[k+s,0]));
-}
+/* ---------- hair colour: shades and shader ---------- */
 function hairFinish(t,s){
   return HAIR_FINISH.map(([k])=>{
     const v=t[k+s];
