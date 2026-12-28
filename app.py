@@ -1,6 +1,8 @@
 """Hair mask tool: drag & drop a photo, get a same-size PNG hair mask."""
+import hashlib
 import json
 import os
+import select
 import socket
 import sys
 import threading
@@ -13,7 +15,8 @@ import webbrowser
 import cv2
 from flask import Flask, Response, request, send_file
 
-from segment import config, face_landmarks, hair_mask, load_rgb, missing_models, preload, skin_mask, ultra_available
+from segment import (Cancelled, config, face_landmarks, hair_mask, heic_to_png, load_rgb, missing_models, preload,
+                     skin_mask, ultra_available)
 
 PORT = int(os.environ.get("HAIRMASK_PORT", 5077))
 APP_ID = "HairMask"
@@ -99,16 +102,76 @@ def info():
             "missing": missing_models(cfg["model"]), "preloadFailed": preload_failed}
 
 
+@app.errorhandler(Cancelled)
+def cancelled(error):
+    return "", 499  # nobody reads it
+
+
+class BadPhoto(ValueError):
+    pass
+
+
+@app.errorhandler(BadPhoto)
+def bad_photo(error):
+    return Response(str(error), status=400, mimetype="text/plain")
+
+
+PHOTO_SECONDS = 60  # an idle HairMask does not hold on to a large decoded photo
+_photo_lock = threading.Lock()
+_photo = None  # (digest, pixels) of the last photo
+_photo_timer = None
+
+
+def _forget_photo():
+    global _photo
+    with _photo_lock:
+        _photo = None
+
+
+def _posted_photo():
+    """Decode the photo once for the mask, skin and face requests that arrive together."""
+    global _photo, _photo_timer
+    data = request.get_data()
+    digest = hashlib.sha256(data).digest()
+    with _photo_lock:
+        if _photo is None or _photo[0] != digest:
+            _photo = None  # free the previous one first
+            try:
+                rgb = load_rgb(data)
+            except ValueError as e:
+                raise BadPhoto(str(e)) from e
+            _photo = digest, rgb
+        if _photo_timer:
+            _photo_timer.cancel()
+        _photo_timer = threading.Timer(PHOTO_SECONDS, _forget_photo)
+        _photo_timer.daemon = True
+        _photo_timer.start()
+        return _photo[1]
+
+
+def _hung_up():
+    """A function telling whether the browser has closed the connection of this request."""
+    connection = request.environ.get("werkzeug.socket")
+
+    def check():
+        if connection is None:
+            return False
+        try:
+            # The request was read in full: more input can only be the end of the connection.
+            return bool(select.select([connection], [], [], 0)[0]) and not connection.recv(1, socket.MSG_PEEK)
+        except (OSError, ValueError):
+            return True
+
+    return check
+
+
 @app.post("/mask")
 def mask():
-    try:
-        rgb = load_rgb(request.get_data())
-    except ValueError as e:
-        return str(e), 400
     mode = request.args.get("precise", "1")
+    rgb = _posted_photo()
     if mode == "2" and not ultra_available():
         return "Ultra is unavailable. Select Precise.", 409
-    m = hair_mask(rgb, precise=mode == "1", ultra=mode == "2")
+    m = hair_mask(rgb, precise=mode == "1", ultra=mode == "2", abandoned=_hung_up())
     ok, png = cv2.imencode(".png", m)
     h, w = m.shape[:2]
     return Response(png.tobytes(), mimetype="image/png", headers={"X-Size": f"{w} x {h}"})
@@ -116,25 +179,29 @@ def mask():
 
 @app.post("/skin")
 def skin():
-    try:
-        rgb = load_rgb(request.get_data())
-    except ValueError as e:
-        return str(e), 400
-    ok, png = cv2.imencode(".png", skin_mask(rgb))
+    ok, png = cv2.imencode(".png", skin_mask(_posted_photo(), abandoned=_hung_up()))
     return Response(png.tobytes(), mimetype="image/png")
 
 
 @app.post("/face")
 def face():
-    try:
-        rgb = load_rgb(request.get_data())
-    except ValueError as e:
-        return str(e), 400
-    pts = face_landmarks(rgb)
-    if pts is None:
+    rgb = _posted_photo()
+    faces = face_landmarks(rgb, abandoned=_hung_up())
+    if not faces:
         return "No face detected.", 404
     h, w = rgb.shape[:2]
-    return {"w": w, "h": h, "points": pts}
+    return {"w": w, "h": h, "faces": faces}
+
+
+@app.post("/convert")
+def convert():
+    """HEIC to PNG, for browsers that cannot decode it."""
+    try:
+        return Response(heic_to_png(request.get_data()), mimetype="image/png")
+    except ImportError:
+        return Response("HEIC support is not installed. Run setup.bat.", status=501, mimetype="text/plain")
+    except ValueError as e:
+        raise BadPhoto(str(e)) from e
 
 
 def _get(path, timeout):

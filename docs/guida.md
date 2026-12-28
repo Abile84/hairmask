@@ -6,7 +6,7 @@ I nomi in grassetto corrispondono ai comandi inglesi dell’interfaccia.
 
 ## Aprire una foto
 
-Dopo l’installazione avvia **HairMask.bat** e lascia aperta la console. Trascina un file JPG, PNG o WebP nel browser oppure premi **Ctrl+O**. Ogni nuova foto parte dalle regolazioni predefinite e conserva la modalità di elaborazione selezionata. Per riprendere un ritocco apri il progetto `.hairmask` salvato.
+Dopo l’installazione avvia **HairMask.bat** e lascia aperta la console. Trascina un file JPG, PNG, WebP o HEIC nel browser oppure premi **Ctrl+O**. Ogni nuova foto parte dalle regolazioni predefinite e conserva la modalità di elaborazione selezionata. Per riprendere un ritocco apri il progetto `.hairmask` salvato.
 
 Premi **F1** per vedere la versione e le scorciatoie. **Esc** chiude la guida. Se hai selezionato un menu con la tastiera, fai clic sullo sfondo della barra prima di usare le scorciatoie a lettera.
 
@@ -35,6 +35,18 @@ Per radici scure e punte chiare fai clic sulla goccia **Two tones**. Prova il li
 
 ![Radici castane sfumate verso punte più chiare](screenshots/tones.jpg)
 
+### Dipingere le ciocche
+
+In **Hair** fai clic su **Highlights** (le tre ciocche), scegli la terza tinta sotto le altre e dipingi sui capelli. **Add** e **Remove**, **Size** e **Hardness** funzionano come sulla maschera. Le ciocche restano dentro la selezione dei capelli. Usa un pennello piccolo e morbido e segui l’andamento dei capelli. Per un balayage usa un pennello più grande sulle punte. Disattiva **Paint highlights** per tornare a correggere la maschera dei capelli.
+
+### Riutilizzare un colore
+
+In **Hair** premi **O** per salvare un preset `.hmhair`. Sulla foto successiva premi **C** e poi **I**, oppure trascina il file sul ritratto. Il preset trasferisce tutte le regolazioni del pannello, compresi **Two tones** e la tinta delle ciocche. La maschera e le ciocche dipinte restano associate alla foto. **Ctrl+Z** annulla l’importazione.
+
+## Confrontare più look
+
+Premi **L** e fai clic su **+** per conservare le regolazioni attuali come look. Cambia colore, trucco o viso e aggiungine un altro. Fai clic su un look per applicarlo o sul nome per rinominarlo. Applicando un look sostituisci le regolazioni che non hai aggiunto e **Ctrl+Z** le ripristina. Maschere, ciocche dipinte e Liquify sono gli stessi in tutti i look. Il progetto ne conserva fino a 24.
+
 ## Ritoccare pelle e bocca
 
 In **Color → Skin** premi **A** per controllare l’area della pelle. Correggila con il pennello. Regola gradualmente **Temperature**, **Even tone**, **Smooth** e **Detail**. Sposta **Dark circles** e **Redness** verso destra per attenuare occhiaie e rossori o verso sinistra per accentuarli.
@@ -61,6 +73,8 @@ Il preset trasferisce colori, intensità, regolazioni delle zone e disposizione 
 
 ## Regolare il viso e le iridi
 
+In una foto di gruppo passa il puntatore sulla foto in **Face**, **Mouth** o **Makeup** per vedere i contorni, poi fai clic su un viso per selezionarlo. Ogni viso ha forma, iridi, bocca e trucco propri. **Hair**, **Skin** e **Liquify** agiscono su tutta la foto. HairMask trova fino a 10 visi.
+
 Premi **V**. In **Eyes** prova una piccola modifica su entrambi i lati prima di intervenire su un solo occhio. **Keep irises round** compensa l’effetto di **Opening** e **Width** sulle iridi. È attivo nelle foto nuove e disattivato nei progetti precedenti che usano già quei cursori. In **Shape**, **Face width** ridimensiona anche i lineamenti, mentre **Face sides** modifica il contorno. **Left** e **Right** seguono la foto e agiscono sui controlli con due lati, come **Jaw**, **Nostrils** e **Smile**. I controlli centrali agiscono sempre su tutta la zona. **D** attiva o disattiva **Protect nearby features** per le regolazioni locali.
 
 In **Irises** ingrandisci l’occhio e adatta le maniglie blu all’iride e quelle bianche alla pupilla. Trascina all’interno per spostare l’ellisse, tieni premuto **Shift** mentre trascini una maniglia per mantenere le proporzioni o fai doppio clic all’interno per ripristinare la stima. **H** alterna maniglie e pennello. Con il pennello attivo, **A** mostra l’area. Controlla il bordo prima di regolare **Hue** e **Intensity**.
@@ -73,10 +87,20 @@ In **Liquify** trascina con **Push** (**P**), espandi con **Bloat** (**G**) o re
 | --- | --- | --- |
 | Save project | Ctrl+Alt+S | Progetto modificabile `.hairmask` con la foto originale |
 | Save project as | Ctrl+Alt+Shift+S | Copia del progetto in un altro file, su cui proseguono i salvataggi |
-| Save image | Ctrl+Shift+S | Ritratto modificato a piena risoluzione, `_edit.png` |
+| Save image | Ctrl+Shift+S | Ritratto modificato, `_edit.png` se non scegli un altro formato |
 | Save mask | Ctrl+S | Selezione dei capelli in scala di grigi, `_mask.png` |
 
 Salva il progetto prima di cambiare foto. In Chrome ed Edge **Save project** aggiorna il progetto aperto o l’ultimo file scelto. Al primo salvataggio di un progetto riaperto il browser può chiedere il permesso di modificarlo. Negli altri browser ogni salvataggio scarica un nuovo file. Salva di nuovo se fai modifiche durante il salvataggio. Alla riapertura ritrovi le regolazioni e la cronologia di **Undo** riparte vuota. Se la foto è privata, mantieni privato anche il progetto.
+
+### Scegliere il formato dell’immagine
+
+Fai clic su **Image format** accanto a **Save image**. Scegli PNG, JPEG o WebP e, per gli ultimi due, la qualità con **Quality**. **Max side** limita il lato lungo del file in pixel e non ingrandisce mai la foto. Lascialo vuoto per la piena risoluzione. **Before / after** affianca l’originale, a sinistra, al risultato in un file `_before-after`. Il JPEG riempie di bianco le zone trasparenti. Il browser ricorda queste scelte.
+
+### Elaborare una cartella di foto
+
+In Chrome ed Edge regola una foto, poi fai clic su **Edit a folder of photos** e scegli la cartella. HairMask applica le regolazioni attuali a ogni foto e salva immagine e maschera in una nuova cartella **HairMask** al suo interno. Non sovrascrive mai i file. Le sottocartelle sono escluse. **Stop** interrompe l’elaborazione e conserva i file completati.
+
+Le immagini usano formato, qualità e dimensione scelti, senza **Before / after**. Pennellate, ciocche dipinte, Liquify, nei, lentiggini manuali e contorni delle iridi restano associati alla foto di partenza. Le regolazioni di viso, bocca e trucco sono quelle del viso selezionato e si applicano al viso più grande di ogni foto. Controlla le maschere prima di usare le immagini.
 
 ### Recuperare il lavoro non salvato
 
@@ -94,6 +118,9 @@ La copia contiene la foto originale e resta sul PC, nel profilo del browser. Hai
 | `The project file was moved or deleted. Use Save project as.` | Usa **Save project as** per scegliere un altro file. |
 | `Missing models` | Annota i nomi dei file, chiudi HairMask e riesegui **setup.bat**. |
 | `Model startup failed. Check the HairMask console.` | Controlla i dettagli nella console e verifica l’installazione. |
+| `HEIC support is not installed. Run setup.bat.` | Chiudi HairMask, esegui **setup.bat** e riavvia. |
+| `Unsupported image format. Use JPG, PNG, WebP or HEIC.` | Il file è danneggiato o in un altro formato. Convertilo e riprova. |
+| `Export failed. Set a smaller maximum side.` | Riduci **Max side** in **Image format**. |
 | `No face detected.` | Prova un ritratto più nitido con il viso ben visibile. |
 | `Port 5077 is in use. Close the other program and restart HairMask.bat.` | Libera la porta oppure imposta `$env:HAIRMASK_PORT='5078'` in PowerShell e avvia `.\HairMask.bat` nella stessa finestra. |
 

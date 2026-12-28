@@ -4,7 +4,7 @@
 
 ## Open a photo
 
-After setup, launch **HairMask.bat** and leave the console open. Drop a JPG, PNG or WebP into the browser, or press **Ctrl+O**. A new photo starts with fresh adjustments and keeps the selected mask mode. To resume an edit, open the saved `.hairmask` project instead.
+After setup, launch **HairMask.bat** and leave the console open. Drop a JPG, PNG, WebP or HEIC into the browser, or press **Ctrl+O**. A new photo starts with fresh adjustments and keeps the selected mask mode. To resume an edit, open the saved `.hairmask` project instead.
 
 Press **F1** for the version and shortcuts. **Esc** closes help. If a menu has keyboard focus, click the toolbar background before using letter shortcuts.
 
@@ -33,6 +33,18 @@ For darker roots and lighter ends, click **Two tones** (the droplet). Try level 
 
 ![Brown roots fading into lighter ends](screenshots/tones.jpg)
 
+### Paint highlights
+
+Click **Highlights** (the three strands) in **Hair**, choose the third shade below the others and paint over the hair. **Add** and **Remove**, **Size** and **Hardness** work as they do on the mask. The highlights stay inside the hair selection. Use a small, soft brush and follow the strands. For balayage, use a larger brush on the ends. Turn off **Paint highlights** to go back to correcting the hair mask.
+
+### Reuse a hair color
+
+In **Hair**, press **O** to save a `.hmhair` preset. On the next photo, press **C** then **I**, or drop the file onto the portrait. The preset carries every setting in the panel, including **Two tones** and the highlight shade. The hair mask and painted highlights stay with the photo. **Ctrl+Z** undoes the import.
+
+## Compare looks
+
+Press **L** and click **+** to keep the current adjustments as a look. Change color, makeup or face and add another. Click a look to apply it, or its name to rename it. Applying a look replaces adjustments you have not added, and **Ctrl+Z** brings them back. Masks, painted highlights and Liquify are the same in every look. The project stores up to 24 looks.
+
 ## Retouch skin and mouth
 
 Under **Color → Skin**, press **A** to inspect the skin area. Correct it with the brush. Adjust **Temperature**, **Even tone**, **Smooth** and **Detail** in small steps. Move **Dark circles** and **Redness** right to soften them or left to emphasize them.
@@ -59,6 +71,8 @@ A preset carries colors, intensities, area settings and the automatic freckle pa
 
 ## Adjust the face and irises
 
+In a group portrait, move the pointer over the photo in **Face**, **Mouth** or **Makeup** to see the outlines, then click a face to select it. Each face keeps its own shape, irises, mouth and makeup. **Hair**, **Skin** and **Liquify** apply to the whole photo. HairMask finds up to 10 faces.
+
 Press **V**. In **Eyes**, try a small change on both sides before adjusting one eye. **Keep irises round** compensates for **Opening** and **Width**. It is on for new photos and off in older projects that already use those sliders. In **Shape**, **Face width** scales the features too, while **Face sides** adjusts the outline. **Left** and **Right** follow the photo and apply to controls with two sides, such as **Jaw**, **Nostrils** and **Smile**. Central controls always affect the whole feature. **D** toggles **Protect nearby features** for local adjustments.
 
 In **Irises**, zoom in and fit the blue handles to the iris and the white handles to the pupil. Drag inside to move, hold **Shift** while dragging a handle to preserve proportions, or double-click inside to restore the estimate. **H** switches between handles and brush. In brush mode **A** shows the area. Adjust **Hue** and **Intensity** after checking the outline.
@@ -71,10 +85,20 @@ In **Liquify**, drag with **Push** (**P**), expand with **Bloat** (**G**) or shr
 | --- | --- | --- |
 | Save project | Ctrl+Alt+S | Editable `.hairmask` including the original photo |
 | Save project as | Ctrl+Alt+Shift+S | Copy of the project in another file, used by later saves |
-| Save image | Ctrl+Shift+S | Full-size edited portrait, `_edit.png` |
+| Save image | Ctrl+Shift+S | Edited portrait, `_edit.png` unless you choose another format |
 | Save mask | Ctrl+S | Grayscale hair selection, `_mask.png` |
 
 Save the project before switching photos. In Chrome and Edge, **Save project** updates the open project or the last file you chose. The first time you save a reopened project, the browser may ask for permission to change it. Other browsers download a new file at each save. Save again if you edit during a save. Reopening restores adjustments with an empty undo history. Keep projects private if the photo is private.
+
+### Choose the image format
+
+Click **Image format** beside **Save image**. Choose PNG, JPEG or WebP and set **Quality** for the last two. **Max side** limits the long side of the file in pixels and never enlarges the photo. Leave it empty for full size. **Before / after** places the original to the left of the result in a `_before-after` file. JPEG fills transparent areas with white. The browser remembers these choices.
+
+### Edit a folder of photos
+
+In Chrome and Edge, adjust one photo, then click **Edit a folder of photos** and choose the folder. HairMask applies the current settings to each photo and saves the image and mask in a new **HairMask** folder inside it. It never overwrites files. Subfolders are skipped. **Stop** ends the process and keeps the finished files.
+
+Images use the selected format, quality and size, without **Before / after**. Brush strokes, painted highlights, Liquify, beauty marks, manual freckles and iris outlines stay with the original photo. Face, mouth and makeup settings come from the selected face and apply to the largest face in each photo. Check the masks before using the images.
 
 ### Recover unsaved work
 
@@ -92,6 +116,9 @@ The copy includes the original photo and stays on your PC, in the browser profil
 | `The project file was moved or deleted. Use Save project as.` | Use **Save project as** to choose another file. |
 | `Missing models` | Note the filenames, close HairMask and rerun **setup.bat**. |
 | `Model startup failed. Check the HairMask console.` | Check the console for details and verify the installation. |
+| `HEIC support is not installed. Run setup.bat.` | Close HairMask, run **setup.bat** and restart. |
+| `Unsupported image format. Use JPG, PNG, WebP or HEIC.` | The file is damaged or in another format. Convert it and try again. |
+| `Export failed. Set a smaller maximum side.` | Reduce **Max side** in **Image format**. |
 | `No face detected.` | Try a clearer portrait with the face visible. |
 | `Port 5077 is in use. Close the other program and restart HairMask.bat.` | Free the port or set `$env:HAIRMASK_PORT='5078'` in PowerShell and run `.\HairMask.bat` in the same window. |
 

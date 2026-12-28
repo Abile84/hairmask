@@ -15,6 +15,29 @@ sys.path.insert(0, str(ROOT))
 import segment
 
 
+def display_p3():
+    """Minimal matrix profile with the P3 primaries, adapted to D50."""
+    import struct
+
+    def fixed(*values):
+        return b"".join(struct.pack(">i", round(v * 65536)) for v in values)
+
+    curve = b"para" + bytes(4) + struct.pack(">HH", 3, 0) + fixed(2.4, 1 / 1.055, .055 / 1.055, 1 / 12.92, .04045)
+    tags = {b"desc": b"desc" + bytes(4) + struct.pack(">I", 3) + b"P3\0" + bytes(78),
+            b"cprt": b"text" + bytes(4) + b"-\0", b"wtpt": b"XYZ " + bytes(4) + fixed(.9642, 1, .8249),
+            b"rXYZ": b"XYZ " + bytes(4) + fixed(.51512, .24120, -.00105),
+            b"gXYZ": b"XYZ " + bytes(4) + fixed(.29198, .69225, .04189),
+            b"bXYZ": b"XYZ " + bytes(4) + fixed(.15710, .06657, .78407),
+            b"rTRC": curve, b"gTRC": curve, b"bTRC": curve}
+    table, body = struct.pack(">I", len(tags)), b""
+    for name, data in tags.items():
+        table += name + struct.pack(">II", 132 + 12 * len(tags) + len(body), len(data))
+        body += data + bytes(-len(data) % 4)
+    header = struct.pack(">I4sI4s4s4s", 132 + 12 * len(tags) + len(body), bytes(4), 0x02100000, b"mntr", b"RGB ", b"XYZ ")
+    header += struct.pack(">6H", 2026, 1, 1, 0, 0, 0) + b"acsp" + bytes(28) + fixed(.9642, 1, .8249)
+    return header.ljust(128, b"\0") + table + body
+
+
 class HairMaskTests(unittest.TestCase):
     def client(self, app):
         client = app.app.test_client()
@@ -67,6 +90,136 @@ class HairMaskTests(unittest.TestCase):
         np.testing.assert_array_equal(segment.load_rgb(self.png(rgb)), rgb)
         with self.assertRaisesRegex(ValueError, "Invalid image"):
             segment.load_rgb(self.png(rgb)[:-40])
+
+    def test_photo_is_decoded_once(self):
+        import app
+        client = self.client(app)
+        app._forget_photo()
+        first, second = (self.png(np.full((4, 4, 3), v, np.uint8)) for v in (10, 20))
+        with patch.object(app, "load_rgb", wraps=segment.load_rgb) as load, \
+                patch.object(app, "hair_mask", return_value=np.zeros((4, 4), np.uint8)), \
+                patch.object(app, "skin_mask", side_effect=lambda rgb, **_: rgb[..., 0]) as skin, \
+                patch.object(app, "face_landmarks", return_value=[]):
+            for route in ("/mask?precise=0", "/skin", "/face"):
+                client.post(route, data=first)
+            self.assertEqual(load.call_count, 1)
+            client.post("/skin", data=second)
+            self.assertEqual((load.call_count, skin.call_args[0][0].max()), (2, 20))
+            self.assertEqual(client.post("/skin", data=b"broken").status_code, 400)
+        app._forget_photo()
+        self.assertIsNone(app._photo)
+
+    def test_closed_connection_stops_the_work(self):
+        import socket
+        import threading
+        import time
+        import app
+        from werkzeug.serving import make_server
+
+        started, resume, log = threading.Event(), threading.Event(), []
+
+        def predict(rgb, **_):
+            log.append("start")
+            started.set()
+            resume.wait(10)
+            segment._checkpoint()
+            log.append("end")
+            return None, np.zeros(rgb.shape[:2], np.float32)
+
+        server = make_server("127.0.0.1", 0, app.app, threaded=True)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        body = self.png(np.zeros((4, 4, 3), np.uint8))
+
+        def ask():
+            s = socket.create_connection(("127.0.0.1", server.port), timeout=10)
+            s.sendall(f"POST /mask HTTP/1.1\r\nHost: 127.0.0.1:{server.port}\r\n"
+                      f"Content-Length: {len(body)}\r\n\r\n".encode() + body)
+            return s
+
+        try:
+            with patch.object(app, "HOSTS", {f"127.0.0.1:{server.port}"}), \
+                    patch.object(segment, "_predict", side_effect=predict):
+                running = ask()
+                self.assertTrue(started.wait(10))
+                queued = ask()
+                deadline = time.time() + 10
+                while segment._jobs.empty() and time.time() < deadline:
+                    time.sleep(.01)
+                running.close()
+                queued.close()
+                kept = ask()
+                time.sleep(.2)
+                resume.set()
+                self.assertIn(b"200", kept.recv(100))
+                kept.close()
+        finally:
+            server.shutdown()
+        # The first stops midway, the second never starts, the third completes.
+        self.assertEqual(log, ["start", "start", "end"])
+
+    def test_every_face_is_refined_once(self):
+        def face(x, size):
+            grid = np.linspace(0, size, 478, dtype=np.float32)
+            return np.stack([grid + x, grid + 20], 1)
+
+        small, large = face(10, 30), face(100, 60)
+        whole = [small, large, face(101, 58)]  # the last two are the same person
+
+        def detect(rgb, box):
+            return whole if box == (0, 0, 200, 120) else [small, large]
+
+        with patch.object(segment, "_detect_faces", side_effect=detect):
+            found = segment.face_landmarks(np.zeros((120, 200, 3), np.uint8))
+        self.assertEqual([len(f) for f in found], [478, 478])
+        self.assertEqual([round(f[0][0]) for f in found], [100, 10])
+        with patch.object(segment, "_detect_faces", return_value=[]), \
+                patch.object(segment, "_confidences", return_value=np.zeros((120, 200, 6), np.float32)):
+            self.assertEqual(segment.face_landmarks(np.zeros((120, 200, 3), np.uint8)), [])
+
+    def test_heic(self):
+        import io
+        import app
+        import pillow_heif
+        from PIL import Image
+
+        pixels = np.zeros((64, 96, 3), np.uint8)
+        pixels[:, :48] = [200, 60, 40]
+        pixels[:, 48:] = [40, 60, 200]
+        pillow_heif.register_heif_opener()
+
+        def heic(**options):
+            out = io.BytesIO()
+            Image.fromarray(pixels).save(out, "HEIF", quality=100, chroma=444, **options)
+            return out.getvalue()
+
+        client = self.client(app)
+
+        def convert(data):
+            response = client.post("/convert", data=data)
+            self.assertEqual((response.status_code, response.mimetype), (200, "image/png"), response.data[:80])
+            image = Image.open(io.BytesIO(response.data))
+            self.assertNotIn("icc_profile", image.info)
+            np.testing.assert_array_equal(segment.load_rgb(response.data), np.asarray(image))
+            return np.asarray(image).astype(int)
+
+        plain = convert(heic())
+        self.assertEqual(plain.shape, (64, 96, 3))
+        self.assertLess(abs(plain[32, 20] - pixels[32, 20]).max(), 6)
+        exif = Image.Exif()
+        exif[0x0112] = 6  # turn clockwise to display
+        turned = convert(heic(exif=exif.tobytes()))
+        self.assertEqual(turned.shape, (96, 64, 3))
+        self.assertLess(abs(turned[20, 32] - pixels[32, 20]).max(), 6)
+        self.assertLess(abs(turned[80, 32] - pixels[32, 80]).max(), 6)
+        # The same numbers in Display P3 are a more saturated red in sRGB.
+        wide = convert(heic(icc_profile=display_p3()))
+        self.assertGreater(wide[32, 20][0], 210)
+        self.assertLess(wide[32, 20][1], 50)
+        for broken in (heic()[:400], b"not a photo"):
+            response = client.post("/convert", data=broken)
+            self.assertEqual((response.status_code, response.text), (400, "Invalid image"))
+        with patch.object(app, "heic_to_png", side_effect=ImportError):
+            self.assertEqual(client.post("/convert", data=b"").status_code, 501)
 
     def test_version_endpoints(self):
         import app

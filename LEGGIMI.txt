@@ -9,14 +9,14 @@ HairMask per Windows
 4. Avvia HairMask.bat. Lascia aperta la console mentre lavori nel browser.
    Dopo la configurazione puoi lavorare offline.
 
-Trascina una foto nella finestra. Con M controlli la maschera, con B aggiungi
+Trascina una foto (JPG, PNG, WebP o HEIC) nella finestra. Con M controlli la maschera, con B aggiungi
 capelli e con E rimuovi le zone in eccesso. Premi C e scegli Hair per provare
 un colore. F1 mostra le scorciatoie e la versione del programma.
 
 Ctrl+Z / Ctrl+Y    Undo / Redo       Annulla / Ripeti
 Ctrl+Alt+S         Save project      Progetto modificabile con la foto originale
 Ctrl+Alt+Shift+S   Save project as   Copia del progetto in un nuovo file
-Ctrl+Shift+S       Save image        Ritratto modificato in PNG
+Ctrl+Shift+S       Save image        Ritratto modificato in PNG, JPEG o WebP
 Ctrl+S             Save mask         Maschera dei capelli in PNG
 
 Per riprendere il lavoro, premi Ctrl+O e apri il file .hairmask.
