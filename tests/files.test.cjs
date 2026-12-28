@@ -98,7 +98,7 @@ test('recovered work keeps its project file', async t => {
     const h = await makeProject('crash.hairmask', 1), f = await h.getFile();
     fileHandles.set(f, h); await openProject(f); await wait();
     state.sk.lum = 6; touch();
-    while (draftRevision !== revision) await new Promise(r => setTimeout(r, 50));
+    while (draftRevision !== state.revision) await new Promise(r => setTimeout(r, 50));
   });
   await one.page.goto('about:blank');
   await load(one.page);

@@ -51,14 +51,16 @@ function scheduleDraft(wait=DRAFT_PAUSE){
   clearTimeout(draftTimer);
   draftTimer=setTimeout(writeDraft,Math.max(0,Math.min(wait,draftSince+DRAFT_MAX_WAIT-now)));
 }
+hooks.changed=()=>scheduleDraft();
+hooks.idle=()=>{ if(draftRevision!==state.revision) scheduleDraft(); };   // edits made while busy
 async function writeDraft(){
   clearTimeout(draftTimer); draftTimer=0; draftSince=0;
-  if(draftRevision===revision || !state.img) return;
+  if(draftRevision===state.revision || !state.img) return;
   // setBusy(false) schedules again once the hair mask is ready.
   if(state.busy || !state.layers.hair) return;
   if(draftWriting || state.stroke || state.irisDrag){ scheduleDraft(); return; }
   draftWriting=true;
-  const photo=state.img, saved=revision, token=draftToken, image=state.file, name=state.file.name;
+  const photo=state.img, saved=state.revision, token=draftToken, image=state.file, name=state.file.name;
   // After a recovery, Save project still updates the same file.
   const handle=window.FileSystemFileHandle && state.projHandle instanceof FileSystemFileHandle ? state.projHandle : null;
   try{
@@ -80,85 +82,18 @@ async function writeDraft(){
     draftFailed=true;
   }finally{ draftWriting=false; }
 }
+// Recovered work goes on in the draft it came from.
+function adoptDraft(id,unlock){
+  draftId=id; draftUnlock=unlock; draftPhoto=state.img; draftRevision=state.revision;
+  state.edited=true;
+}
 async function deleteDraft(id){
   await draftTx(await openDrafts(),'readwrite',(drafts,photos)=>{ drafts.delete(id); photos.delete(id); });
 }
 // The work is saved in a project, or the user replaced it.
 function dropDraft(){
   clearTimeout(draftTimer); draftTimer=0; draftSince=0;
-  draftRevision=revision; draftToken++; draftPhoto=null;
+  draftRevision=state.revision; draftToken++; draftPhoto=null;
   if(draftUnlock) deleteDraft(draftId).catch(e=>console.warn('Could not delete the autosave copy',e));
 }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden && draftTimer) writeDraft(); });
-
-const recoverDialog=document.getElementById('recover');   // $ is defined later, in editor.js
-function askRecover(draft){
-  $('recoverName').textContent=draft.name;
-  $('recoverTime').textContent=new Date(draft.time).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
-  return new Promise(resolve=>{
-    let choice='';
-    $('recoverYes').onclick=()=>{ choice='restore'; recoverDialog.close(); };
-    $('recoverNo').onclick=()=>{ choice='discard'; recoverDialog.close(); };
-    recoverDialog.onclose=()=>resolve(choice);
-    recoverDialog.showModal();
-  });
-}
-async function recoverDrafts(){
-  if(!draftsOn) return;
-  const list=openDrafts().then(db=>draftTx(db,'readonly',drafts=>drafts.getAll()));
-  try{
-    // A slow or blocked database must not stop the editor from starting.
-    const drafts=await Promise.race([list,new Promise(resolve=>setTimeout(resolve,3000))]);
-    if(drafts) return await offerDrafts(drafts);
-    const ticket=state.opening;
-    // The timer lets the editor finish starting first.
-    list.then(late=>setTimeout(offerLate,0,late,ticket),draftError);
-  }catch(e){ draftError(e); }
-}
-function draftError(e){ if(!$('err').textContent) setErr(e.message||'Could not read the autosave copy.'); }
-// The database answered after the editor had started. Never interrupt a photo opened meanwhile.
-async function offerLate(drafts,ticket){
-  try{
-    if(!state.img && state.opening===ticket){
-      state.starting=true;   // files opened during the choice wait, as at startup
-      try{ await offerDrafts(drafts); }
-      finally{ finishStart(); }
-      return;
-    }
-    for(const {id} of drafts){
-      const unlock=await lockDraft(id);
-      if(!unlock) continue;   // in use in this or another tab
-      unlock();
-      setErr([$('err').textContent,'Unsaved work found. Reload the page to recover it.'].filter(Boolean).join(' '));
-      return;
-    }
-  }catch(e){ draftError(e); }
-}
-// Offers the drafts left by closed tabs, latest first. Esc keeps a draft for the next start.
-async function offerDrafts(drafts){
-  for(const {id} of drafts.sort((a,b)=>b.time-a.time)){
-    const unlock=await lockDraft(id);
-    if(!unlock) continue;
-    let kept=false;
-    try{
-      // Read it again: its tab may have changed or removed it before closing.
-      let photo;
-      const draft=await draftTx(await openDrafts(),'readonly',(drafts,photos)=>{
-        photo=photos.get(id); return drafts.get(id);
-      });
-      if(!draft) continue;
-      const choice=await askRecover(draft);
-      if(choice==='discard') await deleteDraft(id);
-      if(choice!=='restore') continue;
-      if(!photo.result) throw new Error('The autosave copy is incomplete.');
-      const before=state.img;
-      const work=new Blob([draft.head,photo.result,draft.tail]);
-      if(draft.handle) fileHandles.set(work,draft.handle);
-      await openProject(work);
-      if(state.img===before) return;   // openProject has shown the error
-      draftId=id; draftUnlock=unlock; draftPhoto=state.img; draftRevision=revision; kept=true;
-      state.edited=true;
-      return;
-    }finally{ if(!kept) unlock(); }
-  }
-}

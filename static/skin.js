@@ -1,20 +1,18 @@
 /* ---------- skin ----------
    Mask from /skin (Selfie Multiclass body + face skin); eyes, brows and lips cut out with the
    face landmarks; hair taken out in the shader with the edited hair mask. */
-let skinMean=[0.03,0.03], skinShow=false, cTab='hair';
-const SKIN_DEF=[['lum','Brightness'],['temp','Temperature'],['tint','Tint'],['sat','Saturation'],['red','Redness'],['unif','Even tone',0,100],['tan','Tan'],
-  ['smooth','Smooth',0,100],['detail','Detail'],['circles','Dark circles']];
+let skinMean=[0.03,0.03], skinShow=false;
 // Immutable point lists are shared by undo snapshots. Cache only the occupied patch.
-let moleBox, moleTool=false, savedBrushSize, savedBrushMode;
+let moleBox, savedBrushSize, savedBrushMode;
 function toggleMoles(){
-  moleTool=!moleTool;
-  if(moleTool){
+  state.moleTool=!state.moleTool;
+  if(state.moleTool){
     savedBrushSize=state.size; savedBrushMode=state.mode; setMode('add');
     const d=state.face?Math.hypot(state.face[468][0]-state.face[473][0],state.face[468][1]-state.face[473][1]):state.W/5;
     setSize(Math.max(3,0.045*d));
   }else{ setSize(savedBrushSize); setMode(savedBrushMode); }
-  $('moleTool').classList.toggle('on',moleTool);
-  $('moleTool').setAttribute('aria-pressed',moleTool);
+  $('moleTool').classList.toggle('on',state.moleTool);
+  $('moleTool').setAttribute('aria-pressed',state.moleTool);
 }
 function placeMole(x,y,remove){
   const before=editState();
@@ -63,45 +61,6 @@ function bindMoles(){
   gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D,state.texMoles);
   gl.uniform1i(pColor.uMoles,6); gl.uniform4fv(pColor.uMoleBox,moleBox);
 }
-function skinDefaults(){ return {moles:[],...Object.fromEntries(SKIN_DEF.map(([k])=>[k,0]))}; }
-function resetSkin(){ Object.assign(state.sk,skinDefaults()); } resetSkin();
-async function runSkin(){
-  const f=state.file; state.skinBm=null; delete state.layers.skin; state.skinErr=''; state.skinTexDirty=state.colorDirty=true;
-  try{
-    const r=await modelRequest('/skin',{method:'POST',body:f,signal:photoRequests.signal});
-    if(f!==state.file) return;
-    const bm=await createImageBitmap(await r.blob());
-    if(f!==state.file) return;
-    if(bm.width!==state.W || bm.height!==state.H) throw new Error('The skin mask does not match the image.');
-    state.skinBm=bm; buildSkin();
-  }catch(e){ if(f===state.file){ state.skinErr=e.message||'Error'; if(inMakeup()||(state.view==='color'&&cTab==='skin')) setErr(state.skinErr); } }
-}
-function buildSkin(){
-  if(!state.skinBm || (!state.face && !state.faceErr)) return;
-  const c=document.createElement('canvas'); c.width=state.W; c.height=state.H;
-  const g=c.getContext('2d',{willReadFrequently:true});
-  g.drawImage(state.skinBm,0,0);
-  const d=g.getImageData(0,0,state.W,state.H), p=d.data;
-  for(let i=0;i<p.length;i+=4){ p[i+3]=p[i]; p[i]=p[i+1]=p[i+2]=255; }
-  g.putImageData(d,0,0);
-  if(state.face){   // eyes, brows, lips are not skin
-   eachFace(()=>{
-    const iod=Math.hypot(state.face[473][0]-state.face[468][0],state.face[473][1]-state.face[468][1]);
-    const polys=[EYE.R.ring,EYE.L.ring,...BROWS,LIPS];
-    g.save(); g.globalCompositeOperation='destination-out'; g.filter=`blur(${Math.max(1,0.025*iod)}px)`;
-    g.fillStyle=g.strokeStyle='#000'; g.lineJoin='round'; g.lineWidth=Math.max(2,0.05*iod);
-    for(const P of polys){ g.beginPath(); P.forEach((i,j)=>j?g.lineTo(state.face[i][0],state.face[i][1]):g.moveTo(state.face[i][0],state.face[i][1])); g.closePath(); g.fill(); g.stroke(); }
-    g.restore();
-   });
-  }
-  makeLayer('skin',c); state.skinBm=null; skinStats(); state.skinTexDirty=state.colorDirty=true; draw();
-}
-function lab(r,g,b){  // sRGB 0..255 -> Oklab
-  const L=v=>{ v/=255; return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4); };
-  r=L(r); g=L(g); b=L(b);
-  const l=Math.cbrt(0.4122214708*r+0.5363325363*g+0.0514459929*b), m=Math.cbrt(0.2119034982*r+0.6806995451*g+0.1073969566*b), s=Math.cbrt(0.0883024619*r+0.2817188376*g+0.6299787005*b);
-  return [0.2104542553*l+0.7936177850*m-0.0040720468*s, 1.9779984951*l-2.4285922050*m+0.4505937099*s, 0.0259040371*l+0.7827717662*m-0.8086757660*s];
-}
 function skinStats(){  // mean skin colour (Oklab a, b), hair left out, on a 512 px copy
   if(!state.layers.skin || !state.img) return;
   const k=Math.min(1,512/Math.max(state.W,state.H)), w=Math.max(1,Math.round(state.W*k)), h=Math.max(1,Math.round(state.H*k));
@@ -122,10 +81,10 @@ function skinStats(){  // mean skin colour (Oklab a, b), hair left out, on a 512
   return '#'+[red,green,blue].map(sum=>Math.round(sum/sw).toString(16).padStart(2,'0')).join('');
 }
 function skinActive(){ return skinShow || SKIN_DEF.some(([k])=>state.sk[k]); }
-function skinUniforms(exporting){
+function skinUniforms(exporting,bands){
   bindMoles();
   const x=k=>state.sk[k]/100, t=x('tan');
-  gl.uniform1i(pColor.uBands,bandsSize?7:0);
+  gl.uniform1i(pColor.uBands,bands?7:0);
   gl.uniform3f(pColor.uRetouch,0.88*x('smooth'),0.65*x('detail'),state.face?x('circles'):0);
   if(state.face && state.sk.circles){
     for(const [eye,loc] of [[EYE.R,pColor.uRightEye],[EYE.L,pColor.uLeftEye]]){
@@ -135,8 +94,8 @@ function skinUniforms(exporting){
     }
   }
   gl.uniform1f(pColor.uSkOn, state.layers.skin && skinActive() ? 1 : 0);
-  const showSkin=state.layers.skin && skinShow && state.view==='color' && cTab==='skin';
-  const showIris=state.layers.iris && state.irisShow && state.view==='face' && fTab==='iris' && !irisHandlesOn;
+  const showSkin=state.layers.skin && skinShow && state.view==='color' && state.cTab==='skin';
+  const showIris=state.layers.iris && state.irisShow && state.view==='face' && state.fTab==='iris' && !state.irisHandlesOn;
   gl.uniform1f(pColor.uShow, exporting ? 0 : showIris ? 2 : showSkin ? 1 : 0);
   gl.uniform1f(pColor.uSkL, Math.exp(-0.35*x('lum')+0.3*t));
   gl.uniform1f(pColor.uSkC, (1+0.45*x('sat'))*(1+0.15*t));
@@ -147,8 +106,8 @@ function skinUniforms(exporting){
 }
 function toggleSkinShow(){ skinShow=!skinShow; $('skinShow').classList.toggle('on',skinShow); state.colorDirty=true; draw(); }
 function setCTab(t){
-  if(moleTool && t!=='skin') toggleMoles();
-  cTab=t; document.querySelectorAll('[data-ctab]').forEach(b=>b.classList.toggle('sel',b.dataset.ctab===t));
+  if(state.moleTool && t!=='skin') toggleMoles();
+  state.cTab=t; document.querySelectorAll('[data-ctab]').forEach(b=>b.classList.toggle('sel',b.dataset.ctab===t));
   for(const id of ['twoTone','lightsB','hairOpen','hairSave']) $(id).classList.toggle('hide',t!=='hair');
   $('chair').classList.toggle('hide',t!=='hair'); $('cskin').classList.toggle('hide',t!=='skin'); $('skinShow').classList.toggle('hide',t!=='skin');
   $('cmakeup').classList.toggle('hide',t!=='makeup');
@@ -158,7 +117,7 @@ function setCTab(t){
 }
 function buildColorPanels(){
   buildColorPanel('cskin',SKIN_DEF,state.sk,'skReset',resetSkin);
-  $('skReset').insertAdjacentHTML('beforebegin',`<button class="ic${moleTool?' on':''}" id="moleTool" aria-pressed="${moleTool}" title="Beauty marks (click to add, right-click to remove)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="14" cy="10" r="2.5" fill="currentColor"/></svg></button>`);
+  $('skReset').insertAdjacentHTML('beforebegin',`<button class="ic${state.moleTool?' on':''}" id="moleTool" aria-pressed="${state.moleTool}" title="Beauty marks (click to add, right-click to remove)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="14" cy="10" r="2.5" fill="currentColor"/></svg></button>`);
   $('moleTool').onclick=toggleMoles;
   buildColorPanel('cmouth',MOUTH_DEF,state.mouth,'mouthReset',()=>Object.assign(state.mouth,emptyMouth()));
 }
@@ -181,3 +140,54 @@ function buildColorPanel(id,defs,values,resetId,reset){
 }
 document.querySelectorAll('[data-ctab]').forEach(b=>b.onclick=()=>setCTab(b.dataset.ctab));
 $('skinShow').onclick=toggleSkinShow;
+/* Mouth texture cropped to the lips. R = lip coverage, G = teeth, B = local highlights. */
+function buildMouth(){
+  state.mouthBox=null;
+  if(!state.face || !gl || state.colorErr) return;
+  const distance=(i,j)=>Math.hypot(state.face[i][0]-state.face[j][0],state.face[i][1]-state.face[j][1]);
+  const iod=distance(473,468), feather=Math.max(0.6,iod*0.009), pad=Math.ceil(4*feather);
+  const xs=LIPS.map(i=>state.face[i][0]), ys=LIPS.map(i=>state.face[i][1]);
+  const x=Math.max(0,Math.floor(Math.min(...xs))-pad), y=Math.max(0,Math.floor(Math.min(...ys))-pad);
+  const w=Math.min(state.W,Math.ceil(Math.max(...xs))+pad)-x, h=Math.min(state.H,Math.ceil(Math.max(...ys))+pad)-y;
+  if(w<=0 || h<=0) return;
+  const canvas=()=>{
+    const c=document.createElement('canvas'); c.width=w; c.height=h;
+    return c.getContext('2d',{willReadFrequently:true});
+  };
+  const g=canvas(), mean=canvas();
+  g.drawImage(state.img,-x,-y);
+  const out=g.getImageData(0,0,w,h), pixels=out.data;
+  const path=ring=>{
+    const p=new Path2D();
+    for(const i of ring) p.lineTo(state.face[i][0]-x,state.face[i][1]-y);
+    p.closePath(); return p;
+  };
+  const inner=path(INNER_LIPS), lips=path(LIPS);
+  lips.addPath(inner);
+  g.fillStyle='black'; g.fillRect(0,0,w,h);
+  g.filter=`blur(${feather}px)`;
+  g.fillStyle='red'; g.fill(lips,'evenodd');
+  if(distance(13,14)>Math.max(1,0.018*iod)){
+    g.globalCompositeOperation='lighter'; g.fillStyle='lime'; g.fill(inner);
+  }
+  const mask=g.getImageData(0,0,w,h), m=mask.data;
+  const light=new Float32Array(w*h);
+  const ramp=(v,lo,hi)=>Math.max(0,Math.min(1,(v-lo)/(hi-lo)));
+  for(let i=0;i<pixels.length;i+=4){
+    const [l,a,b]=lab(pixels[i],pixels[i+1],pixels[i+2]);
+    light[i/4]=l;
+    pixels[i]=m[i];
+    pixels[i+1]=m[i+1]*ramp(l,0.55,0.77)*(1-ramp(Math.hypot(a,b),0.045,0.115));
+    m[i]=m[i+1]=m[i+2]=255*l; m[i+3]=pixels[i];
+  }
+  // Blur with lip coverage as alpha so skin and the dark mouth do not create false highlights.
+  g.putImageData(mask,0,0);
+  mean.filter=`blur(${Math.max(1,0.035*iod)}px)`; mean.drawImage(g.canvas,0,0);
+  const local=mean.getImageData(0,0,w,h).data;
+  for(let i=0;i<pixels.length;i+=4){
+    pixels[i+2]=pixels[i]*ramp(light[i/4]-local[i]/255,0.015,0.18);
+    pixels[i+3]=255;
+  }
+  upload(5,state.texMouth,out);
+  state.mouthBox=[x/state.W,y/state.H,w/state.W,h/state.H]; state.colorDirty=true;
+}

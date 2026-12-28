@@ -21,7 +21,7 @@ async function editedBlob({format,quality,max,compare}){
   const generation=contextGeneration, prev=state.warpOn;
   state.warpOn=true; state.colorDirty=true;
   try{
-    if(!renderColor(true)) throw new Error(colorErr||contextError);
+    if(!renderColor(true)) throw new Error(state.colorErr||contextError);
     const columns=compare?2:1, scale=Math.min(1,max?max/Math.max(columns*state.W,state.H):1);
     let canvas=glC;
     if(format!=='png' || compare || scale<1){
@@ -73,3 +73,4 @@ $('exportMax').onchange=e=>setExport({max:Math.max(0,Math.round(+e.target.value)
 $('exportCompare').onchange=e=>setExport({compare:e.target.checked});
 $('exportCancel').onclick=()=>exportDialog.close();
 $('exportSave').onclick=()=>{ exportDialog.close(); saveColor(); };
+$('saveC').onclick=saveColor;

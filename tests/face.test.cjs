@@ -98,7 +98,7 @@ test('projects keep their irises and store the option only when needed', async t
       off: await reopen({roundIris:false}),
       old: await reopen({eyeWidthR:50}, true),
     };
-    state.view = 'face'; fTab = 'eyes'; buildFacePanel();
+    state.view = 'face'; state.fTab = 'eyes'; buildFacePanel();
     const pressed = () => $('fRound').getAttribute('aria-pressed');
     out.button = [pressed()];
     $('fRound').click(); out.button.push(pressed(), state.fv.roundIris);
@@ -196,12 +196,12 @@ test('the two sides of the face, nose and mouth move separately', async t => {
     set({nostrilL:80, nostrilR:100}); if (near() !== alone) wrong.push('damping');
 
     // Panel: Left is the left of the photo.
-    setView('face'); fTab = 'shape'; resetFace(); buildFacePanel();
+    setView('face'); state.fTab = 'shape'; resetFace(); buildFacePanel();
     const slide = (k, v) => { const e = document.querySelector(`[data-k="${k}"]`); e.value = v; e.dispatchEvent(new Event('input')); };
     document.querySelector('[data-side="left"]').click();
     slide('jaw', 40); slide('chinY', 10);
     const panel = [state.fv.jawR, state.fv.jawL, state.fv.chinY, !!$('fRound')];
-    fTab = 'mouth'; buildFacePanel(); document.querySelector('[data-side="both"]').click(); slide('smile', 25);
+    state.fTab = 'mouth'; buildFacePanel(); document.querySelector('[data-side="both"]').click(); slide('smile', 25);
     panel.push(state.fv.smileL, state.fv.smileR);
     doUndo(); panel.push(state.fv.smileL, state.fv.smileR); doRedo(); panel.push(state.fv.smileL);
 

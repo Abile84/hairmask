@@ -31,7 +31,7 @@ function applyLook(look){
   if(state.stroke || state.irisDrag) endStroke();
   if(JSON.stringify(look.state)===JSON.stringify(lookState())) return;
   const before=editState();
-  applyState({...structuredClone(look.state),face:faceIndex});
+  applyState({...structuredClone(look.state),face:state.faceIndex});
   recordEdit(before); draw();
 }
 function toggleLooks(){
@@ -64,8 +64,8 @@ function buildLooks(){
 }
 function syncLooks(){   // mark the look in use
   if(!looksOpen) return;
-  $('lookAdd').disabled=!state.img || state.busy || !!colorErr || state.looks.length>=MAX_LOOKS;
-  const key=revision+'|'+state.looks.length;
+  $('lookAdd').disabled=!state.img || state.busy || !!state.colorErr || state.looks.length>=MAX_LOOKS;
+  const key=state.revision+'|'+state.looks.length;
   if(key===looksSeen) return;
   looksSeen=key;
   const now=state.img?JSON.stringify(lookState()):'';

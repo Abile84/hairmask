@@ -21,7 +21,7 @@ for (const name of ['brush', 'makeup', 'hair']) {
 test('double click restores slider defaults',async t=>{
   const {page,errors}=await editor(t);
   assert.deepEqual(await page.evaluate(()=>{
-    fTab='iris'; buildFacePanel();
+    state.fTab='iris'; buildFacePanel();
     return ['makeupTotal','transition','feather','sat','hue','hue2','amt2','ihue'].map(id=>{
       const el=$(id);
       el.value=12; el.oninput(); el.ondblclick();

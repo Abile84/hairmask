@@ -5,7 +5,7 @@ let batchRunning=false, batchStop=null;
 
 // Called in the hidden page.
 async function batchReady(){ while(state.starting) await new Promise(r=>setTimeout(r,50)); }
-function batchAbort(){ photoRequests.abort(); }
+function batchAbort(){ state.photoRequests.abort(); }
 async function batchPhoto(f,text){
   const settings=JSON.parse(text), before=state.img;
   selectPrecision(settings.precise);
@@ -13,7 +13,7 @@ async function batchPhoto(f,text){
   if(state.img===before) throw new Error($('err').textContent||'Cannot read the photo.');
   await photoReady;
   if(!state.layers.hair) throw new Error($('err').textContent||'Processing failed. Check the HairMask console.');
-  if(colorErr) throw new Error(colorErr);
+  if(state.colorErr) throw new Error(state.colorErr);
   restoreHair(settings.hair); Object.assign(state.sk,settings.skin);
   state.fv=settings.fv; state.mouth=settings.mouth; state.makeup=makeupSettings(settings.makeup);
   const note=(settings.usesFace && state.faceErr) || (settings.usesSkin && state.skinErr) || '';

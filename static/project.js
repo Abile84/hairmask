@@ -3,34 +3,6 @@
    (original photo bytes, edited mask as grayscale PNG). The face points are stored too, so the
    liquify and the iris ellipses come back exactly even if the face model changes. */
 const PMAGIC='HMPROJ1\n';
-// Projects without roundIris keep the oval irises they were saved with.
-const stretchedEyes=v=>['eyeOpenL','eyeOpenR','eyeWidthL','eyeWidthR'].some(k=>v[k]);
-// Version 0.1.1 rejects roundIris and separate sides: store them only when they matter.
-function faceValues(){
-  const {roundIris,...values}=state.fv;
-  for(const k of PAIRED) if(values[k+'L']===values[k+'R']){
-    values[k]=values[k+'L']; delete values[k+'L']; delete values[k+'R'];
-  }
-  if(roundIris!==!stretchedEyes(values)) values.roundIris=roundIris;
-  return values;
-}
-function readFaceValues(values={}){
-  const fv=faceDefaults();
-  // Older projects with existing warps must reopen with the original falloff.
-  if(values.protect===undefined && Object.keys(values).some(k=>k!=='irisHue' && k!=='irisAmt' && values[k])) fv.protect=false;
-  fv.roundIris=!stretchedEyes(values);
-  Object.assign(fv,values);
-  for(const k of PAIRED) if(k in fv){ fv[k+'L']=fv[k+'R']=fv[k]; delete fv[k]; }
-  return fv;
-}
-function applySettings(m={precise:state.precise,hair:{},face:{}}){
-  selectPrecision(m.precise===2 && !$('ultra').classList.contains('hide')?2:m.precise?1:0);
-  restoreHair(m.hair);
-  resetSkin(); Object.assign(state.sk,m.skin);
-  state.mouth={...emptyMouth(),...m.mouth}; buildColorPanels();
-  state.fv=readFaceValues(m.face.values);
-  buildFacePanel();
-}
 function pngBlob(c){
   return new Promise((resolve,reject)=>c.toBlob(blob=>{
     if(blob) resolve(blob); else reject(new Error('Could not save the mask.'));
@@ -111,40 +83,6 @@ async function projectParts(reuse=false){
 async function projectBlob(){
   const {head,image,tail}=await projectParts();
   return new Blob([...head,image,...tail],{type:'application/octet-stream'});
-}
-async function projectTarget(name,as){
-  if(state.projHandle && !as){
-    // The browser asks once before changing a file that was only opened.
-    const h=state.projHandle, permission=await h.requestPermission?.({mode:'readwrite'});
-    if(permission && permission!=='granted') throw new Error('Permission to change the project file denied. Use Save project as.');
-    return h;
-  }
-  if(!window.showSaveFilePicker) return null;
-  try{ return await showSaveFilePicker({suggestedName:name,types:[{description:'HairMask',accept:{'application/x-hairmask':['.hairmask']}}]}); }
-  catch(e){ if(e.name==='AbortError') throw e; return null; }
-}
-async function saveProject(as=false){
-  if(!state.layers.hair || state.busy) return;
-  if(state.stroke || state.irisDrag) endStroke();
-  const photo=state.img, savedRevision=revision, name=state.projHandle?.name||state.baseName+'.hairmask';
-  setErr(''); setBusy(true);
-  try{
-    const [h,blob]=await Promise.all([projectTarget(name,as),projectBlob()]);
-    if(h){
-      const w=await h.createWritable();
-      try{ await w.write(blob); }
-      catch(e){ await w.abort?.().catch(()=>{}); throw e; }   // leaves the previous project intact
-      await w.close();
-      if(state.img===photo) state.projHandle=h;
-    }else{
-      const url=URL.createObjectURL(blob), l=document.createElement('a');
-      l.href=url; l.download=name; l.click(); setTimeout(()=>URL.revokeObjectURL(url),5000);
-    }
-    if(state.img===photo && savedRevision===revision){ state.dirty=state.edited=false; dropDraft(); }
-  }catch(e){
-    if(e.name==='NotFoundError') setErr('The project file was moved or deleted. Use Save project as.');
-    else if(e.name!=='AbortError') setErr(e.message||'Error');
-  }finally{ if(state.img===photo) setBusy(false); }
 }
 // Checks shared by projects and presets. They throw before anything in the editor changes.
 const valid={
@@ -261,41 +199,4 @@ function validateProject(m,file,start){
   check(parts.image && parts.mask && start===file.size);
   check(!!parts.field===(m.field!=null) && !!parts.irisFix===(m.irisFix!=null));
   return parts;
-}
-async function openProject(f){
-  const ticket=++state.opening;
-  setErr('');
-  try{
-    const head=await f.slice(0,12).arrayBuffer();
-    if(head.byteLength<12 || new TextDecoder().decode(head.slice(0,8))!==PMAGIC) throw new Error('Invalid project file.');
-    const n=new DataView(head).getUint32(8,true);
-    if(n>f.size-12) throw new Error('Incomplete project file.');
-    const meta=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await f.slice(12,12+n).arrayBuffer()));
-    const part=validateProject(meta,f,12+n);
-    const proj={meta,handle:fileHandles.get(f)};
-    if(part.field){
-      const {x0,y0,x1,y1}=meta.field||{};
-      if(![x0,y0,x1,y1].every(Number.isInteger) || x0<0 || y0<0 || x1<=x0 || y1<=y0 ||
-         x1>Math.ceil(meta.w/2) || y1>Math.ceil(meta.h/2) || part.field.size!==8*(x1-x0)*(y1-y0))
-        throw new Error('Invalid liquify field.');
-      const data=new Float32Array(await part.field.arrayBuffer());
-      if(!data.every(Number.isFinite)) throw new Error('Invalid liquify offsets.');
-      proj.field={x0,y0,x1,y1,data};
-    }
-    for(const key of ['mask','skinMask','lights','irisFix']){
-      if(!part[key] && key!=='mask') continue;
-      const bm=await createImageBitmap(part[key]);
-      if(key==='irisFix'){
-        const {x,y}=meta.irisFix||{};
-        if(!meta.face?.points || !Number.isInteger(x) || !Number.isInteger(y) || x<0 || y<0 ||
-           x+bm.width>meta.w || y+bm.height>meta.h) throw new Error('Invalid iris adjustments.');
-      }else if(bm.width!==meta.w || bm.height!==meta.h) throw new Error('Invalid mask dimensions.');
-      proj[key]=bm;
-    }
-    if(ticket!==state.opening) return;
-    // Read the photo now: saving over the project makes the file it was opened from unreadable.
-    const photo=await part.image.arrayBuffer();
-    if(ticket!==state.opening) return;
-    await openFile(new File([photo],meta.name,{type:meta.type}),proj,ticket);
-  }catch(e){ if(ticket===state.opening) setErr(e.message||'Invalid project file.'); }
 }

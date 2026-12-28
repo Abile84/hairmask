@@ -1,157 +1,23 @@
-// Channel order is shared by the mask atlas and the colour pass.
-// The lip mask already exists in the mouth texture.
-const MAKEUP_ZONES=[
-  ['base','Foundation','#c89877'], ['cheeks','Cheeks','#c65768'],
-  ['high','Cheekbones','#efbf9e'], ['temples','Temples','#a96c50'],
-  ['jaw','Jawline','#89553e'], ['nose','Nose','#b98268'],
-  ['lids','Eyelids','#855a74'], ['brows','Brows','#523931'],
-  ['lips','Lipstick','#aa394e'],
-  ['blush','Blush','#cf6771'], ['bronzer','Bronzer','#ac6238'],
-  ['highlight','Highlighter','#ffe3bd'],
-  ['contourCheeks','Cheek contour','#80574a'],
-  ['contourJaw','Jaw contour','#795549'],
-  ['contourNose','Nose contour','#936958'],
-  ['eyeshadow','Eyeshadow','#783e68'], ['eyeLight','Inner highlight','#ffe5c7'],
-  ['eyeliner','Eyeliner','#20191e'], ['pencil','Eye pencil','#493336'],
-  ['freckles','Freckles','#85482e'], ['mascara','Mascara','#21191b']
-];
-const CONTOURS=['contourCheeks','contourJaw','contourNose'];
-const LINERS=['eyeliner','pencil'];
-const EYE_PRODUCTS=['eyeshadow','eyeLight',...LINERS,'mascara'];
-const LINE_CONTROLS={x:'Length',y:'Spacing',size:'Thickness'};
-
-const SHAPE_CONTROLS={x:'Horizontal',y:'Vertical',size:'Spread',soft:'Feather'};
-const LIP_CONTROLS={coverage:'Coverage',edge:'Edge',finish:'Finish'};
-const BROW_CONTROLS={fill:'Fill',definition:'Definition',thickness:'Thickness',soft:'Feather',gradient:'Gradient'};
-const BASE_CONTROLS={coverage:'Coverage',evenness:'Evenness',finish:'Finish'};
-const FRECKLE_CONTROLS={density:'Density',radius:'Size',spread:'Spread',balance:'Nose / Cheeks',soft:'Feather'};
-const MASCARA_CONTROLS={length:'Length',density:'Density',thickness:'Thickness',curl:'Curl',lower:'Lower lashes'};
-const SPECIAL_CONTROLS={mascara:MASCARA_CONTROLS,freckles:FRECKLE_CONTROLS,base:BASE_CONTROLS,brows:BROW_CONTROLS,lips:LIP_CONTROLS};
-const PRODUCTS=MAKEUP_ZONES.slice(9).map(([key])=>key).filter(key=>!SPECIAL_CONTROLS[key]);
-const ZONE_CONTROLS={...MASCARA_CONTROLS,...BROW_CONTROLS,...FRECKLE_CONTROLS,...SHAPE_CONTROLS,...BASE_CONTROLS,...LIP_CONTROLS};
-const controlMin=field=>['lower','coverage','evenness','fill','definition','gradient'].includes(field)?0:-100;
-
-// On a turned head the far jaw projects inside the visible cheek.
-// Enclose the projected mesh, then intersect with the actual skin and hair masks.
-function visibleOutline(points){
-  const ids=points.slice(0,468).map((_,i)=>i).sort((a,b)=>
-    points[a][0]-points[b][0] || points[a][1]-points[b][1]);
-  function half(order){
-    const hull=[];
-    for(const i of order){
-      const [x,y]=points[i];
-      while(hull.length>1){
-        const [ax,ay]=points[hull.at(-2)], [bx,by]=points[hull.at(-1)];
-        if((bx-ax)*(y-ay)>(by-ay)*(x-ax)) break;
-        hull.pop();
-      }
-      hull.push(i);
-    }
-    hull.pop(); return hull;
-  }
-  return half(ids).concat(half(ids.reverse()));
-}
-
-function makeupSettings(source){
-  const percent=(n,fallback)=>Number.isFinite(n)?Math.min(100,Math.max(0,n)):fallback;
-  const result={total:percent(source?.total,100)};
-  for(const [key,,fallback] of MAKEUP_ZONES){
-    const zone=source?.[key], hex=zone?.hex;
-    result[key]={hex:typeof hex==='string' && /^#[a-f0-9]{6}$/i.test(hex)?hex:fallback,
-      amount:percent(zone?.amount,0)};
-    const controls=SPECIAL_CONTROLS[key] || (PRODUCTS.includes(key)?SHAPE_CONTROLS:{});
-    for(const field in controls){
-      const n=zone?.[field];
-      result[key][field]=Number.isFinite(n)?Math.max(controlMin(field),Math.min(100,n)):0;
-    }
-  }
-  const f=source?.freckles;
-  result.freckles.seed=Number.isInteger(f?.seed)?f.seed>>>0:1;
-  result.freckles.points=Array.isArray(f?.points)?f.points.filter(pt=>Array.isArray(pt) &&
-    pt.length===2 && pt.every(v=>Number.isFinite(v) && v>=0 && v<=1)).map(pt=>[...pt]):[];
-  result.freckles.hidden=Array.isArray(f?.hidden)?f.hidden.filter(i=>Number.isInteger(i) && i>=0 && i<360):[];
-  return result;
-}
-let makeupZone='cheeks';
-state.makeup=makeupSettings();
-function inMakeup(){ return state.view==='color' && cTab==='makeup'; }
-
-// A preset contains only transferable makeup. Manual dots are in photo
-// coordinates, while hidden IDs refer to the seeded, face-relative pattern.
-function portableMakeup(source){
-  const settings=makeupSettings(source);
-  delete settings.freckles.points;
-  return settings;
-}
-
-function readMakeupPreset(text){
-  const invalid=new Error('Invalid makeup preset.');
-  let data;
-  try{ data=JSON.parse(text); }catch{ throw invalid; }
-  if(data?.format!=='HairMask.Makeup') throw invalid;
-  if(data.version!==1) throw new Error('Unsupported preset version.');
-  const raw=data.makeup;
-  if(!raw || !Number.isFinite(raw.total) || raw.total<0 || raw.total>100) throw invalid;
-  const settings=portableMakeup(raw);
-  // Reject missing or out-of-range values before changing the current look.
-  for(const [key] of MAKEUP_ZONES){
-    const zone=raw[key];
-    if(!zone || Array.isArray(zone) || Object.keys(zone).length!==Object.keys(settings[key]).length) throw invalid;
-    for(const [field,value] of Object.entries(settings[key])){
-      if(Array.isArray(value)){
-        if(!Array.isArray(zone[field]) || value.length!==zone[field].length) throw invalid;
-      }else if(zone[field]!==value) throw invalid;
-    }
-  }
-  return settings;
-}
-
-function saveMakeupPreset(){
-  return savePreset('.hmlook','HairMask makeup preset',{format:'HairMask.Makeup',version:1,makeup:portableMakeup(state.makeup)});
-}
-
-async function openMakeupPreset(f){
-  const target=state.img;
-  if(!target){ setErr('Open a photo first.'); return; }
-  let settings;
-  try{
-    if(f.size>65536) throw new Error('Makeup preset is too large.');
-    settings=readMakeupPreset(await f.text());
-  }catch(e){
-    if(state.img===target) setErr(e.message||'Could not read the preset.');
-    return;
-  }
-  if(state.img!==target) return;
-  if(state.stroke || state.irisDrag) endStroke();
-  const before=editState();
-  settings.freckles.points=state.makeup.freckles.points;
-  state.makeup=settings;
-  state.makeupShow=state.makeupBypass=false;
-  $('paintFreckles').setAttribute('aria-pressed',false);
-  recordEdit(before);
-  if(!inMakeup()){ setView('color'); setCTab('makeup'); }
-  syncMakeup(); setErr(colorErr||state.faceErr||state.skinErr||'');
-}
-
+/* ---------- makeup: controls, masks and shader ---------- */
 function syncMakeup(){
-  const zone=state.makeup[makeupZone];
-  $('makeupZone').value=makeupZone;
+  const zone=state.makeup[state.makeupZone];
+  $('makeupZone').value=state.makeupZone;
   $('makeupPick').value=zone.hex;
   for(const id of ['scatterFreckles','paintFreckles'])
-    $(id).classList.toggle('hide',makeupZone!=='freckles');
-  if(makeupZone!=='freckles') $('paintFreckles').setAttribute('aria-pressed',false);
+    $(id).classList.toggle('hide',state.makeupZone!=='freckles');
+  if(state.makeupZone!=='freckles') $('paintFreckles').setAttribute('aria-pressed',false);
   setCursor();
-  $('matchSkin').classList.toggle('hide',makeupZone!=='base');
-  $('shape_finish').parentElement.title=makeupZone==='base'
+  $('matchSkin').classList.toggle('hide',state.makeupZone!=='base');
+  $('shape_finish').parentElement.title=state.makeupZone==='base'
     ? 'Matte / Dewy · Double-click to reset'
     : 'Matte / Glossy · Double-click to reset';
-  $('browPalette').classList.toggle('hide',makeupZone!=='brows');
+  $('browPalette').classList.toggle('hide',state.makeupZone!=='brows');
   for(const button of $('browPalette').children)
     button.setAttribute('aria-pressed',zone.hex.toLowerCase()===button.value);
   $('makeupHex').value=zone.hex.toUpperCase();
   for(const field in ZONE_CONTROLS){
     const el=$('shape_'+field);
-    el.parentElement.firstChild.textContent=(LINERS.includes(makeupZone) && LINE_CONTROLS[field]) || ZONE_CONTROLS[field];
+    el.parentElement.firstChild.textContent=(LINERS.includes(state.makeupZone) && LINE_CONTROLS[field]) || ZONE_CONTROLS[field];
     el.parentElement.classList.toggle('hide',!(field in zone));
     el.value=zone[field]??0;
     el.nextElementSibling.textContent=el.value+'%';
@@ -166,12 +32,6 @@ function syncMakeup(){
 }
 function initMakeupControls(){
   const select=$('makeupZone');
-  $('presetOpen').onclick=()=>{ $('presetOpen').blur(); $('presetFile').click(); };
-  $('presetFile').onchange=()=>{
-    const f=$('presetFile').files[0]; $('presetFile').value='';
-    if(f) return openMakeupPreset(f);
-  };
-  $('presetSave').onclick=()=>{ $('presetSave').blur(); return saveMakeupPreset(); };
   const contourGroup=document.createElement('optgroup');
   contourGroup.label='Contouring';
   const eyes=document.createElement('optgroup');
@@ -201,7 +61,7 @@ function initMakeupControls(){
     el.id='shape_'+field; el.min=controlMin(field);
     if(field==='edge') row.title='Soft / Defined · Double-click to reset';
     $('makeupTotal').parentElement.before(row);
-    bindSlider(el,n=>{ state.makeup[makeupZone][field]=n; state.makeupBypass=false; syncMakeup(); });
+    bindSlider(el,n=>{ state.makeup[state.makeupZone][field]=n; state.makeupBypass=false; syncMakeup(); });
   }
   $('paintFreckles').onclick=()=>{
     $('paintFreckles').setAttribute('aria-pressed',!editingFreckles());
@@ -222,7 +82,7 @@ function initMakeupControls(){
     state.makeup.base.hex=hex; state.makeupBypass=false;
     recordEdit(before); syncMakeup();
   };
-  select.onchange=()=>{ makeupZone=select.value; select.blur(); syncMakeup(); };
+  select.onchange=()=>{ state.makeupZone=select.value; select.blur(); syncMakeup(); };
   $('makeupShow').onclick=()=>{ state.makeupShow=!state.makeupShow; state.makeupBypass=false; syncMakeup(); };
   $('makeupBypass').onclick=()=>{ state.makeupBypass=!state.makeupBypass; state.makeupShow=false; syncMakeup(); };
   $('makeupReset').onclick=()=>{
@@ -231,10 +91,10 @@ function initMakeupControls(){
     recordEdit(before); syncMakeup();
   };
   bindSwatch($('makeupPick'),$('makeupHex'),hex=>{
-    state.makeup[makeupZone].hex=hex.toLowerCase();
+    state.makeup[state.makeupZone].hex=hex.toLowerCase();
     state.makeupBypass=false; syncMakeup(); touch();
-  },()=>state.makeup[makeupZone].hex);
-  bindSlider($('makeupAmount'),n=>{ state.makeup[makeupZone].amount=n; state.makeupBypass=false; syncMakeup(); });
+  },()=>state.makeup[state.makeupZone].hex);
+  bindSlider($('makeupAmount'),n=>{ state.makeup[state.makeupZone].amount=n; state.makeupBypass=false; syncMakeup(); });
   bindSlider($('makeupTotal'),n=>{ state.makeup.total=n; state.makeupBypass=false; syncMakeup(); },makeupSettings().total);
   syncMakeup();
 }
@@ -308,10 +168,6 @@ function buildMakeupAtlas(){
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,2*w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);
   state.detailTiles={x,y,width,height,canvas,g};
   state.makeupBox=[x/state.W,y/state.H,width/state.W,height/state.H];
-}
-
-function editingFreckles(){
-  return inMakeup() && makeupZone==='freckles' && $('paintFreckles').getAttribute('aria-pressed')==='true';
 }
 
 // Generate in photo space. Each candidate always consumes the same random
@@ -554,7 +410,7 @@ function bindLiners(){
 }
 
 function bindMakeup(exporting){
-  const preview=!exporting && inMakeup() && faceIndex===state.shownFace;
+  const preview=!exporting && inMakeup() && state.faceIndex===state.shownFace;
   const show=preview && state.makeupShow;
   const total=preview && state.makeupBypass ? 0 : state.makeup.total/100;
   const active=state.face && (show || (total && MAKEUP_ZONES.some(([key])=>state.makeup[key].amount)));
@@ -566,13 +422,13 @@ function bindMakeup(exporting){
   }
   gl.uniform4fv(pColor.uMakeupBox,active && state.makeupBox?state.makeupBox:[0,0,0,0]);
   if(!active || !state.makeupBox) return;
-  if((show && makeupZone==='freckles') || total*state.makeup.freckles.amount) updateFreckles();
-  if((show && makeupZone==='mascara') || total*state.makeup.mascara.amount) updateMascara();
+  if((show && state.makeupZone==='freckles') || total*state.makeup.freckles.amount) updateFreckles();
+  if((show && state.makeupZone==='mascara') || total*state.makeup.mascara.amount) updateMascara();
   bindProductShapes();
   const base=state.makeup.base;
   gl.uniform3f(pColor.uFoundation,base.coverage/100,base.evenness/100,base.finish/100);
   const brow=state.makeup.brows;
-  if((show && makeupZone==='brows') || total*brow.amount){
+  if((show && state.makeupZone==='brows') || total*brow.amount){
     // Project from the inner end to the tail independently on each side.
     const axes=BROWS.flatMap(ids=>{
       const mid=i=>[0,1].map(k=>(state.face[ids[i]][k]+state.face[ids[9-i]][k])/2);
@@ -585,7 +441,7 @@ function bindMakeup(exporting){
   }
   const {coverage,edge,finish}=state.makeup.lips;
   gl.uniform3f(pColor.uLipStyle,coverage/100,edge/100,finish/100);
-  if(LINERS.some(key=>(show && makeupZone===key) || total*state.makeup[key].amount)) bindLiners();
+  if(LINERS.some(key=>(show && state.makeupZone===key) || total*state.makeup[key].amount)) bindLiners();
   const pigments=[];
   for(const [key] of MAKEUP_ZONES){
     const {hex,amount}=state.makeup[key];
@@ -593,7 +449,7 @@ function bindMakeup(exporting){
     pigments.push(...lab(...rgb),total*amount/100);
   }
   gl.uniform4fv(pColor['uPigments[0]'],pigments);
-  gl.uniform1i(pColor.uPreviewZone,show?MAKEUP_ZONES.findIndex(([key])=>key===makeupZone):-1);
+  gl.uniform1i(pColor.uPreviewZone,show?MAKEUP_ZONES.findIndex(([key])=>key===state.makeupZone):-1);
 }
 
 const MAKEUP_SHADER=`

@@ -20,7 +20,7 @@ async function openHair(t) {
     function photo_() { return window.photo; }
     cv.setPointerCapture = () => {};
     window.render = () => {
-      state.colorDirty = true; if (!renderColor()) throw Error(colorErr);
+      state.colorDirty = true; if (!renderColor()) throw Error(state.colorErr);
       const d = new Uint8Array(4*state.W*state.H); gl.readPixels(0, 0, state.W, state.H, gl.RGBA, gl.UNSIGNED_BYTE, d);
       return (x, y) => [...d.subarray(4*((state.H-1-y)*state.W+x), 4*((state.H-1-y)*state.W+x)+3)];
     };
@@ -77,6 +77,22 @@ test('painted highlights colour only the hair under the strokes', async t => {
   assert.deepEqual(r, {legacy: [false, 'image,mask'], layer: true, empty: true, lighter: Array(4).fill(true), elsewhere: true,
     maskKept: true, modes: Array(4).fill(true), undo: true, redo: true, fresh: [false, false], error: '', reopen: true, alone: r.alone, brush: true, glError: 0});
   assert.ok(r.alone >= 3, String(r.alone));
+  assert.deepEqual(errors, []);
+});
+
+test('highlights do not change smoothed skin', async t => {
+  const {page, errors} = await openHair(t);
+  const r = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = state.W; c.height = state.H;
+    c.getContext('2d').fillRect(0, 0, state.W, state.H);
+    makeLayer('skin', c); maskChanged('skin'); state.sk.smooth = 100;
+    const spots = [[4, 90], [39, 90], [81, 100], [121, 80]], at = f => spots.flatMap(p => f(...p));
+    render();
+    state.bandsDirty = true; const before = at(render());
+    ensureLights();
+    return far(before, at(render()));
+  });
+  assert.equal(r, 0);
   assert.deepEqual(errors, []);
 });
 
