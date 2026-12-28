@@ -31,21 +31,21 @@ async function openGroup(t) {
       return points;
     };
     await openFile(new File([blob], 'group.png', {type:'image/png'}));
-    while (busy || !layers.hair || !faceErr) await new Promise(r => setTimeout(r, 10));
+    while (state.busy || !state.layers.hair || !state.faceErr) await new Promise(r => setTimeout(r, 10));
     useFaces([{points: person(235, 1.2)}, {points: person(75, 1)}]);
     cv.setPointerCapture = () => {};
     window.render = () => {
-      warpOn = true; colorDirty = true; renderColor(true);
-      const d = new Uint8Array(4*W*H); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, d); return d;
+      state.warpOn = true; state.colorDirty = true; renderColor(true);
+      const d = new Uint8Array(4*state.W*state.H); gl.readPixels(0, 0, state.W, state.H, gl.RGBA, gl.UNSIGNED_BYTE, d); return d;
     };
     // Changed pixels in the left and in the right half.
     window.changed = (a, b) => {
       const n = [0, 0];
-      for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i+1] !== b[i+1] || a[i+2] !== b[i+2]) n[+((i/4)%W >= 160)]++;
+      for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i+1] !== b[i+1] || a[i+2] !== b[i+2]) n[+((i/4)%state.W >= 160)]++;
       return n;
     };
     window.edit = run => { const b = editState(); run(); recordEdit(b); };
-    window.at = (x, y) => ({clientX: ox + s*x, clientY: oy + s*y, pointerId: 1, button: 0, bubbles: true});
+    window.at = (x, y) => ({clientX: state.ox + state.s*x, clientY: state.oy + state.s*y, pointerId: 1, button: 0, bubbles: true});
   });
   return e;
 }
@@ -55,28 +55,28 @@ test('each face keeps its own shape, irises, lips and makeup', async t => {
   const r = await page.evaluate(() => {
     const out = {}, plain = render();
     out.first = [faceIndex, faces.length];
-    edit(() => { fv.eyeSizeL = fv.eyeSizeR = 80; });
+    edit(() => { state.fv.eyeSizeL = state.fv.eyeSizeR = 80; });
     const large = render(); out.warpLarge = changed(plain, large);
     switchFace(1);
-    out.fresh = [fv.eyeSizeL, mouth.amount];
-    edit(() => { fv.jawL = fv.jawR = 90; });
+    out.fresh = [state.fv.eyeSizeL, state.mouth.amount];
+    edit(() => { state.fv.jawL = state.fv.jawR = 90; });
     const both = render(); out.warpSmall = changed(large, both);
-    edit(() => { mouth.amount = 100; mouth.hue = 120; });
+    edit(() => { state.mouth.amount = 100; state.mouth.hue = 120; });
     const lips = render(); out.lips = changed(both, lips);
-    edit(() => { fv.irisAmt = 100; fv.irisHue = 120; });
+    edit(() => { state.fv.irisAmt = 100; state.fv.irisHue = 120; });
     const iris = render(); out.iris = changed(lips, iris);
     // The result does not depend on which face is selected.
     switchFace(0); out.selection = changed(iris, render());
-    edit(() => { mouth.amount = 100; mouth.hue = 240; });
+    edit(() => { state.mouth.amount = 100; state.mouth.hue = 240; });
     out.otherLips = changed(iris, render());
-    edit(() => { makeup.brows.amount = 90; });
+    edit(() => { state.makeup.brows.amount = 90; });
     out.glError = gl.getError();
     // Undo goes back through both faces and shows the one it changes.
     const seen = [];
-    while (undo.length) { doUndo(); seen.push(faceIndex); }
+    while (state.undo.length) { doUndo(); seen.push(faceIndex); }
     out.undo = seen; out.back = changed(plain, render());
-    while (redo.length) doRedo();
-    switchFace(1); out.redo = [fv.jawL, mouth.hue, fv.eyeSizeL]; switchFace(0); out.redo.push(fv.eyeSizeL, mouth.hue, makeup.brows.amount);
+    while (state.redo.length) doRedo();
+    switchFace(1); out.redo = [state.fv.jawL, state.mouth.hue, state.fv.eyeSizeL]; switchFace(0); out.redo.push(state.fv.eyeSizeL, state.mouth.hue, state.makeup.brows.amount);
     return out;
   });
   assert.deepEqual(r.first, [0, 2]);
@@ -100,22 +100,22 @@ test('a click on the photo selects another face', async t => {
     setView('face'); fit(); render();
     const move = (x, y) => cv.dispatchEvent(new PointerEvent('pointermove', at(x, y)));
     const press = (x, y) => { cv.dispatchEvent(new PointerEvent('pointerdown', at(x, y))); cv.dispatchEvent(new PointerEvent('pointerup', at(x, y))); };
-    move(75, 60); out.push(hoverFace, cv.style.cursor);
-    move(155, 5); out.push(hoverFace, cv.style.cursor);
+    move(75, 60); out.push(state.hoverFace, cv.style.cursor);
+    move(155, 5); out.push(state.hoverFace, cv.style.cursor);
     press(155, 5); out.push(faceIndex);
     press(75, 60); out.push(faceIndex);
-    zoomAnim++; fit();
+    state.zoomAnim++; fit();
     // A brush keeps working over the faces.
-    selectFree('push'); move(235, 80); out.push(hoverFace);
+    selectFree('push'); move(235, 80); out.push(state.hoverFace);
     press(235, 80); out.push(faceIndex);
     // The handles map through the warps of both faces and back.
-    edit(() => { fv.faceSize = 60; }); switchFace(0); edit(() => { fv.faceSize = -60; fv.jawL = 80; });
-    warpOn = true;
+    edit(() => { state.fv.faceSize = 60; }); switchFace(0); edit(() => { state.fv.faceSize = -60; state.fv.jawL = 80; });
+    state.warpOn = true;
     const {fwd, inv} = warpFns(); let worst = 0;
     for (const p of [[75, 50], [150, 80], [240, 90], [200, 120]]) { const q = inv(fwd(p)); worst = Math.max(worst, Math.hypot(q[0]-p[0], q[1]-p[1])); }
     out.push(worst < .2);
     // Skin and hair brushes ignore the faces.
-    setView('over'); move(75, 60); out.push(hoverFace);
+    setView('over'); move(75, 60); out.push(state.hoverFace);
     return out;
   });
   assert.deepEqual(r, [1, 'pointer', -1, '', 0, 1, -1, 1, true, -1]);
@@ -125,14 +125,14 @@ test('a click on the photo selects another face', async t => {
 test('projects restore every face and older files keep their only one', async t => {
   const {page, errors} = await openGroup(t);
   const r = await page.evaluate(async () => {
-    edit(() => { fv.eyeSizeL = 30; });
+    edit(() => { state.fv.eyeSizeL = 30; });
     switchFace(1);
-    edit(() => { fv.jawL = 40; fv.eyeOpenL = 20; mouth.amount = 50; makeup.lips.amount = 70; irisGeom.R.rx += 3; paintIris(); });
-    const before = render(), rx = irisGeom.R.rx, saved = await projectBlob();
-    const settle = async () => { while (busy) await new Promise(r => setTimeout(r, 10)); };
+    edit(() => { state.fv.jawL = 40; state.fv.eyeOpenL = 20; state.mouth.amount = 50; state.makeup.lips.amount = 70; state.irisGeom.R.rx += 3; paintIris(); });
+    const before = render(), rx = state.irisGeom.R.rx, saved = await projectBlob();
+    const settle = async () => { while (state.busy) await new Promise(r => setTimeout(r, 10)); };
     await openProject(new File([saved], 'group.hairmask')); await settle();
-    const out = [$('err').textContent, faces.length, faceIndex, fv.eyeSizeL, fv.jawL];
-    switchFace(1); out.push(fv.jawL, fv.jawR, fv.eyeOpenL, mouth.amount, makeup.lips.amount, irisGeom.R.rx === rx);
+    const out = [$('err').textContent, faces.length, faceIndex, state.fv.eyeSizeL, state.fv.jawL];
+    switchFace(1); out.push(state.fv.jawL, state.fv.jawR, state.fv.eyeOpenL, state.mouth.amount, state.makeup.lips.amount, state.irisGeom.R.rx === rx);
     out.push(...changed(before, render()));
     const n = new DataView(await saved.slice(8, 12).arrayBuffer()).getUint32(0, true);
     const meta = JSON.parse(await saved.slice(12, 12+n).text());
@@ -144,10 +144,10 @@ test('projects restore every face and older files keep their only one', async t 
     const rejected = [];
     for (const change of [m => m.faces[0].values.jawL = 101, m => m.faces[0].points = null, m => m.faces[0].iris.R.rx = 'x',
       m => m.faces[0].mouth.hue = 360, m => m.faces = {}, m => m.faces = Array(10).fill(m.faces[0])]) {
-      const old = img; await openProject(project(change)); rejected.push(img === old && !!$('err').textContent);
+      const old = state.img; await openProject(project(change)); rejected.push(state.img === old && !!$('err').textContent);
     }
     await openProject(project(m => delete m.faces)); await settle();
-    out.push(rejected.every(Boolean), faces.length, fv.eyeSizeL);
+    out.push(rejected.every(Boolean), faces.length, state.fv.eyeSizeL);
     return out;
   });
   assert.deepEqual(r, ['', 2, 0, 30, 0, 40, 0, 20, 50, 70, true, 0, 0, true, 1, 30]);

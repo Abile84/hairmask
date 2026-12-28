@@ -3,12 +3,11 @@
    (original photo bytes, edited mask as grayscale PNG). The face points are stored too, so the
    liquify and the iris ellipses come back exactly even if the face model changes. */
 const PMAGIC='HMPROJ1\n';
-let projHandle=null;   // project file opened or last saved: Save project overwrites it
 // Projects without roundIris keep the oval irises they were saved with.
 const stretchedEyes=v=>['eyeOpenL','eyeOpenR','eyeWidthL','eyeWidthR'].some(k=>v[k]);
 // Version 0.1.1 rejects roundIris and separate sides: store them only when they matter.
 function faceValues(){
-  const {roundIris,...values}=fv;
+  const {roundIris,...values}=state.fv;
   for(const k of PAIRED) if(values[k+'L']===values[k+'R']){
     values[k]=values[k+'L']; delete values[k+'L']; delete values[k+'R'];
   }
@@ -24,12 +23,12 @@ function readFaceValues(values={}){
   for(const k of PAIRED) if(k in fv){ fv[k+'L']=fv[k+'R']=fv[k]; delete fv[k]; }
   return fv;
 }
-function applySettings(m={precise,hair:{},face:{}}){
+function applySettings(m={precise:state.precise,hair:{},face:{}}){
   selectPrecision(m.precise===2 && !$('ultra').classList.contains('hide')?2:m.precise?1:0);
   restoreHair(m.hair);
-  resetSkin(); Object.assign(sk,m.skin);
-  mouth={...emptyMouth(),...m.mouth}; buildColorPanels();
-  fv=readFaceValues(m.face.values);
+  resetSkin(); Object.assign(state.sk,m.skin);
+  state.mouth={...emptyMouth(),...m.mouth}; buildColorPanels();
+  state.fv=readFaceValues(m.face.values);
   buildFacePanel();
 }
 function pngBlob(c){
@@ -53,7 +52,8 @@ function pngChunk(type,data){
 function pause(){
   return new Promise(resolve=>{ const c=new MessageChannel(); c.port1.onmessage=()=>{ c.port1.close(); resolve(); }; c.port2.postMessage(0); });
 }
-async function maskPNG(A=layers.hair.A){
+async function maskPNG(A=state.layers.hair.A){
+  const {W,H}=state;
   const header=new Uint8Array(13), view=new DataView(header.buffer);
   view.setUint32(0,W); view.setUint32(4,H); header[8]=8;
   const rows=new Uint8Array((W+1)*H); // filter byte 0 before each scanline
@@ -73,7 +73,7 @@ async function maskPNG(A=layers.hair.A){
 // The photo comes right after the header: autosave stores it apart from the rest.
 // reuse: keep the encoded masks until maskChanged().
 // HairMask 0.2.0 rejects the third shade: store it only when it was used.
-const usesLights=()=>layers.lights?.modified || JSON.stringify(lights)!==JSON.stringify(defaultLights);
+const usesLights=()=>state.layers.lights?.modified || JSON.stringify(state.lights)!==JSON.stringify(defaultLights);
 async function projectParts(reuse=false){
   const encode=(layer,run)=>{
     if(!reuse) return run();
@@ -81,25 +81,25 @@ async function projectParts(reuse=false){
     return layer.png;
   };
   const list=[];
-  eachFace(i=>{ list[i]={values:faceValues(),points:face,iris:irisValues(),mouth,makeup:makeupSettings(makeup)}; });
+  eachFace(i=>{ list[i]={values:faceValues(),points:state.face,iris:irisValues(),mouth:state.mouth,makeup:makeupSettings(state.makeup)}; });
   const [first,...others]=list;
-  const meta=structuredClone({app:'HairMask',v:2,name:file.name,type:file.type,w:W,h:H,precise,
-    hairModified:layers.hair.modified,makeup:first.makeup,hair:{...roots,tips,...(usesLights()?{lights}:{})},
-    skin:sk,mouth:first.mouth,face:{values:first.values,points:first.points,iris:first.iris}});
+  const meta=structuredClone({app:'HairMask',v:2,name:state.file.name,type:state.file.type,w:state.W,h:state.H,precise:state.precise,
+    hairModified:state.layers.hair.modified,makeup:first.makeup,hair:{...state.roots,tips:state.tips,...(usesLights()?{lights:state.lights}:{})},
+    skin:state.sk,mouth:first.mouth,face:{values:first.values,points:first.points,iris:first.iris}});
   if(others.length) meta.faces=structuredClone(others);
-  if(looks.length) meta.looks=structuredClone(savedLooks());
+  if(state.looks.length) meta.looks=structuredClone(savedLooks());
   // Start all canvas snapshots before yielding to the picker or other edits.
-  const entries={image:file,mask:encode(layers.hair,()=>maskPNG())};
-  if(fieldBox){
-    const {data,...box}=fieldPatch(fieldBox);
+  const entries={image:state.file,mask:encode(state.layers.hair,()=>maskPNG())};
+  if(state.fieldBox){
+    const {data,...box}=fieldPatch(state.fieldBox);
     meta.field=box;
     entries.field=new Blob([data]);
   }
-  if(layers.skin?.modified) entries.skinMask=encode(layers.skin,()=>pngBlob(layers.skin.c));
-  if(layers.lights?.modified) entries.lights=encode(layers.lights,()=>maskPNG(layers.lights.A));
-  if(irisFix){
-    meta.irisFix={x:irisFix.x,y:irisFix.y};
-    entries.irisFix=pngBlob(irisFix.c);
+  if(state.layers.skin?.modified) entries.skinMask=encode(state.layers.skin,()=>pngBlob(state.layers.skin.c));
+  if(state.layers.lights?.modified) entries.lights=encode(state.layers.lights,()=>maskPNG(state.layers.lights.A));
+  if(state.irisFix){
+    meta.irisFix={x:state.irisFix.x,y:state.irisFix.y};
+    entries.irisFix=pngBlob(state.irisFix.c);
   }
   const parts=await Promise.all(Object.values(entries));
   meta.parts=Object.keys(entries).map((name,i)=>[name,parts[i].size]);
@@ -113,10 +113,10 @@ async function projectBlob(){
   return new Blob([...head,image,...tail],{type:'application/octet-stream'});
 }
 async function projectTarget(name,as){
-  if(projHandle && !as){
+  if(state.projHandle && !as){
     // The browser asks once before changing a file that was only opened.
-    const h=projHandle, state=await h.requestPermission?.({mode:'readwrite'});
-    if(state && state!=='granted') throw new Error('Permission to change the project file denied. Use Save project as.');
+    const h=state.projHandle, permission=await h.requestPermission?.({mode:'readwrite'});
+    if(permission && permission!=='granted') throw new Error('Permission to change the project file denied. Use Save project as.');
     return h;
   }
   if(!window.showSaveFilePicker) return null;
@@ -124,9 +124,9 @@ async function projectTarget(name,as){
   catch(e){ if(e.name==='AbortError') throw e; return null; }
 }
 async function saveProject(as=false){
-  if(!layers.hair || busy) return;
-  if(stroke || irisDrag) endStroke();
-  const photo=img, savedRevision=revision, name=projHandle?.name||baseName+'.hairmask';
+  if(!state.layers.hair || state.busy) return;
+  if(state.stroke || state.irisDrag) endStroke();
+  const photo=state.img, savedRevision=revision, name=state.projHandle?.name||state.baseName+'.hairmask';
   setErr(''); setBusy(true);
   try{
     const [h,blob]=await Promise.all([projectTarget(name,as),projectBlob()]);
@@ -135,16 +135,16 @@ async function saveProject(as=false){
       try{ await w.write(blob); }
       catch(e){ await w.abort?.().catch(()=>{}); throw e; }   // leaves the previous project intact
       await w.close();
-      if(img===photo) projHandle=h;
+      if(state.img===photo) state.projHandle=h;
     }else{
       const url=URL.createObjectURL(blob), l=document.createElement('a');
       l.href=url; l.download=name; l.click(); setTimeout(()=>URL.revokeObjectURL(url),5000);
     }
-    if(img===photo && savedRevision===revision){ dirty=edited=false; dropDraft(); }
+    if(state.img===photo && savedRevision===revision){ state.dirty=state.edited=false; dropDraft(); }
   }catch(e){
     if(e.name==='NotFoundError') setErr('The project file was moved or deleted. Use Save project as.');
     else if(e.name!=='AbortError') setErr(e.message||'Error');
-  }finally{ if(img===photo) setBusy(false); }
+  }finally{ if(state.img===photo) setBusy(false); }
 }
 // Checks shared by projects and presets. They throw before anything in the editor changes.
 const valid={
@@ -263,7 +263,7 @@ function validateProject(m,file,start){
   return parts;
 }
 async function openProject(f){
-  const ticket=++opening;
+  const ticket=++state.opening;
   setErr('');
   try{
     const head=await f.slice(0,12).arrayBuffer();
@@ -292,10 +292,10 @@ async function openProject(f){
       }else if(bm.width!==meta.w || bm.height!==meta.h) throw new Error('Invalid mask dimensions.');
       proj[key]=bm;
     }
-    if(ticket!==opening) return;
+    if(ticket!==state.opening) return;
     // Read the photo now: saving over the project makes the file it was opened from unreadable.
     const photo=await part.image.arrayBuffer();
-    if(ticket!==opening) return;
+    if(ticket!==state.opening) return;
     await openFile(new File([photo],meta.name,{type:meta.type}),proj,ticket);
-  }catch(e){ if(ticket===opening) setErr(e.message||'Invalid project file.'); }
+  }catch(e){ if(ticket===state.opening) setErr(e.message||'Invalid project file.'); }
 }

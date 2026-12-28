@@ -2,29 +2,29 @@
 const SMIN=1, SMAX=1500;
 const s2slider=v=>Math.round(1000*Math.log(v/SMIN)/Math.log(SMAX/SMIN));
 const slider2s=v=>Math.round(SMIN*Math.pow(SMAX/SMIN,v/1000));
-function setSize(v){ size=Math.max(SMIN,Math.min(SMAX,Math.round(v))); $('size').value=s2slider(size); $('sizeV').textContent=size+' px'; draw(); }
-function setHard(v){ hard=Math.max(0,Math.min(100,Math.round(v))); $('hard').value=hard; $('hardV').textContent=hard+'%'; draw(); }
-function setOpac(v){ opac=Math.max(0,Math.min(1,v)); $('opac').value=Math.round(opac*100); $('opacV').textContent=Math.round(opac*100)+'%'; draw(); }
-function setMode(m){ mode=m; $('mAdd').classList.toggle('on',m==='add'); $('mSub').classList.toggle('on',m==='sub'); draw(); }
+function setSize(v){ state.size=Math.max(SMIN,Math.min(SMAX,Math.round(v))); $('size').value=s2slider(state.size); $('sizeV').textContent=state.size+' px'; draw(); }
+function setHard(v){ state.hard=Math.max(0,Math.min(100,Math.round(v))); $('hard').value=state.hard; $('hardV').textContent=state.hard+'%'; draw(); }
+function setOpac(v){ state.opac=Math.max(0,Math.min(1,v)); $('opac').value=Math.round(state.opac*100); $('opacV').textContent=Math.round(state.opac*100)+'%'; draw(); }
+function setMode(m){ state.mode=m; $('mAdd').classList.toggle('on',m==='add'); $('mSub').classList.toggle('on',m==='sub'); draw(); }
 function setView(v){
-  const wasFace=view==='face';
+  const wasFace=state.view==='face';
   if(moleTool && v!=='color') toggleMoles();
-  if(stroke?.layer===freeLayer) endStroke();
-  view=v; for(const [id,n] of [['vOver','over'],['vMask','mask'],['vColor','color'],['vFace','face']]) $(id).classList.toggle('sel',v===n);
+  if(state.stroke?.layer===freeLayer) endStroke();
+  state.view=v; for(const [id,n] of [['vOver','over'],['vMask','mask'],['vColor','color'],['vFace','face']]) $(id).classList.toggle('sel',v===n);
   $('cpanel').classList.toggle('on',v==='color');
-  if(v==='color' && cTab==='skin' && skinErr) setErr(skinErr);
+  if(v==='color' && cTab==='skin' && state.skinErr) setErr(state.skinErr);
   $('fpanel').classList.toggle('on',v==='face');
   syncFreeControls();
-  if(v==='face' && !wasFace){ preFaceView={s,ox,oy}; if(faces.length<2) fitFace(); }   // entering: remember the view, frame a single face
-  else if(v!=='face' && wasFace && img){   // leaving: back to it (whole image if the photo was opened in this view)
-    let p=preFaceView; preFaceView=null;
-    if(!p){ const [cw,ch]=cssSize(), ns=Math.min(cw/W,ch/H)*0.96; p={s:ns,ox:(cw-W*ns)/2,oy:(ch-H*ns)/2}; }
+  if(v==='face' && !wasFace){ state.preFaceView={s:state.s,ox:state.ox,oy:state.oy}; if(faces.length<2) fitFace(); }   // entering: remember the view, frame a single face
+  else if(v!=='face' && wasFace && state.img){   // leaving: back to it (whole image if the photo was opened in this view)
+    let p=state.preFaceView; state.preFaceView=null;
+    if(!p){ const [cw,ch]=cssSize(), ns=Math.min(cw/state.W,ch/state.H)*0.96; p={s:ns,ox:(cw-state.W*ns)/2,oy:(ch-state.H*ns)/2}; }
     animateView(p.s,p.ox,p.oy);
   }
-  warpOn=v==='face'||inMakeup(); colorDirty=true; setCursor();
+  state.warpOn=v==='face'||inMakeup(); state.colorDirty=true; setCursor();
   if((v==='color'||v==='face') && colorErr) setErr(colorErr);
-  else if(inMakeup()) setErr(faceErr||skinErr);
-  else if((v==='face'||(v==='color'&&cTab==='mouth')) && faceErr) setErr(faceErr);
+  else if(inMakeup()) setErr(state.faceErr||state.skinErr);
+  else if((v==='face'||(v==='color'&&cTab==='mouth')) && state.faceErr) setErr(state.faceErr);
   draw();
 }
 // HSL lightness 0..1 maps to the signed slider. Preserve fractional
@@ -53,29 +53,29 @@ function pickHair(t,s,hex){
 }
 // Empty until painted. Outside the hair mask it has no effect.
 function ensureLights(){
-  if(!img || layers.lights) return;
-  const c=document.createElement('canvas'); c.width=W; c.height=H;
-  makeLayer('lights',c,new Uint8Array(W*H)); maskChanged('lights');
+  if(!state.img || state.layers.lights) return;
+  const c=document.createElement('canvas'); c.width=state.W; c.height=state.H;
+  makeLayer('lights',c,new Uint8Array(state.W*state.H)); maskChanged('lights');
 }
-const hairTone=s=>s==='3'?lights:s?tips:roots;
-const toneOf=el=>el.closest('#lights')?lights:el.closest('#tips')?tips:roots;
+const hairTone=s=>s==='3'?state.lights:s?state.tips:state.roots;
+const toneOf=el=>el.closest('#lights')?state.lights:el.closest('#tips')?state.tips:state.roots;
 function restoreHair({tips:ends,lights:streaks,...base}){
-  roots={...defaultRoots,...base};
-  tips={...defaultTips,...ends};
-  lights={...defaultLights,...streaks};
-  if(lights.enabled) ensureLights();
+  state.roots={...defaultRoots,...base};
+  state.tips={...defaultTips,...ends};
+  state.lights={...defaultLights,...streaks};
+  if(state.lights.enabled) ensureLights();
   // Legacy files used a shared lift even when the colour intensity was zero.
   if(base.lift!=null && base.sat==null){
-    roots.amt=base.amt*100;
-    roots.light=base.lift*100;
-    if(base.amt || base.lift) roots.oldLift=base.lift;
-    if(ends){ tips.light2=roots.light; tips.oldLift=base.lift; }
-    delete roots.lift;
+    state.roots.amt=base.amt*100;
+    state.roots.light=base.lift*100;
+    if(base.amt || base.lift) state.roots.oldLift=base.lift;
+    if(ends){ state.tips.light2=state.roots.light; state.tips.oldLift=base.lift; }
+    delete state.roots.lift;
   }
   syncHair();
 }
-function setCursor(){ cv.className = !img ? '' : (spaceDown||pan) ? 'pan' : activeLayer() ? 'brush' : editingFreckles() ? 'freckles' : ''; }
-function updButtons(){ $('undo').disabled=busy||!undo.length; $('redo').disabled=busy||!redo.length; $('save').disabled=$('saveP').disabled=$('saveAs').disabled=!layers.hair||busy; $('saveC').disabled=!(layers.hair||face)||busy||!!colorErr||!!gl?.isContextLost(); }
+function setCursor(){ cv.className = !state.img ? '' : (state.spaceDown||state.pan) ? 'pan' : activeLayer() ? 'brush' : editingFreckles() ? 'freckles' : ''; }
+function updButtons(){ $('undo').disabled=state.busy||!state.undo.length; $('redo').disabled=state.busy||!state.redo.length; $('save').disabled=$('saveP').disabled=$('saveAs').disabled=!state.layers.hair||state.busy; $('saveC').disabled=!(state.layers.hair||state.face)||state.busy||!!colorErr||!!gl?.isContextLost(); }
 $('size').oninput=e=>setSize(slider2s(+e.target.value));
 $('hard').oninput=e=>setHard(+e.target.value);
 $('opac').oninput=e=>setOpac(e.target.value/100);
@@ -88,14 +88,14 @@ $('vFace').onclick=()=>setView('face');
 const hairControls=[['hue','Hue',0,359],['sat','Saturation',0,100],
   ['light','Brightness',-100,100],['amt','Intensity',0,100]];
 function syncHair(){
-  $('twoTone').classList.toggle('on',tips.enabled);
-  $('twoTone').setAttribute('aria-pressed',String(tips.enabled));
-  $('tips').classList.toggle('hide',!tips.enabled);
-  for(const [id,on] of [['lightsB',lights.enabled],['lightsBrush',lightsBrush]]){
+  $('twoTone').classList.toggle('on',state.tips.enabled);
+  $('twoTone').setAttribute('aria-pressed',String(state.tips.enabled));
+  $('tips').classList.toggle('hide',!state.tips.enabled);
+  for(const [id,on] of [['lightsB',state.lights.enabled],['lightsBrush',state.lightsBrush]]){
     $(id).classList.toggle('on',on); $(id).setAttribute('aria-pressed',on);
   }
-  $('lights').classList.toggle('hide',!lights.enabled);
-  for(const [t,s] of [[roots,''],[tips,'2'],[lights,'3']]){
+  $('lights').classList.toggle('hide',!state.lights.enabled);
+  for(const [t,s] of [[state.roots,''],[state.tips,'2'],[state.lights,'3']]){
     const shade=hairShade(t);
     const mode=shade?'professional':t.adaptive?'adaptive':'free';
     $('chart'+s).classList.toggle('hide',!shade);
@@ -118,7 +118,7 @@ function syncHair(){
     el.value=Math.round(t[el.id]);
     el.nextElementSibling.textContent=el.value+(el.id.startsWith('hue')?'°':el.id.startsWith('light')?'':'%');
   }
-  colorDirty=true;
+  state.colorDirty=true;
 }
 function syncChart(t,s,shade){
   const code=reflexCode(t), levels=$('levels'+s);
@@ -211,11 +211,11 @@ initMakeupControls();
 buildHairControls('roots',''); buildHairControls('ends','2'); buildHairControls('streaks','3');
 $('lightsB').onclick=()=>{
   const before=editState();
-  lights.enabled=!lights.enabled; lightsBrush=true;
-  if(lights.enabled) ensureLights();
+  state.lights.enabled=!state.lights.enabled; state.lightsBrush=true;
+  if(state.lights.enabled) ensureLights();
   syncHair(); recordEdit(before); draw();
 };
-$('lightsBrush').onclick=()=>{ lightsBrush=!lightsBrush; $('lightsBrush').blur(); syncHair(); draw(); };
+$('lightsBrush').onclick=()=>{ state.lightsBrush=!state.lightsBrush; $('lightsBrush').blur(); syncHair(); draw(); };
 $('hairSave').onclick=()=>{ $('hairSave').blur(); return saveHairPreset(); };
 $('hairOpen').onclick=()=>{ $('hairOpen').blur(); $('hairFile').click(); };
 $('hairFile').onchange=()=>{
@@ -224,7 +224,7 @@ $('hairFile').onchange=()=>{
 };
 $('twoTone').onclick=()=>{
   const before=editState();
-  tips.enabled=!tips.enabled; syncHair();
+  state.tips.enabled=!state.tips.enabled; syncHair();
   recordEdit(before); draw();
 };
 for(const el of $('chair').querySelectorAll('input[type=range]')){
@@ -244,25 +244,25 @@ $('saveC').onclick=saveColor;
 $('undo').onclick=doUndo;
 $('redo').onclick=doRedo;
 $('fit').onclick=fit;
-function zoomCenter(f){ if(!img) return; const [cw,ch]=cssSize(); zoomAt(cw/2,ch/2,f); }
-function zoomTo(ns){ if(!img) return; const [cw,ch]=cssSize(); zoomAt(cw/2,ch/2,ns/s); }
+function zoomCenter(f){ if(!state.img) return; const [cw,ch]=cssSize(); zoomAt(cw/2,ch/2,f); }
+function zoomTo(ns){ if(!state.img) return; const [cw,ch]=cssSize(); zoomAt(cw/2,ch/2,ns/state.s); }
 $('zIn').onclick=()=>zoomCenter(1.25);
 $('zOut').onclick=()=>zoomCenter(1/1.25);
-$('z100').onclick=()=>zoomTo(1/dpr);
+$('z100').onclick=()=>zoomTo(1/state.dpr);
 const helpDialog=$('help');
 $('helpB').onclick=()=>helpDialog.showModal();
 helpDialog.onclick=()=>helpDialog.close();
 $('open').onclick=$('drop').onclick=pickFile;
 $('save').onclick=save;
 function selectPrecision(value){
-  precise=value;
+  state.precise=value;
   document.querySelectorAll('.seg button[data-p]').forEach(x=>x.classList.toggle('sel',+x.dataset.p===value));
 }
 document.querySelectorAll('.seg button[data-p]').forEach(b=>b.onclick=()=>{
-  if(busy) return;
-  if(+b.dataset.p===precise && layers.hair) return;
-  if(layers.hair?.modified && !confirm('Replace the retouched hair mask? You can undo this change.')) return;
-  const previous=precise;
+  if(state.busy) return;
+  if(+b.dataset.p===state.precise && state.layers.hair) return;
+  if(state.layers.hair?.modified && !confirm('Replace the retouched hair mask? You can undo this change.')) return;
+  const previous=state.precise;
   selectPrecision(+b.dataset.p);
   runModel(previous);
 });
@@ -280,7 +280,7 @@ addEventListener('keydown',e=>{
   if(e.target.matches?.('select,input,textarea,[contenteditable]') && !e.ctrlKey && !e.metaKey) return;
   if(e.key===' ' && e.target.closest?.('button,input,select')) return;
   if((e.ctrlKey||e.metaKey) && e.altKey && k==='s'){ e.preventDefault(); if(!$('saveP').disabled) saveProject(e.shiftKey); return; }
-  if(e.key==='\\' || e.code==='Backquote'){ e.preventDefault(); if(!showOrig && img){ showOrig=true; colorDirty=true; draw(); } return; }
+  if(e.key==='\\' || e.code==='Backquote'){ e.preventDefault(); if(!state.showOrig && state.img){ state.showOrig=true; state.colorDirty=true; draw(); } return; }
   if((e.ctrlKey||e.metaKey) && !e.altKey){  // AltGr = Ctrl+Alt: allow [ ] on Italian keyboards
     if(k==='z'){ e.preventDefault(); e.shiftKey?doRedo():doUndo(); }
     else if(k==='y'){ e.preventDefault(); doRedo(); }
@@ -288,44 +288,44 @@ addEventListener('keydown',e=>{
     else if(k==='o'){ e.preventDefault(); pickFile(); }
     else if(e.key==='+'||e.key==='='||e.code==='NumpadAdd'){ e.preventDefault(); zoomCenter(1.25); }
     else if(e.key==='-'||e.code==='NumpadSubtract'){ e.preventDefault(); zoomCenter(1/1.25); }
-    else if(e.code==='Digit1'||e.code==='Numpad1'){ e.preventDefault(); zoomTo(1/dpr); }
+    else if(e.code==='Digit1'||e.code==='Numpad1'){ e.preventDefault(); zoomTo(1/state.dpr); }
     else if(e.code==='Digit0'||e.code==='Numpad0'){ e.preventDefault(); fit(); }
     return;
   }
-  if(e.key==='Alt'){ e.preventDefault(); if(ptr){ ptr.alt=true; draw(); } return; }
-  if(e.key===' '){ e.preventDefault(); if(!spaceDown){ spaceDown=true; setCursor(); draw(); } return; }
+  if(e.key==='Alt'){ e.preventDefault(); if(state.ptr){ state.ptr.alt=true; draw(); } return; }
+  if(e.key===' '){ e.preventDefault(); if(!state.spaceDown){ state.spaceDown=true; setCursor(); draw(); } return; }
   if(k==='b') setMode('add');
   else if(k==='e') setMode('sub');
-  else if(k==='x') setMode(mode==='add'?'sub':'add');
+  else if(k==='x') setMode(state.mode==='add'?'sub':'add');
   else if(k==='f') fit();
   else if(e.key==='+'||e.code==='NumpadAdd') zoomCenter(1.25);
   else if(e.key==='-'||e.code==='NumpadSubtract') zoomCenter(1/1.25);
-  else if(k==='m') setView(view==='over'?'mask':'over');
+  else if(k==='m') setView(state.view==='over'?'mask':'over');
   else if(k==='c') setView('color');
   else if(k==='v') setView('face');
   else if(k==='t'){ setView('color'); setCTab('makeup'); }
-  else if((k==='i'||k==='o') && view==='color' && (cTab==='makeup'||cTab==='hair') && !e.altKey && !e.repeat){
+  else if((k==='i'||k==='o') && state.view==='color' && (cTab==='makeup'||cTab==='hair') && !e.altKey && !e.repeat){
     e.preventDefault(); $((cTab==='hair'?{i:'hairOpen',o:'hairSave'}:{i:'presetOpen',o:'presetSave'})[k]).click();
   }
   else if(k==='a' && inMakeup()) $('makeupShow').click();
-  else if(k==='a' && view==='color' && cTab==='skin') toggleSkinShow();
-  else if(k==='a' && view==='face' && fTab==='iris' && !irisHandlesOn){ irisShow=!irisShow; colorDirty=true; draw(); }
-  else if(k==='h' && view==='face' && fTab==='iris') toggleIrisHandles();
-  else if(view==='face' && ['p','g','s','u'].includes(k)) selectFree({p:'push',g:'inflate',s:'deflate',u:'restore'}[k]);
-  else if(k==='d' && view==='face') toggleProtection();
-  else if(k==='r' && view==='face') randomFace(e.shiftKey);
+  else if(k==='a' && state.view==='color' && cTab==='skin') toggleSkinShow();
+  else if(k==='a' && state.view==='face' && fTab==='iris' && !irisHandlesOn){ state.irisShow=!state.irisShow; state.colorDirty=true; draw(); }
+  else if(k==='h' && state.view==='face' && fTab==='iris') toggleIrisHandles();
+  else if(state.view==='face' && ['p','g','s','u'].includes(k)) selectFree({p:'push',g:'inflate',s:'deflate',u:'restore'}[k]);
+  else if(k==='d' && state.view==='face') toggleProtection();
+  else if(k==='r' && state.view==='face') randomFace(e.shiftKey);
   else if(k==='y') toggleSplit();
   else if(k==='l') toggleLooks();
-  else if(e.code==='BracketLeft'||k==='[') e.shiftKey?setHard(hard-10):setSize(Math.min(size-1,size/1.15));
-  else if(e.code==='BracketRight'||k===']') e.shiftKey?setHard(hard+10):setSize(Math.max(size+1,size*1.15));
+  else if(e.code==='BracketLeft'||k==='[') e.shiftKey?setHard(state.hard-10):setSize(Math.min(state.size-1,state.size/1.15));
+  else if(e.code==='BracketRight'||k===']') e.shiftKey?setHard(state.hard+10):setSize(Math.max(state.size+1,state.size*1.15));
   else if(/^Digit[0-9]$/.test(e.code)){ const n=+e.code[5]; setOpac(n===0?1:n/10); }
 });
 addEventListener('keyup',e=>{
-  if(e.key===' ' && spaceDown){ e.preventDefault(); spaceDown=false; setCursor(); draw(); }
-  if(e.key==='Alt'){ e.preventDefault(); if(ptr){ ptr.alt=false; draw(); } }
-  if(e.key==='\\' || e.code==='Backquote'){ showOrig=false; draw(); }
+  if(e.key===' ' && state.spaceDown){ e.preventDefault(); state.spaceDown=false; setCursor(); draw(); }
+  if(e.key==='Alt'){ e.preventDefault(); if(state.ptr){ state.ptr.alt=false; draw(); } }
+  if(e.key==='\\' || e.code==='Backquote'){ state.showOrig=false; draw(); }
 });
-addEventListener('blur',()=>{ spaceDown=false; showOrig=false; setCursor(); draw(); });
+addEventListener('blur',()=>{ state.spaceDown=false; state.showOrig=false; setCursor(); draw(); });
 
 /* ---------- files ---------- */
 ['dragenter','dragover'].forEach(t=>addEventListener(t,e=>{e.preventDefault(); $('drop').classList.add('over'); document.body.classList.add('dragging');}));
@@ -352,16 +352,16 @@ async function pickFile(){
   }catch(e){ if(e.name!=='AbortError') setErr(e.message||'Cannot open the file.'); }
 }
 $('file').onchange=()=>{ const f=$('file').files[0]; $('file').value=''; if(f) openAny(f); };
-addEventListener('beforeunload',e=>{ if(dirty||edited||batchRunning){ e.preventDefault(); e.returnValue=''; } });
+addEventListener('beforeunload',e=>{ if(state.dirty||state.edited||batchRunning){ e.preventDefault(); e.returnValue=''; } });
 
-function confirmLoss(){ return !(dirty||edited) || confirm('Discard unsaved changes?'); }
-let starting=true, pendingFile=null;
+function confirmLoss(){ return !(state.dirty||state.edited) || confirm('Discard unsaved changes?'); }
+let pendingFile=null;
 function finishStart(){
-  starting=false;
+  state.starting=false;
   if(pendingFile){ const f=pendingFile; pendingFile=null; openAny(f); }
 }
 function openAny(f){
-  if(starting){ pendingFile=f; return; }
+  if(state.starting){ pendingFile=f; return; }
   if(/\.hmlook$/i.test(f.name)) return openMakeupPreset(f);
   if(/\.hmhair$/i.test(f.name)) return openHairPreset(f);
   if(!confirmLoss()) return;
@@ -369,7 +369,7 @@ function openAny(f){
 }
 function setErr(t){ $('err').textContent=t||''; $('err').title=t||''; }
 function setBusy(b){
-  busy=b; $('spin').classList.toggle('on',b); updButtons(); draw();
+  state.busy=b; $('spin').classList.toggle('on',b); updButtons(); draw();
   if(!b && draftRevision!==revision) scheduleDraft();   // edits made while busy
 }
 
@@ -383,116 +383,115 @@ async function convertHeic(f){
   try{
     const r=await modelRequest('/convert',{method:'POST',body:f});
     return new File([await r.blob()],f.name.replace(/\.[^.]+$/,'')+'.png',{type:'image/png'});
-  }finally{ $('spin').classList.toggle('on',busy); }
+  }finally{ $('spin').classList.toggle('on',state.busy); }
 }
-let opening=0;   // only the latest file requested may replace the editor contents
-async function openFile(f,proj=null,ticket=++opening){
+async function openFile(f,proj=null,ticket=++state.opening){
   setErr('');
   if(f.size>MAX_FILE){ setErr('The photo file is too large. The limit is 512 MB.'); return; }
   if(isHeic(f)){
     try{ f=await convertHeic(f); }
-    catch(e){ if(ticket===opening) setErr(e.message||'Cannot read the HEIC photo.'); return; }
-    if(ticket!==opening) return;
+    catch(e){ if(ticket===state.opening) setErr(e.message||'Cannot read the HEIC photo.'); return; }
+    if(ticket!==state.opening) return;
   }
   let bm;
   try{ bm=await createImageBitmap(f,{imageOrientation:'from-image',premultiplyAlpha:'none'}); }
-  catch{ if(ticket===opening) setErr(proj?'Cannot read the project photo.':'Unsupported image format. Use JPG, PNG, WebP or HEIC.'); return; }
-  if(ticket!==opening){ bm.close(); return; }
+  catch{ if(ticket===state.opening) setErr(proj?'Cannot read the project photo.':'Unsupported image format. Use JPG, PNG, WebP or HEIC.'); return; }
+  if(ticket!==state.opening){ bm.close(); return; }
   if(proj && (bm.width!==proj.meta.w || bm.height!==proj.meta.h)){ setErr('The photo dimensions do not match the project.'); return; }
   photoRequests.abort(); photoRequests=new AbortController();
-  file=f; baseName=f.name.replace(/\.[^.]+$/,''); preFaceView=null; projHandle=proj?.handle||null;
-  img=bm; W=bm.width; H=bm.height;
-  layers={}; looks=readLooks(proj?.meta.looks); buildLooks(); irisFix=null; skinBm=null; stroke=irisDrag=lastCentre=null; job++;
-  strokeC=document.createElement('canvas'); strokeC.width=W; strokeC.height=H; sctx=strokeC.getContext('2d',{willReadFrequently:true});
+  state.file=f; state.baseName=f.name.replace(/\.[^.]+$/,''); state.preFaceView=null; state.projHandle=proj?.handle||null;
+  state.img=bm; state.W=bm.width; state.H=bm.height;
+  state.layers={}; state.looks=readLooks(proj?.meta.looks); buildLooks(); state.irisFix=null; state.skinBm=null; state.stroke=state.irisDrag=state.lastCentre=null; state.job++;
+  state.strokeC=document.createElement('canvas'); state.strokeC.width=state.W; state.strokeC.height=state.H; state.sctx=state.strokeC.getContext('2d',{willReadFrequently:true});
   initField(proj?.field);
   initColor();
-  clearFaces(); face=null; mouthBox=null;
+  clearFaces(); state.face=null; state.mouthBox=null;
   if(moleTool) toggleMoles();
-  makeupPoints=makeupBox=detailTiles=null;
+  state.makeupPoints=state.makeupBox=state.detailTiles=null;
   $('paintFreckles').setAttribute('aria-pressed',false);
-  makeupBypass=makeupShow=false;
-  makeup=makeupSettings(proj?.meta.makeup); syncMakeup();
+  state.makeupBypass=state.makeupShow=false;
+  state.makeup=makeupSettings(proj?.meta.makeup); syncMakeup();
   applySettings(proj?.meta);
   if(proj?.irisFix){
     const {x,y}=proj.meta.irisFix, patch=proj.irisFix;
-    irisFix=irisPatch(x,y,patch.width,patch.height);
-    irisFix.ctx.drawImage(patch,0,0);
+    state.irisFix=irisPatch(x,y,patch.width,patch.height);
+    state.irisFix.ctx.drawImage(patch,0,0);
   }
   const pf=proj&&proj.meta.face;
   if(proj?.lights) applyLights(proj.lights);
   const requests=[];
   if(pf && pf.points) useFaces([pf,...(proj.meta.faces||[])]); else requests.push(runFace());
   if(proj?.skinMask){
-    const c=document.createElement('canvas'); c.width=W; c.height=H;
+    const c=document.createElement('canvas'); c.width=state.W; c.height=state.H;
     const layer=makeLayer('skin',c);
     layer.ctx.drawImage(proj.skinMask,0,0); layer.modified=true;
-    skinErr=''; maskChanged('skin');
+    state.skinErr=''; maskChanged('skin');
   }else requests.push(runSkin());
-  undo=[]; redo=[]; undoBytes=0; dirty=false; edited=false; tModel=null; dropDraft();
+  state.undo=[]; state.redo=[]; state.undoBytes=0; state.dirty=false; state.edited=false; state.tModel=null; dropDraft();
   $('drop').classList.add('hidden'); setCursor(); fit(); updButtons();
   if(!proj) requests.push(runModel());
   photoReady=Promise.all(requests);
   if(!proj) return;
   applyMask(proj.mask);
   // Older projects cannot distinguish a generated mask from a painted one.
-  layers.hair.modified=proj.meta.hairModified ?? true;
+  state.layers.hair.modified=proj.meta.hairModified ?? true;
   setBusy(false);
   updButtons(); draw();
 }
 
-async function runModel(previous=precise){
-  if(!file) return;
-  const id=++job, t0=performance.now();
+async function runModel(previous=state.precise){
+  if(!state.file) return;
+  const id=++state.job, t0=performance.now();
   setErr(''); setBusy(true);
   try{
-    const r=await modelRequest('/mask?precise='+precise,{method:'POST',body:file,signal:photoRequests.signal});
+    const r=await modelRequest('/mask?precise='+state.precise,{method:'POST',body:state.file,signal:photoRequests.signal});
     const bm=await createImageBitmap(await r.blob());
-    if(id!==job) return;
-    const old=layers.hair;
+    if(id!==state.job) return;
+    const old=state.layers.hair;
     applyMask(bm);
     if(old){
-      pushUndo({kind:'mask',layer:'hair',x:0,y:0,w:W,h:H,d:old.A,
-        modified:old.modified,precision:previous,time:tModel});
-      dirty=true;
+      pushUndo({kind:'mask',layer:'hair',x:0,y:0,w:state.W,h:state.H,d:old.A,
+        modified:old.modified,precision:previous,time:state.tModel});
+      state.dirty=true;
       touch();
     }
-    tModel=(performance.now()-t0)/1000;
+    state.tModel=(performance.now()-t0)/1000;
   }catch(e){
-    if(id===job){
-      if(layers.hair) selectPrecision(previous);
+    if(id===state.job){
+      if(state.layers.hair) selectPrecision(previous);
       setErr(e.message||'Error');
     }
   }
-  finally{ if(id===job) setBusy(false); }
+  finally{ if(id===state.job) setBusy(false); }
 }
 
 // grayscale mask bitmap -> alpha channel of a white layer
 function applyMask(bm){ maskLayer('hair',bm); maskChanged(); skinStats(); }
 function applyLights(bm){ maskLayer('lights',bm).modified=true; maskChanged('lights'); }
 function maskLayer(name,bm){
-  if(bm.width!==W || bm.height!==H) throw new Error(`Mask size ${bm.width} × ${bm.height} does not match image size ${W} × ${H}.`);
-  const c=document.createElement('canvas'); c.width=W; c.height=H;
+  if(bm.width!==state.W || bm.height!==state.H) throw new Error(`Mask size ${bm.width} × ${bm.height} does not match image size ${state.W} × ${state.H}.`);
+  const c=document.createElement('canvas'); c.width=state.W; c.height=state.H;
   const g=c.getContext('2d',{willReadFrequently:true});
   g.drawImage(bm,0,0);
-  const d=g.getImageData(0,0,W,H), p=d.data;
+  const d=g.getImageData(0,0,state.W,state.H), p=d.data;
   for(let i=0;i<p.length;i+=4){ p[i+3]=p[i]; p[i]=p[i+1]=p[i+2]=255; }
   g.putImageData(d,0,0);
-  const maskA=new Uint8Array(W*H);
+  const maskA=new Uint8Array(state.W*state.H);
   for(let i=0,j=3;i<maskA.length;i++,j+=4) maskA[i]=p[j];
   return makeLayer(name,c,maskA);
 }
 
 async function save(){
-  if(!layers.hair || busy) return;
-  const photo=img, name=baseName;
+  if(!state.layers.hair || state.busy) return;
+  const photo=state.img, name=state.baseName;
   setBusy(true); setErr('');
   try{
     const url=URL.createObjectURL(await maskPNG());
     const l=document.createElement('a'); l.href=url; l.download=name+'_mask.png'; l.click();
     setTimeout(()=>URL.revokeObjectURL(url),5000);
-    if(img===photo) dirty=false;
+    if(state.img===photo) state.dirty=false;
   }catch(e){ setErr(e.message||'Error'); }
-  finally{ if(img===photo) setBusy(false); }
+  finally{ if(state.img===photo) setBusy(false); }
 }
 
 // /info runs on the model worker after the preload: it answers only when the models are ready
@@ -514,4 +513,4 @@ modelRequest('/info').then(r=>{
   await recoverDrafts();   // files dropped meanwhile wait in pendingFile
   finishStart();
 });
-buildFacePanel(); buildColorPanels(); setSize(size); setHard(hard); setOpac(opac); setMode('add'); setView('over'); updButtons();
+buildFacePanel(); buildColorPanels(); setSize(state.size); setHard(state.hard); setOpac(state.opac); setMode('add'); setView('over'); updButtons();

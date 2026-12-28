@@ -80,20 +80,20 @@ function balanceHairCurve(curve){
 // Sample the centres of the same pixels in the image and the alpha array.
 function hairProfile(layer){
   if(layer.profile) return layer.profile;
-  const scale=Math.min(1,640/Math.max(W,H));
+  const scale=Math.min(1,640/Math.max(state.W,state.H));
   const canvas=document.createElement('canvas');
-  const w=canvas.width=Math.max(1,Math.round(W*scale));
-  const h=canvas.height=Math.max(1,Math.round(H*scale));
+  const w=canvas.width=Math.max(1,Math.round(state.W*scale));
+  const h=canvas.height=Math.max(1,Math.round(state.H*scale));
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(img,0,0,w,h);
+  ctx.drawImage(state.img,0,0,w,h);
   const pixels=ctx.getImageData(0,0,w,h).data;
   const bins=new Float64Array(256);
   let weight=0;
   for(let y=0;y<h;y++){
-    const row=Math.floor((y+.5)*H/h)*W;
+    const row=Math.floor((y+.5)*state.H/h)*state.W;
     for(let x=0;x<w;x++){
-      const alpha=layer.A[row+Math.floor((x+.5)*W/w)]/255;
+      const alpha=layer.A[row+Math.floor((x+.5)*state.W/w)]/255;
       if(alpha<.25) continue;
       const i=4*(y*w+x);
       const light=lab(pixels[i],pixels[i+1],pixels[i+2])[0];
@@ -137,25 +137,25 @@ function hairCurve(profile,rgb){
 }
 
 function bindHairCurves(){
-  const layer=layers.hair;
-  const first=!!layer && roots.adaptive===true && roots.amt>0;
-  const second=!!layer && tips.enabled && tips.adaptive===true && tips.amt2>0;
-  const strength=layer && layers.lights && lights.enabled ? lights.amt3/100 : 0;
-  const third=strength>0 && lights.adaptive===true;
+  const layer=state.layers.hair;
+  const first=!!layer && state.roots.adaptive===true && state.roots.amt>0;
+  const second=!!layer && state.tips.enabled && state.tips.adaptive===true && state.tips.amt2>0;
+  const strength=layer && state.layers.lights && state.lights.enabled ? state.lights.amt3/100 : 0;
+  const third=strength>0 && state.lights.adaptive===true;
   gl.uniform2f(pColor.uAdaptive,+first,+second);
   gl.uniform2f(pColor.uLight,strength,+third);
-  if(strength) gl.uniform3fv(pColor.uLightColor,hairRGB(lights,'3'));
+  if(strength) gl.uniform3fv(pColor.uLightColor,hairRGB(state.lights,'3'));
   if(!first && !second && !third) return;
   const profile=hairProfile(layer);
-  gl.uniform4fv(pColor.uRootFinish,first?hairFinish(roots,''):[0,0,0,0]);
-  gl.uniform4fv(pColor.uTipFinish,second?hairFinish(tips,'2'):[0,0,0,0]);
-  gl.uniform4fv(pColor.uLightFinish,third?hairFinish(lights,'3'):[0,0,0,0]);
-  const key=[first,second,third,lights.hue3,lights.sat3,lights.light3,hairShade(lights)?.level,reflexCode(lights),roots.hue,roots.sat,roots.light,tips.hue2,tips.sat2,tips.light2,
-    hairShade(roots)?.level,reflexCode(roots),hairShade(tips)?.level,reflexCode(tips)].join(',');
+  gl.uniform4fv(pColor.uRootFinish,first?hairFinish(state.roots,''):[0,0,0,0]);
+  gl.uniform4fv(pColor.uTipFinish,second?hairFinish(state.tips,'2'):[0,0,0,0]);
+  gl.uniform4fv(pColor.uLightFinish,third?hairFinish(state.lights,'3'):[0,0,0,0]);
+  const key=[first,second,third,state.lights.hue3,state.lights.sat3,state.lights.light3,hairShade(state.lights)?.level,reflexCode(state.lights),state.roots.hue,state.roots.sat,state.roots.light,state.tips.hue2,state.tips.sat2,state.tips.light2,
+    hairShade(state.roots)?.level,reflexCode(state.roots),hairShade(state.tips)?.level,reflexCode(state.tips)].join(',');
   if(layer.curveKey===key) return;
-  if(first) gl.uniform4fv(pColor['uRootsCurve[0]'],dyeCurve(profile,roots,''));
-  if(second) gl.uniform4fv(pColor['uEndsCurve[0]'],dyeCurve(profile,tips,'2'));
-  if(third) gl.uniform4fv(pColor['uLightCurve[0]'],dyeCurve(profile,lights,'3'));
+  if(first) gl.uniform4fv(pColor['uRootsCurve[0]'],dyeCurve(profile,state.roots,''));
+  if(second) gl.uniform4fv(pColor['uEndsCurve[0]'],dyeCurve(profile,state.tips,'2'));
+  if(third) gl.uniform4fv(pColor['uLightCurve[0]'],dyeCurve(profile,state.lights,'3'));
   layer.curveKey=key;
 }
 

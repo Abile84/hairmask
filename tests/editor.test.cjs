@@ -9,7 +9,7 @@ for (const name of ['brush', 'makeup', 'hair']) {
     if (name !== 'hair') {
       await page.evaluate(bytes => openFile(new File([new Uint8Array(bytes)], 'fixture.png',
         {type:'image/png'})), [...png]);
-      await page.waitForFunction(() => !busy && layers.hair && layers.skin);
+      await page.waitForFunction(() => !state.busy && state.layers.hair && state.layers.skin);
     }
     await page.route('**/fixture.js', route => route.fulfill({path:path.join(__dirname,name+'.js')}));
     await page.addScriptTag({url:'/fixture.js'});
@@ -45,11 +45,11 @@ test('native Space, modal focus and menu shortcuts', async t=>{
   assert.equal(await page.getByRole('dialog').isVisible(),false);
   assert.equal(await page.evaluate(()=>{
     $('makeupZone').dispatchEvent(new KeyboardEvent('keydown',{key:'m',bubbles:true}));
-    return view;
+    return state.view;
   }),'over');
   await page.evaluate(()=>document.activeElement.blur());
   await page.keyboard.down('Space');
-  assert.equal(await page.evaluate(()=>spaceDown),true);
+  assert.equal(await page.evaluate(()=>state.spaceDown),true);
   await page.keyboard.up('Space');
   assert.deepEqual(errors,[]);
 });
