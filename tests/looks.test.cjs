@@ -80,6 +80,22 @@ test('painted highlights colour only the hair under the strokes', async t => {
   assert.deepEqual(errors, []);
 });
 
+test('highlights do not change smoothed skin', async t => {
+  const {page, errors} = await openHair(t);
+  const r = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = state.W; c.height = state.H;
+    c.getContext('2d').fillRect(0, 0, state.W, state.H);
+    makeLayer('skin', c); maskChanged('skin'); state.sk.smooth = 100;
+    const spots = [[4, 90], [39, 90], [81, 100], [121, 80]], at = f => spots.flatMap(p => f(...p));
+    render();
+    state.bandsDirty = true; const before = at(render());
+    ensureLights();
+    return far(before, at(render()));
+  });
+  assert.equal(r, 0);
+  assert.deepEqual(errors, []);
+});
+
 test('hair presets carry the Hair tab to another photo and can be undone', async t => {
   const {page, errors} = await openHair(t);
   const r = await page.evaluate(async () => {

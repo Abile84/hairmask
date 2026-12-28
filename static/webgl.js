@@ -410,6 +410,7 @@ function prepareBands(){
   }
   const iod=state.face?Math.hypot(state.face[473][0]-state.face[468][0],state.face[473][1]-state.face[468][1]):Math.min(state.W,state.H)*0.22;
   const fine=Math.max(1.2,iod*0.006), coarse=Math.max(4,iod*0.028);
+  gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D,texTmp);   // packMask also uses this unit
   gl.bindFramebuffer(gl.FRAMEBUFFER,blurFbo);
   gl.viewport(0,0,w,h);
   for(const [pass,target,source,length] of [[blurX,texTmp,0,state.W],[blurY,texBands,6,state.H]]){
