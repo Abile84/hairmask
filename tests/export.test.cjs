@@ -255,6 +255,8 @@ test('a folder is processed without touching the open photo or the originals', a
     out.stopped = [$('batchList').rows.length < 4, batchRunning];
     return out;
   });
+  // Stopping can leave a mask request in flight: its handler must not fail when the page closes.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
   assert.deepEqual(
     r.rows.map(x => x[0]),
     ['a.png', 'b.png', 'B.webp', 'broken.jpg'],
