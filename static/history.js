@@ -1,5 +1,10 @@
+import {UNDO_BYTES,state,touch} from './state.js';
+import {makeupSettings} from './settings.js';
+import {updButtons} from './ui.js';
+import {eachFace} from './faces.js';
+
 /* ---------- recording edits ---------- */
-function irisValues(){
+export function irisValues(){
   if(!state.irisGeom) return null;
   const iris={};
   for(const S of ['R','L']){
@@ -8,31 +13,31 @@ function irisValues(){
   }
   return iris;
 }
-function editState(){
+export function editState(){
   const list=[];
   eachFace(i=>{ list[i]={fv:{...state.fv},mouth:{...state.mouth},makeup:makeupSettings(state.makeup),iris:irisValues()}; });
   return {kind:'state',face:state.faceIndex,faces:list,sk:{...state.sk},hair:hairState()};
 }
-function undoCost(entry){
+export function undoCost(entry){
   if(entry.kind==='looks') return 4096+8192*entry.looks.length;
   if(entry.kind==='free') return entry.patches.reduce((n,p)=>n+p.data.byteLength,0);
   return entry.kind==='mask' ? (entry.d.data??entry.d).byteLength : 4096*entry.faces.length;   // ImageData or alpha
 }
-function pushUndo(entry){
+export function pushUndo(entry){
   for(const u of state.redo) state.undoBytes-=undoCost(u);
   state.redo=[];
   state.undo.push(entry); state.undoBytes+=undoCost(entry);
   trimHistory(); updButtons();
 }
-function trimHistory(){   // undo and redo share the limit: drop the entries farthest from now
+export function trimHistory(){   // undo and redo share the limit: drop the entries farthest from now
   while(state.undoBytes>UNDO_BYTES && (state.undo.length>1 || state.redo.length>1)) state.undoBytes-=undoCost((state.undo.length>1?state.undo:state.redo).shift());
 }
-function recordEdit(before){
+export function recordEdit(before){
   if(!state.img || JSON.stringify(before)===JSON.stringify(editState())) return;
   pushUndo(before);
   touch();
 }
-function bindSlider(el,set,initial=0){
+export function bindSlider(el,set,initial=0){
   let start=null, clicks=[];
   el.onpointerdown=()=>{ start=editState(); };
   el.oninput=()=>{
@@ -62,8 +67,8 @@ function bindSlider(el,set,initial=0){
 }
 
 // All the settings of the Hair tab. Masks and painted highlights belong to the photo.
-function hairState(){ return {...state.roots,tips:{...state.tips},lights:{...state.lights}}; }
-function bindSwatch(picker,field,apply,current){
+export function hairState(){ return {...state.roots,tips:{...state.tips},lights:{...state.lights}}; }
+export function bindSwatch(picker,field,apply,current){
   let before=null;
   picker.oninput=()=>{ before??=editState(); apply(picker.value); };
   picker.onchange=()=>{

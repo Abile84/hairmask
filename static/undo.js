@@ -1,3 +1,14 @@
+import {$,draw,state,touch} from './state.js';
+import {alphaCopy,alphaImage,maskChanged,readAlpha} from './masks.js';
+import {selectPrecision,updButtons} from './ui.js';
+import {editState,trimHistory,undoCost} from './history.js';
+import {fieldPatch,initField,restoreField} from './liquify.js';
+import {growIrisFix,paintIris} from './iris.js';
+import {skinStats} from './skin.js';
+import {endStroke} from './stroke.js';
+import {applyState} from './panels.js';
+import {buildLooks} from './looks.js';
+
 /* ---------- undo and redo ---------- */
 // What must be stored to come back here after applying u, over the same area.
 function inverseOf(u){
@@ -55,7 +66,7 @@ function stepHistory(from,to){
   applyEdit(u);
   state.colorDirty=true; updButtons(); draw();
 }
-function doUndo(){ stepHistory(state.undo,state.redo); }
-function doRedo(){ stepHistory(state.redo,state.undo); }
+export function doUndo(){ stepHistory(state.undo,state.redo); }
+export function doRedo(){ stepHistory(state.redo,state.undo); }
 $('undo').onclick=doUndo;
 $('redo').onclick=doRedo;

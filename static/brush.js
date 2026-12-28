@@ -1,3 +1,15 @@
+import {activeLayer,cv,draw,editingFreckles,freeLayer,state} from './state.js';
+import {readAlpha} from './masks.js';
+import {pressure,setHard,setSize} from './ui.js';
+import {cssSize,nearSplit,toImg,zoomAt} from './view.js';
+import {editState} from './history.js';
+import {warpFns} from './warp.js';
+import {dragIris,hitIris,readIrisAlpha} from './iris.js';
+import {placeMole} from './skin.js';
+import {placeFreckle} from './makeup.js';
+import {curMode,dab,endStroke,flush,strokeTo} from './stroke.js';
+import {faceAt,selectFace} from './panels.js';
+
 /* ---------- pointer on the photo ---------- */
 cv.addEventListener('pointerdown',e=>{
   if(!state.img || state.stroke) return;

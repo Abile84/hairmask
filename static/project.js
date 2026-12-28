@@ -1,8 +1,17 @@
+import {HAIR_FINISH,defaultLights,state} from './state.js';
+import {FACE_DEF,MOUTH_DEF,PAIRED,SIDED,SKIN_DEF,faceValues,faceValuesV1,hairControls,makeupSettings} from './settings.js';
+import {SMAX} from './ui.js';
+import {MAX_FACES,eachFace} from './faces.js';
+import {irisValues} from './history.js';
+import {fieldPatch} from './liquify.js';
+import {HAIR_CHART,HAIR_REFLEXES} from './hair.js';
+import {MAX_LOOKS,savedLooks} from './looks.js';
+
 /* ---------- project (.hairmask) ----------
    One file: "HMPROJ1\n", uint32 LE length of a JSON header, the JSON, then the parts it lists
    (original photo bytes, edited mask as grayscale PNG). The face points are stored too, so the
    liquify and the iris ellipses come back exactly even if the face model changes. */
-const PMAGIC='HMPROJ1\n';
+export const PMAGIC='HMPROJ1\n';
 function pngBlob(c){
   return new Promise((resolve,reject)=>c.toBlob(blob=>{
     if(blob) resolve(blob); else reject(new Error('Could not save the mask.'));
@@ -24,7 +33,7 @@ function pngChunk(type,data){
 function pause(){
   return new Promise(resolve=>{ const c=new MessageChannel(); c.port1.onmessage=()=>{ c.port1.close(); resolve(); }; c.port2.postMessage(0); });
 }
-async function maskPNG(A=state.layers.hair.A){
+export async function maskPNG(A=state.layers.hair.A){
   const {W,H}=state;
   const header=new Uint8Array(13), view=new DataView(header.buffer);
   view.setUint32(0,W); view.setUint32(4,H); header[8]=8;
@@ -46,7 +55,7 @@ async function maskPNG(A=state.layers.hair.A){
 // reuse: keep the encoded masks until maskChanged().
 // HairMask 0.2.0 rejects the third shade: store it only when it was used.
 const usesLights=()=>state.layers.lights?.modified || JSON.stringify(state.lights)!==JSON.stringify(defaultLights);
-async function projectParts(reuse=false){
+export async function projectParts(reuse=false){
   const encode=(layer,run)=>{
     if(!reuse) return run();
     if(!layer.png){ const png=layer.png=run(); png.catch(()=>{ if(layer.png===png) layer.png=null; }); }
@@ -80,12 +89,12 @@ async function projectParts(reuse=false){
   const [image,...tail]=parts;
   return {head:[PMAGIC,len,js],image,tail};
 }
-async function projectBlob(){
+export async function projectBlob(){
   const {head,image,tail}=await projectParts();
   return new Blob([...head,image,...tail],{type:'application/octet-stream'});
 }
 // Checks shared by projects and presets. They throw before anything in the editor changes.
-const valid={
+export const valid={
   check(ok){ if(!ok) throw new Error('Invalid project data.'); },
   range:(lo,hi)=>v=>Number.isFinite(v) && v>=lo && v<=hi,
   bool:v=>typeof v==='boolean',
@@ -138,7 +147,7 @@ const valid={
     valid.check(!PAIRED.some(k=>k in values && (k+'L' in values || k+'R' in values)));
   }
 };
-function validateProject(m,file,start){
+export function validateProject(m,file,start){
   const {check,range,bool,record,settings,sliders}=valid;
   record(m);
   if(m.app!=='HairMask' || ![1,2].includes(m.v)) throw new Error('Unsupported project version.');

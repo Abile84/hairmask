@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { load, context } = require('./browser.cjs');
-const { openPhoto, edit, drafts, stored, ready } = require('./drafts.cjs');
+const { offered, openPhoto, edit, drafts, stored, ready } = require('./drafts.cjs');
 
 test('a browser crash restores photo, masks and adjustments', async t => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'hairmask-test-'));
@@ -36,6 +36,7 @@ test('a browser crash restores photo, masks and adjustments', async t => {
   await closed;
 
   const {page, png, errors} = await launch();
+  await offered(page);
   assert.equal(await page.locator('#recoverName').textContent(), 'portrait.png');
   assert.match(await page.locator('#recoverTime').textContent(), /\d/);
   await page.click('#recoverYes');

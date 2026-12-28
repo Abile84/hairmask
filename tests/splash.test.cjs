@@ -21,10 +21,11 @@ test('startup delay, animated logo, queued photo and reduced motion', async t =>
   }
 
   const fast = await launch();
+  const splash = await page.locator('#splash').elementHandle();
   await page.clock.runFor(299);
   await fast();
   await page.clock.runFor(301);
-  assert.equal(await page.evaluate(() => splash.classList.contains('play')), false);
+  assert.equal(await splash.evaluate(el => el.classList.contains('play')), false);
 
   const ready = await launch();
   await page.clock.runFor(299);
@@ -40,7 +41,7 @@ test('startup delay, animated logo, queued photo and reduced motion', async t =>
   }, [...png]);
   assert.equal(await page.evaluate(() => pendingFile?.name), 'drop.png');
   await ready();
-  assert.equal(await page.evaluate(() => splash.className), 'play');
+  assert.equal(await page.locator('#splash').evaluate(el => el.className), 'play');
   await page.clock.runFor(200);
   assert.equal(await page.locator('#splash').count(), 0);
   await page.waitForFunction(() => state.file?.name==='drop.png' && state.layers.hair && !state.busy);

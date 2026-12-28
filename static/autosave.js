@@ -2,16 +2,20 @@
    Unsaved work is copied to IndexedDB after a pause. Each tab owns one draft and holds a Web Lock
    with its id: the browser frees the lock when the tab closes or crashes, so an unlocked draft is
    lost work that another tab can offer. The photo is stored apart to write it only once. */
+import {$,batchPage,hooks,state} from './state.js';
+import {setErr} from './ui.js';
+import {projectParts} from './project.js';
+
 const DRAFT_PAUSE=2000, DRAFT_MAX_WAIT=30000;
 // The hidden page of a folder in progress has nothing to recover.
-const draftsOn=!(window!==parent && location.hash==='#batch') && !!(window.indexedDB && navigator.locks && crypto.randomUUID);
+export const draftsOn=!batchPage && !!(window.indexedDB && navigator.locks && crypto.randomUUID);
 let draftId=draftsOn?crypto.randomUUID():'', draftUnlock=null, draftDb=null;
-let draftPhoto=null;        // image whose photo is already stored under draftId
-let draftRevision=0;        // last revision stored, or that needs no copy
+export let draftPhoto=null;        // image whose photo is already stored under draftId
+export let draftRevision=0;        // last revision stored, or that needs no copy
 let draftToken=0;           // bumped when the copy is removed, to drop a write in progress
-let draftTimer=0, draftSince=0, draftWriting=false, draftFailed=false;
+export let draftTimer=0, draftSince=0, draftWriting=false, draftFailed=false;
 
-function openDrafts(){
+export function openDrafts(){
   return draftDb??=new Promise((resolve,reject)=>{
     const forget=()=>{ draftDb=draftPhoto=null; };
     const r=indexedDB.open('hairmask',1);
@@ -26,7 +30,7 @@ function openDrafts(){
   });
 }
 // Runs one transaction. The caller must not await between opening the database and this call.
-function draftTx(db,mode,run){
+export function draftTx(db,mode,run){
   return new Promise((resolve,reject)=>{
     const tx=db.transaction(['drafts','photos'],mode,{durability:'strict'});
     const r=run(tx.objectStore('drafts'),tx.objectStore('photos'));
@@ -35,7 +39,7 @@ function draftTx(db,mode,run){
   });
 }
 // Resolves to a release function, or null when another tab holds the draft.
-function lockDraft(id){
+export function lockDraft(id){
   return new Promise((resolve,reject)=>{
     navigator.locks.request('hairmask-draft-'+id,{ifAvailable:true},lock=>{
       if(!lock){ resolve(null); return; }
@@ -53,7 +57,7 @@ function scheduleDraft(wait=DRAFT_PAUSE){
 }
 hooks.changed=()=>scheduleDraft();
 hooks.idle=()=>{ if(draftRevision!==state.revision) scheduleDraft(); };   // edits made while busy
-async function writeDraft(){
+export async function writeDraft(){
   clearTimeout(draftTimer); draftTimer=0; draftSince=0;
   if(draftRevision===state.revision || !state.img) return;
   // setBusy(false) schedules again once the hair mask is ready.
@@ -83,15 +87,15 @@ async function writeDraft(){
   }finally{ draftWriting=false; }
 }
 // Recovered work goes on in the draft it came from.
-function adoptDraft(id,unlock){
+export function adoptDraft(id,unlock){
   draftId=id; draftUnlock=unlock; draftPhoto=state.img; draftRevision=state.revision;
   state.edited=true;
 }
-async function deleteDraft(id){
+export async function deleteDraft(id){
   await draftTx(await openDrafts(),'readwrite',(drafts,photos)=>{ drafts.delete(id); photos.delete(id); });
 }
 // The work is saved in a project, or the user replaced it.
-function dropDraft(){
+export function dropDraft(){
   clearTimeout(draftTimer); draftTimer=0; draftSince=0;
   draftRevision=state.revision; draftToken++; draftPhoto=null;
   if(draftUnlock) deleteDraft(draftId).catch(e=>console.warn('Could not delete the autosave copy',e));

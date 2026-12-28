@@ -1,3 +1,14 @@
+import {$,draw,inMakeup,state} from './state.js';
+import {MAKEUP_ZONES,portableMakeup} from './settings.js';
+import {setErr} from './ui.js';
+import {editState,hairState,recordEdit} from './history.js';
+import {setCTab} from './skin.js';
+import {syncMakeup} from './makeup.js';
+import {endStroke} from './stroke.js';
+import {restoreHair} from './hairpanel.js';
+import {setView} from './panels.js';
+import {valid} from './project.js';
+
 /* ---------- makeup and hair presets ---------- */
 function readMakeupPreset(text){
   const invalid=new Error('Invalid makeup preset.');
@@ -25,7 +36,7 @@ function saveMakeupPreset(){
   return savePreset('.hmlook','HairMask makeup preset',{format:'HairMask.Makeup',version:1,makeup:portableMakeup(state.makeup)});
 }
 
-async function openMakeupPreset(f){
+export async function openMakeupPreset(f){
   const target=state.img;
   if(!target){ setErr('Open a photo first.'); return; }
   let settings;
@@ -62,7 +73,7 @@ async function savePreset(extension,description,data){
     if(e.name!=='AbortError') setErr('Could not save the preset.');
   }
 }
-function downloadBlob(blob,name){
+export function downloadBlob(blob,name){
   const url=URL.createObjectURL(blob), link=document.createElement('a');
   link.href=url; link.download=name; link.click();
   setTimeout(()=>URL.revokeObjectURL(url),5000);
@@ -88,7 +99,7 @@ function readHairPreset(text){
     return valid.hair(data.hair);
   }catch{ throw invalid; }
 }
-async function openHairPreset(f){
+export async function openHairPreset(f){
   const target=state.img;
   if(!target){ setErr('Open a photo first.'); return; }
   let hair;

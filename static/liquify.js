@@ -1,13 +1,17 @@
+import {state} from './state.js';
+import {gl,newTexture,upload} from './gl.js';
+import {brushScale,grow,penOpacity} from './ui.js';
+
 /* ---------- Liquify ----------
    Forward displacement in photo pixels, sampled at the centres of a half-size grid. */
-let field=null, fieldDirty=null, fw=0, fh=0;
-let texField, floatField, fieldAllocated=false;
-function initField(patch){
+export let field=null, fieldDirty=null, fw=0, fh=0;
+export let texField, floatField, fieldAllocated=false;
+export function initField(patch){
   fw=Math.ceil(state.W/2); fh=Math.ceil(state.H/2);
   field=state.fieldBox=fieldDirty=null; fieldAllocated=false;
   if(patch) restoreField(patch);
 }
-function initFieldTexture(){
+export function initFieldTexture(){
   floatField=!!(gl.getExtension('OES_texture_float') && gl.getExtension('OES_texture_float_linear'));
   texField=newTexture(gl.LINEAR); upload(6,texField,null);
   fieldAllocated=false; fieldDirty=state.fieldBox && {...state.fieldBox};
@@ -24,20 +28,20 @@ function copyRect(src,srcWidth,dst,x,y,w,h,write){
     else dst.set(src.subarray(a,a+2*w),b);
   }
 }
-function fieldPatch(box){
+export function fieldPatch(box){
   const {x0,y0,x1,y1}=box, w=x1-x0, h=y1-y0;
   const data=new Float32Array(2*w*h);
   copyRect(field,fw,data,x0,y0,w,h,false);
   return {x0,y0,x1,y1,data};
 }
-function restoreField(patch){
+export function restoreField(patch){
   const {x0,y0,x1,y1,data}=patch;
   field??=new Float32Array(2*fw*fh);
   copyRect(field,fw,data,x0,y0,x1-x0,y1-y0,true);
   state.fieldBox=unionBox(state.fieldBox,{x0,y0,x1,y1});
   fieldDirty=unionBox(fieldDirty,{x0,y0,x1,y1});
 }
-function bindField(pWarp){
+export function bindField(pWarp){
   gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D,texField);
   gl.uniform1i(pWarp.uField,6);
   gl.uniform1i(pWarp.uFree,state.warpOn && state.fieldBox ? (floatField?1:2) : 0);
@@ -61,14 +65,14 @@ function bindField(pWarp){
   else gl.texImage2D(gl.TEXTURE_2D,0,fmt,fw,fh,0,fmt,type,data);
   fieldAllocated=true; fieldDirty=null;
 }
-function fieldAt([x,y]){
+export function fieldAt([x,y]){
   const u=Math.max(0,Math.min(fw-1,x*fw/state.W-.5)), v=Math.max(0,Math.min(fh-1,y*fh/state.H-.5));
   const i=Math.floor(u), j=Math.floor(v), a=u-i, b=v-j;
   const at=(x,y,k)=>field[2*(Math.min(y,fh-1)*fw+Math.min(x,fw-1))+k];
   const row=(y,k)=>at(i,y,k)*(1-a)+at(i+1,y,k)*a;
   return [0,1].map(k=>row(j,k)*(1-b)+row(j+1,k)*b);
 }
-function freeDab(st,x,y,p){
+export function freeDab(st,x,y,p){
   const dx=x-st.lastX, dy=y-st.lastY;
   st.lastX=x; st.lastY=y;
   const push=st.tool==='push', restore=st.tool==='restore';

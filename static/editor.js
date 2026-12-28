@@ -1,3 +1,21 @@
+import {$,draw,inMakeup,state} from './state.js';
+import {setCursor,setErr,setHard,setMode,setOpac,setSize,updButtons} from './ui.js';
+import {fit,toggleSplit,zoomCenter,zoomTo} from './view.js';
+import {toggleIrisHandles} from './iris.js';
+import {buildColorPanels,setCTab,toggleSkinShow} from './skin.js';
+import {initMakeupControls} from './makeup.js';
+import {buildFacePanel,randomFace,selectFree,toggleProtection} from './face.js';
+import {setView} from './panels.js';
+import {modelRequest} from './detect.js';
+import {toggleLooks} from './looks.js';
+import {doRedo,doUndo} from './undo.js';
+import {finishStart,pickFile,save,saveProject} from './files.js';
+import {recoverDrafts} from './recover.js';
+import {saveColor} from './export.js';
+import './canvas.js';
+import './brush.js';
+import {batchRunning} from './batch.js';
+
 /* ---------- shortcuts and startup ---------- */
 initMakeupControls();
 const helpDialog=$('help');

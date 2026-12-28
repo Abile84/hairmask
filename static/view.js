@@ -1,13 +1,15 @@
+import {$,cv,draw,state} from './state.js';
+
 /* ---------- zoom and position of the photo ---------- */
-function cssSize(){const r=cv.getBoundingClientRect(); return [r.width,r.height];}
-function fit(){
+export function cssSize(){const r=cv.getBoundingClientRect(); return [r.width,r.height];}
+export function fit(){
   if(!state.img) return;
   state.zoomAnim++;
   const [cw,ch]=cssSize();
   state.s=Math.min(cw/state.W,ch/state.H)*0.96; state.ox=(cw-state.W*state.s)/2; state.oy=(ch-state.H*state.s)/2; draw();
 }
 /* frame the face (landmarks + margin) in the free area right of the face panel, animated */
-function fitFace(){
+export function fitFace(){
   if(!state.img || !state.face) return;
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(const [x,y] of state.face){ x0=Math.min(x0,x); y0=Math.min(y0,y); x1=Math.max(x1,x); y1=Math.max(y1,y); }
@@ -17,7 +19,7 @@ function fitFace(){
   const aw=cw-left, ns=Math.min(32,Math.min(aw/(x1-x0),ch/(y1-y0)));
   animateView(ns,left+aw/2-(x0+x1)/2*ns,ch/2-(y0+y1)/2*ns);
 }
-function animateView(ns,tx,ty){
+export function animateView(ns,tx,ty){
   const s0=state.s, ox0=state.ox, oy0=state.oy, t0=performance.now(), id=++state.zoomAnim;
   const step=now=>{
     if(id!==state.zoomAnim) return;
@@ -28,15 +30,15 @@ function animateView(ns,tx,ty){
   };
   requestAnimationFrame(step);
 }
-function zoomAt(px,py,f){
+export function zoomAt(px,py,f){
   state.zoomAnim++;
   const ns=Math.min(32,Math.max(0.02,state.s*f));
   state.ox=px-(px-state.ox)*ns/state.s; state.oy=py-(py-state.oy)*ns/state.s; state.s=ns; draw();
 }
 /* before/after: original left of the divider, result right of it */
-function splitOn(){ return state.split && !state.showOrig && (state.view==='color'||state.view==='face'); }
-function nearSplit(px){ return splitOn() && Math.abs(px-state.splitX*cssSize()[0])<8; }
-function toggleSplit(){
+export function splitOn(){ return state.split && !state.showOrig && (state.view==='color'||state.view==='face'); }
+export function nearSplit(px){ return splitOn() && Math.abs(px-state.splitX*cssSize()[0])<8; }
+export function toggleSplit(){
   state.split=!state.split;
   if(state.split && state.img){   // start in the middle of the visible part of the photo
     const cw=cssSize()[0], x0=Math.max(0,state.ox), x1=Math.min(cw,state.ox+state.W*state.s);
@@ -44,11 +46,11 @@ function toggleSplit(){
   }
   $('vSplit').classList.toggle('on',state.split); cv.style.cursor=''; state.colorDirty=true; draw();
 }
-function toImg(e){ const r=cv.getBoundingClientRect(); const px=e.clientX-r.left, py=e.clientY-r.top; return [px,py,(px-state.ox)/state.s,(py-state.oy)/state.s]; }
+export function toImg(e){ const r=cv.getBoundingClientRect(); const px=e.clientX-r.left, py=e.clientY-r.top; return [px,py,(px-state.ox)/state.s,(py-state.oy)/state.s]; }
 $('vSplit').onclick=toggleSplit;
 $('fit').onclick=fit;
-function zoomCenter(f){ if(!state.img) return; const [cw,ch]=cssSize(); zoomAt(cw/2,ch/2,f); }
-function zoomTo(ns){ if(!state.img) return; const [cw,ch]=cssSize(); zoomAt(cw/2,ch/2,ns/state.s); }
+export function zoomCenter(f){ if(!state.img) return; const [cw,ch]=cssSize(); zoomAt(cw/2,ch/2,f); }
+export function zoomTo(ns){ if(!state.img) return; const [cw,ch]=cssSize(); zoomAt(cw/2,ch/2,ns/state.s); }
 $('zIn').onclick=()=>zoomCenter(1.25);
 $('zOut').onclick=()=>zoomCenter(1/1.25);
 $('z100').onclick=()=>zoomTo(1/state.dpr);

@@ -1,5 +1,15 @@
+import {draw,inMakeup,state} from './state.js';
+import {BROWS,EYE,LIPS,makeupSettings,readFaceValues} from './settings.js';
+import {makeLayer} from './masks.js';
+import {setErr,updButtons} from './ui.js';
+import {fitFace} from './view.js';
+import {clearFaces,eachFace,newFace} from './faces.js';
+import {measureEyes,paintIris,setIrisGeom} from './iris.js';
+import {buildMouth,skinStats} from './skin.js';
+import {buildFacePanel} from './face.js';
+
 /* ---------- requests to the models ---------- */
-async function modelRequest(url,options){
+export async function modelRequest(url,options){
   let r;
   try{ r=await fetch(url,options); }
   catch{ throw new Error('Cannot reach HairMask. Restart HairMask.bat.'); }
@@ -9,7 +19,7 @@ async function modelRequest(url,options){
   }
   return r;
 }
-async function runFace(){
+export async function runFace(){
   const f=state.file; clearFaces(); state.face=null; delete state.layers.iris; state.irisGeom=null; state.irisData=null; state.faceErr=''; state.irisTexDirty=state.colorDirty=true; buildFacePanel();
   try{
     const r=await modelRequest('/face',{method:'POST',body:f,signal:state.photoRequests.signal});
@@ -21,7 +31,7 @@ async function runFace(){
   }catch(e){ if(f===state.file) state.faceErr=e.message||'Error'; }
   if(f===state.file){ buildFacePanel(); buildSkin(); if((inMakeup()||state.view==='face'||(state.view==='color'&&state.cTab==='mouth'))&&state.faceErr) setErr(state.faceErr); if(state.view==='face'&&state.face&&state.faces.length<2) fitFace(); draw(); updButtons(); }
 }
-async function runSkin(){
+export async function runSkin(){
   const f=state.file; state.skinBm=null; delete state.layers.skin; state.skinErr=''; state.skinTexDirty=state.colorDirty=true;
   try{
     const r=await modelRequest('/skin',{method:'POST',body:f,signal:state.photoRequests.signal});
@@ -53,7 +63,7 @@ function buildSkin(){
   makeLayer('skin',c); state.skinBm=null; skinStats(); state.skinTexDirty=state.colorDirty=true; draw();
 }
 // list: points of each face, with the values stored in a project if any. The first keeps the current adjustments.
-function useFaces(list){
+export function useFaces(list){
   clearFaces();
   state.face=list[0].points; state.faceErr='';
   for(const {points,values,mouth,makeup} of list.slice(1)){
@@ -69,4 +79,4 @@ function useFaces(list){
   paintIris(); state.bandsDirty=state.colorDirty=true;
   buildFacePanel(); buildSkin(); updButtons(); draw();
 }
-function useFace(points,iris){ useFaces([{points,iris}]); }
+export function useFace(points,iris){ useFaces([{points,iris}]); }
