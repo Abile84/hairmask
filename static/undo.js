@@ -1,29 +1,29 @@
 function irisValues(){
-  if(!irisGeom) return null;
+  if(!state.irisGeom) return null;
   const iris={};
   for(const S of ['R','L']){
-    const {c,rx,ry,pc,prx,pry}=irisGeom[S];
+    const {c,rx,ry,pc,prx,pry}=state.irisGeom[S];
     iris[S]={c:[...c],rx,ry,pc:[...pc],prx,pry};
   }
   return iris;
 }
 function editState(){
   const list=[];
-  eachFace(i=>{ list[i]={fv:{...fv},mouth:{...mouth},makeup:makeupSettings(makeup),iris:irisValues()}; });
-  return {kind:'state',face:faceIndex,faces:list,sk:{...sk},hair:hairState()};
+  eachFace(i=>{ list[i]={fv:{...state.fv},mouth:{...state.mouth},makeup:makeupSettings(state.makeup),iris:irisValues()}; });
+  return {kind:'state',face:faceIndex,faces:list,sk:{...state.sk},hair:hairState()};
 }
 // Takes ownership of the state. Faces it does not know keep their adjustments.
-function applyState(state){
-  sk=state.sk; restoreHair(state.hair);
+function applyState(saved){
+  state.sk=saved.sk; restoreHair(saved.hair);
   let moved=false;
   eachFace(i=>{
-    const f=state.faces[i]; if(!f) return;
-    ({fv,mouth,makeup}=f);
-    if(!f.iris || !irisGeom || JSON.stringify(f.iris)===JSON.stringify(irisValues())) return;
+    const f=saved.faces[i]; if(!f) return;
+    ({fv:state.fv,mouth:state.mouth,makeup:state.makeup}=f);
+    if(!f.iris || !state.irisGeom || JSON.stringify(f.iris)===JSON.stringify(irisValues())) return;
     setIrisGeom(f.iris); moved=true;
   });
   if(moved) paintIris();
-  if(state.face<faces.length) switchFace(state.face);   // show where the change is
+  if(saved.face<faces.length) switchFace(saved.face);   // show where the change is
   syncMakeup(); buildFacePanel(); buildColorPanels(); touch();
 }
 function undoCost(entry){
@@ -32,16 +32,16 @@ function undoCost(entry){
   return entry.kind==='mask' ? (entry.d.data??entry.d).byteLength : 4096*entry.faces.length;   // ImageData or alpha
 }
 function pushUndo(entry){
-  for(const u of redo) undoBytes-=undoCost(u);
-  redo=[];
-  undo.push(entry); undoBytes+=undoCost(entry);
+  for(const u of state.redo) state.undoBytes-=undoCost(u);
+  state.redo=[];
+  state.undo.push(entry); state.undoBytes+=undoCost(entry);
   trimHistory(); updButtons();
 }
 function trimHistory(){   // undo and redo share the limit: drop the entries farthest from now
-  while(undoBytes>UNDO_BYTES && (undo.length>1 || redo.length>1)) undoBytes-=undoCost((undo.length>1?undo:redo).shift());
+  while(state.undoBytes>UNDO_BYTES && (state.undo.length>1 || state.redo.length>1)) state.undoBytes-=undoCost((state.undo.length>1?state.undo:state.redo).shift());
 }
 function recordEdit(before){
-  if(!img || JSON.stringify(before)===JSON.stringify(editState())) return;
+  if(!state.img || JSON.stringify(before)===JSON.stringify(editState())) return;
   pushUndo(before);
   touch();
 }
@@ -67,8 +67,8 @@ function bindSlider(el,set,initial=0){
   el.ondblclick=()=>{
     finish();
     const before=clicks[0]||editState();
-    for(const state of clicks.reverse()){
-      if(undo.at(-1)===state) undoBytes-=undoCost(undo.pop());
+    for(const entry of clicks.reverse()){
+      if(state.undo.at(-1)===entry) state.undoBytes-=undoCost(state.undo.pop());
     }
     clicks=[]; el.value=initial; set(initial); recordEdit(before); updButtons();
   };
@@ -76,18 +76,18 @@ function bindSlider(el,set,initial=0){
 // What must be stored to come back here after applying u, over the same area.
 function inverseOf(u){
   if(u.kind==='state') return editState();
-  if(u.kind==='looks') return {kind:'looks',looks};
+  if(u.kind==='looks') return {kind:'looks',looks:state.looks};
   if(u.kind==='free'){
-    if(!fieldBox) return {kind:'free',box:null,patches:[]};
-    return {kind:'free',box:{...fieldBox},patches:(u.box?u.patches:[fieldBox]).map(fieldPatch)};
+    if(!state.fieldBox) return {kind:'free',box:null,patches:[]};
+    return {kind:'free',box:{...state.fieldBox},patches:(u.box?u.patches:[state.fieldBox]).map(fieldPatch)};
   }
-  const layer=layers[u.layer], {x,y,w,h}=u;
+  const layer=state.layers[u.layer], {x,y,w,h}=u;
   const now={kind:'mask',layer:u.layer,x,y,w,h,modified:layer.modified};
   if(u.layer==='iris'){
     growIrisFix(x,y,w,h);
-    now.d=irisFix.ctx.getImageData(x-irisFix.x,y-irisFix.y,w,h);
+    now.d=state.irisFix.ctx.getImageData(x-state.irisFix.x,y-state.irisFix.y,w,h);
   }else now.d=alphaCopy(layer,x,y,w,h);
-  if(u.precision!==undefined) Object.assign(now,{precision:precise,time:tModel});
+  if(u.precision!==undefined) Object.assign(now,{precision:state.precise,time:state.tModel});
   return now;
 }
 function applyEdit(u){
@@ -95,22 +95,22 @@ function applyEdit(u){
     if(!u.box) initField();
     else{
       for(const patch of u.patches) restoreField(patch);
-      fieldBox=u.box;
+      state.fieldBox=u.box;
     }
     touch(); return;
   }
   if(u.kind==='state'){ applyState(u); return; }
-  if(u.kind==='looks'){ looks=u.looks; touch(); buildLooks(); return; }
-  const layer=layers[u.layer];
+  if(u.kind==='looks'){ state.looks=u.looks; touch(); buildLooks(); return; }
+  const layer=state.layers[u.layer];
   if(u.precision!==undefined){
     selectPrecision(u.precision);
-    tModel=u.time;
+    state.tModel=u.time;
     touch();
   }
   layer.modified=u.modified;
   if(u.layer==='iris'){
-    if(!u.modified){ irisFix=null; layer.A=null; }
-    else irisFix.ctx.putImageData(u.d,u.x-irisFix.x,u.y-irisFix.y);
+    if(!u.modified){ state.irisFix=null; layer.A=null; }
+    else state.irisFix.ctx.putImageData(u.d,u.x-state.irisFix.x,u.y-state.irisFix.y);
     paintIris();
   }else{
     layer.ctx.putImageData(alphaImage(u.d,u.w,u.h),u.x,u.y);
@@ -120,14 +120,14 @@ function applyEdit(u){
   touch(u.layer==='hair');
 }
 function stepHistory(from,to){
-  if(busy) return;
-  if(irisDrag || stroke) endStroke();   // a finished stroke is a new edit and empties redo
+  if(state.busy) return;
+  if(state.irisDrag || state.stroke) endStroke();   // a finished stroke is a new edit and empties redo
   const u=from.pop(); if(!u) return;
   const back=inverseOf(u);
-  undoBytes+=undoCost(back)-undoCost(u);
+  state.undoBytes+=undoCost(back)-undoCost(u);
   to.push(back); trimHistory();
   applyEdit(u);
-  colorDirty=true; updButtons(); draw();
+  state.colorDirty=true; updButtons(); draw();
 }
-function doUndo(){ stepHistory(undo,redo); }
-function doRedo(){ stepHistory(redo,undo); }
+function doUndo(){ stepHistory(state.undo,state.redo); }
+function doRedo(){ stepHistory(state.redo,state.undo); }

@@ -53,14 +53,14 @@ function scheduleDraft(wait=DRAFT_PAUSE){
 }
 async function writeDraft(){
   clearTimeout(draftTimer); draftTimer=0; draftSince=0;
-  if(draftRevision===revision || !img) return;
+  if(draftRevision===revision || !state.img) return;
   // setBusy(false) schedules again once the hair mask is ready.
-  if(busy || !layers.hair) return;
-  if(draftWriting || stroke || irisDrag){ scheduleDraft(); return; }
+  if(state.busy || !state.layers.hair) return;
+  if(draftWriting || state.stroke || state.irisDrag){ scheduleDraft(); return; }
   draftWriting=true;
-  const photo=img, saved=revision, token=draftToken, image=file, name=file.name;
+  const photo=state.img, saved=revision, token=draftToken, image=state.file, name=state.file.name;
   // After a recovery, Save project still updates the same file.
-  const handle=window.FileSystemFileHandle && projHandle instanceof FileSystemFileHandle ? projHandle : null;
+  const handle=window.FileSystemFileHandle && state.projHandle instanceof FileSystemFileHandle ? state.projHandle : null;
   try{
     const [{head,tail},db]=await Promise.all([projectParts(true),openDrafts()]);
     draftUnlock??=await lockDraft(draftId);
@@ -110,7 +110,7 @@ async function recoverDrafts(){
     // A slow or blocked database must not stop the editor from starting.
     const drafts=await Promise.race([list,new Promise(resolve=>setTimeout(resolve,3000))]);
     if(drafts) return await offerDrafts(drafts);
-    const ticket=opening;
+    const ticket=state.opening;
     // The timer lets the editor finish starting first.
     list.then(late=>setTimeout(offerLate,0,late,ticket),draftError);
   }catch(e){ draftError(e); }
@@ -119,8 +119,8 @@ function draftError(e){ if(!$('err').textContent) setErr(e.message||'Could not r
 // The database answered after the editor had started. Never interrupt a photo opened meanwhile.
 async function offerLate(drafts,ticket){
   try{
-    if(!img && opening===ticket){
-      starting=true;   // files opened during the choice wait, as at startup
+    if(!state.img && state.opening===ticket){
+      state.starting=true;   // files opened during the choice wait, as at startup
       try{ await offerDrafts(drafts); }
       finally{ finishStart(); }
       return;
@@ -151,13 +151,13 @@ async function offerDrafts(drafts){
       if(choice==='discard') await deleteDraft(id);
       if(choice!=='restore') continue;
       if(!photo.result) throw new Error('The autosave copy is incomplete.');
-      const before=img;
+      const before=state.img;
       const work=new Blob([draft.head,photo.result,draft.tail]);
       if(draft.handle) fileHandles.set(work,draft.handle);
       await openProject(work);
-      if(img===before) return;   // openProject has shown the error
-      draftId=id; draftUnlock=unlock; draftPhoto=img; draftRevision=revision; kept=true;
-      edited=true;
+      if(state.img===before) return;   // openProject has shown the error
+      draftId=id; draftUnlock=unlock; draftPhoto=state.img; draftRevision=revision; kept=true;
+      state.edited=true;
       return;
     }finally{ if(!kept) unlock(); }
   }

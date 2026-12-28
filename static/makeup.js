@@ -72,9 +72,9 @@ function makeupSettings(source){
   result.freckles.hidden=Array.isArray(f?.hidden)?f.hidden.filter(i=>Number.isInteger(i) && i>=0 && i<360):[];
   return result;
 }
-let makeup=makeupSettings(), makeupZone='cheeks', makeupShow=false, makeupBypass=false;
-let texMakeup, makeupPoints=null, makeupBox=null, contours=null;
-function inMakeup(){ return view==='color' && cTab==='makeup'; }
+let makeupZone='cheeks';
+state.makeup=makeupSettings();
+function inMakeup(){ return state.view==='color' && cTab==='makeup'; }
 
 // A preset contains only transferable makeup. Manual dots are in photo
 // coordinates, while hidden IDs refer to the seeded, face-relative pattern.
@@ -107,34 +107,34 @@ function readMakeupPreset(text){
 }
 
 function saveMakeupPreset(){
-  return savePreset('.hmlook','HairMask makeup preset',{format:'HairMask.Makeup',version:1,makeup:portableMakeup(makeup)});
+  return savePreset('.hmlook','HairMask makeup preset',{format:'HairMask.Makeup',version:1,makeup:portableMakeup(state.makeup)});
 }
 
 async function openMakeupPreset(f){
-  const target=img;
+  const target=state.img;
   if(!target){ setErr('Open a photo first.'); return; }
   let settings;
   try{
     if(f.size>65536) throw new Error('Makeup preset is too large.');
     settings=readMakeupPreset(await f.text());
   }catch(e){
-    if(img===target) setErr(e.message||'Could not read the preset.');
+    if(state.img===target) setErr(e.message||'Could not read the preset.');
     return;
   }
-  if(img!==target) return;
-  if(stroke || irisDrag) endStroke();
+  if(state.img!==target) return;
+  if(state.stroke || state.irisDrag) endStroke();
   const before=editState();
-  settings.freckles.points=makeup.freckles.points;
-  makeup=settings;
-  makeupShow=makeupBypass=false;
+  settings.freckles.points=state.makeup.freckles.points;
+  state.makeup=settings;
+  state.makeupShow=state.makeupBypass=false;
   $('paintFreckles').setAttribute('aria-pressed',false);
   recordEdit(before);
   if(!inMakeup()){ setView('color'); setCTab('makeup'); }
-  syncMakeup(); setErr(colorErr||faceErr||skinErr||'');
+  syncMakeup(); setErr(colorErr||state.faceErr||state.skinErr||'');
 }
 
 function syncMakeup(){
-  const zone=makeup[makeupZone];
+  const zone=state.makeup[makeupZone];
   $('makeupZone').value=makeupZone;
   $('makeupPick').value=zone.hex;
   for(const id of ['scatterFreckles','paintFreckles'])
@@ -156,13 +156,13 @@ function syncMakeup(){
     el.value=zone[field]??0;
     el.nextElementSibling.textContent=el.value+'%';
   }
-  for(const [id,value] of [['makeupAmount',zone.amount],['makeupTotal',makeup.total]]){
+  for(const [id,value] of [['makeupAmount',zone.amount],['makeupTotal',state.makeup.total]]){
     $(id).value=value; $(id).nextElementSibling.textContent=value+'%';
   }
-  for(const [id,on] of [['makeupShow',makeupShow],['makeupBypass',makeupBypass]]){
+  for(const [id,on] of [['makeupShow',state.makeupShow],['makeupBypass',state.makeupBypass]]){
     $(id).classList.toggle('on',on); $(id).setAttribute('aria-pressed',on);
   }
-  colorDirty=true; draw();
+  state.colorDirty=true; draw();
 }
 function initMakeupControls(){
   const select=$('makeupZone');
@@ -189,7 +189,7 @@ function initMakeupControls(){
     button.style.background=button.value=hex;
     button.onclick=()=>{
       const before=editState();
-      makeup.brows.hex=hex; makeupBypass=false;
+      state.makeup.brows.hex=hex; state.makeupBypass=false;
       recordEdit(before); syncMakeup(); button.blur();
     };
     $('browPalette').append(button);
@@ -201,54 +201,54 @@ function initMakeupControls(){
     el.id='shape_'+field; el.min=controlMin(field);
     if(field==='edge') row.title='Soft / Defined · Double-click to reset';
     $('makeupTotal').parentElement.before(row);
-    bindSlider(el,n=>{ makeup[makeupZone][field]=n; makeupBypass=false; syncMakeup(); });
+    bindSlider(el,n=>{ state.makeup[makeupZone][field]=n; state.makeupBypass=false; syncMakeup(); });
   }
   $('paintFreckles').onclick=()=>{
     $('paintFreckles').setAttribute('aria-pressed',!editingFreckles());
     $('paintFreckles').blur(); setCursor();
   };
   $('scatterFreckles').onclick=()=>{
-    const before=editState(), f=makeup.freckles;
+    const before=editState(), f=state.makeup.freckles;
     f.seed=(f.seed+1)>>>0; f.hidden=[];
     if(!f.amount) f.amount=55;
-    makeupBypass=false; recordEdit(before); syncMakeup(); $('scatterFreckles').blur();
+    state.makeupBypass=false; recordEdit(before); syncMakeup(); $('scatterFreckles').blur();
   };
   $('matchSkin').onclick=()=>{
     $('matchSkin').blur();
     const hex=skinStats();
     if(!hex){ setErr('Not enough visible skin to sample color.'); return; }
-    setErr(faceErr||skinErr||'');
+    setErr(state.faceErr||state.skinErr||'');
     const before=editState();
-    makeup.base.hex=hex; makeupBypass=false;
+    state.makeup.base.hex=hex; state.makeupBypass=false;
     recordEdit(before); syncMakeup();
   };
   select.onchange=()=>{ makeupZone=select.value; select.blur(); syncMakeup(); };
-  $('makeupShow').onclick=()=>{ makeupShow=!makeupShow; makeupBypass=false; syncMakeup(); };
-  $('makeupBypass').onclick=()=>{ makeupBypass=!makeupBypass; makeupShow=false; syncMakeup(); };
+  $('makeupShow').onclick=()=>{ state.makeupShow=!state.makeupShow; state.makeupBypass=false; syncMakeup(); };
+  $('makeupBypass').onclick=()=>{ state.makeupBypass=!state.makeupBypass; state.makeupShow=false; syncMakeup(); };
   $('makeupReset').onclick=()=>{
     const before=editState();
-    makeup=makeupSettings(); makeupShow=makeupBypass=false;
+    state.makeup=makeupSettings(); state.makeupShow=state.makeupBypass=false;
     recordEdit(before); syncMakeup();
   };
   bindSwatch($('makeupPick'),$('makeupHex'),hex=>{
-    makeup[makeupZone].hex=hex.toLowerCase();
-    makeupBypass=false; syncMakeup(); touch();
-  },()=>makeup[makeupZone].hex);
-  bindSlider($('makeupAmount'),n=>{ makeup[makeupZone].amount=n; makeupBypass=false; syncMakeup(); });
-  bindSlider($('makeupTotal'),n=>{ makeup.total=n; makeupBypass=false; syncMakeup(); },makeupSettings().total);
+    state.makeup[makeupZone].hex=hex.toLowerCase();
+    state.makeupBypass=false; syncMakeup(); touch();
+  },()=>state.makeup[makeupZone].hex);
+  bindSlider($('makeupAmount'),n=>{ state.makeup[makeupZone].amount=n; state.makeupBypass=false; syncMakeup(); });
+  bindSlider($('makeupTotal'),n=>{ state.makeup.total=n; state.makeupBypass=false; syncMakeup(); },makeupSettings().total);
   syncMakeup();
 }
 
 // Two static face tiles and two independently updated masks for freckles and lashes.
 // All geometry is in photo coordinates, upstream of both liquify tools.
 function buildMakeupAtlas(){
-  const outline=visibleOutline(face);
-  contours=buildContourPaths(outline);
-  const points=outline.map(i=>face[i]);
+  const outline=visibleOutline(state.face);
+  state.contours=buildContourPaths(outline);
+  const points=outline.map(i=>state.face[i]);
   const xs=points.map(p=>p[0]), ys=points.map(p=>p[1]);
   const x=Math.max(0,Math.floor(Math.min(...xs))-2), y=Math.max(0,Math.floor(Math.min(...ys))-2);
-  const width=Math.min(W,Math.ceil(Math.max(...xs))+2)-x;
-  const height=Math.min(H,Math.ceil(Math.max(...ys))+2)-y;
+  const width=Math.min(state.W,Math.ceil(Math.max(...xs))+2)-x;
+  const height=Math.min(state.H,Math.ceil(Math.max(...ys))+2)-y;
   if(width<=0 || height<=0) return;
   const scale=Math.min(1,1024/Math.max(width,height),Math.floor(gl.getParameter(gl.MAX_TEXTURE_SIZE)/4)/width);
   const w=Math.ceil(width*scale), h=Math.ceil(height*scale);
@@ -256,7 +256,7 @@ function buildMakeupAtlas(){
   canvas.width=w; canvas.height=h;
   const g=canvas.getContext('2d',{willReadFrequently:true});
   const data=new Uint8Array(2*w*h*4);
-  const point=i=>[(face[i][0]-x)*w/width,(face[i][1]-y)*h/height];
+  const point=i=>[(state.face[i][0]-x)*w/width,(state.face[i][1]-y)*h/height];
   const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   const d=Math.max(1,distance(point(468),point(473)));
   const polygon=ids=>{
@@ -306,11 +306,10 @@ function buildMakeupAtlas(){
   channel(7,()=>{ for(const brow of BROWS) fill(brow,.012); });
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,4*w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,2*w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);
-  detailTiles={x,y,width,height,canvas,g};
-  makeupBox=[x/W,y/H,width/W,height/H];
+  state.detailTiles={x,y,width,height,canvas,g};
+  state.makeupBox=[x/state.W,y/state.H,width/state.W,height/state.H];
 }
 
-let detailTiles=null;
 function editingFreckles(){
   return inMakeup() && makeupZone==='freckles' && $('paintFreckles').getAttribute('aria-pressed')==='true';
 }
@@ -318,9 +317,9 @@ function editingFreckles(){
 // Generate in photo space. Each candidate always consumes the same random
 // values so changing density, hiding a spot or resizing cannot shuffle others.
 function freckleDots(f){
-  let state=f.seed;
-  const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
-  const dx=face[473][0]-face[468][0], dy=face[473][1]-face[468][1];
+  let seed=f.seed;
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const dx=state.face[473][0]-state.face[468][0], dy=state.face[473][1]-state.face[468][1];
   const d=Math.max(1,Math.hypot(dx,dy)), angle=Math.atan2(dy,dx);
   const radius=Math.max(1,d*.011)*(1+f.radius*.007);
   const dots=[], hidden=new Set(f.hidden);
@@ -334,40 +333,40 @@ function freckleDots(f){
     const extent=r*d*(1+f.spread*.005);
     const u=Math.cos(theta)*extent*(side?.40:.22), v=Math.sin(theta)*extent*(side?.19:.14);
     const t=angle-side*.24;
-    const x=(face[a][0]+face[b][0])/2+u*Math.cos(t)-v*Math.sin(t);
-    const y=(face[a][1]+face[b][1])/2+v*Math.cos(t)+u*Math.sin(t);
+    const x=(state.face[a][0]+state.face[b][0])/2+u*Math.cos(t)-v*Math.sin(t);
+    const y=(state.face[a][1]+state.face[b][1])/2+v*Math.cos(t)+u*Math.sin(t);
     dots.push({x,y,r:radius*size,alpha:opacity*(1-.5*r*r),tilt,id:i});
   }
-  f.points.forEach(([x,y],index)=>dots.push({x:x*W,y:y*H,r:radius*1.22,alpha:.95,tilt:angle,index}));
+  f.points.forEach(([x,y],index)=>dots.push({x:x*state.W,y:y*state.H,r:radius*1.22,alpha:.95,tilt:angle,index}));
   return dots;
 }
 
 function placeFreckle([x,y],remove){
-  if(!face || !layers.skin || x<0 || y<0 || x>=W || y>=H) return;
-  const before=editState(), f=makeup.freckles;
+  if(!state.face || !state.layers.skin || x<0 || y<0 || x>=state.W || y>=state.H) return;
+  const before=editState(), f=state.makeup.freckles;
   if(remove){
     let best, nearest=Infinity;
     for(const dot of freckleDots(f)){
       const dist=Math.hypot(dot.x-x,dot.y-y);
-      if(dist<nearest && dist<=dot.r+4/s){ best=dot; nearest=dist; }
+      if(dist<nearest && dist<=dot.r+4/state.s){ best=dot; nearest=dist; }
     }
     if(!best) return;
     if(best.index!=null) f.points.splice(best.index,1);
     else f.hidden.push(best.id);
   }else{
-    if(!layers.skin.ctx.getImageData(x,y,1,1).data[3] ||
-       layers.hair?.ctx.getImageData(x,y,1,1).data[3]===255) return;
-    f.points.push([x/W,y/H]);
+    if(!state.layers.skin.ctx.getImageData(x,y,1,1).data[3] ||
+       state.layers.hair?.ctx.getImageData(x,y,1,1).data[3]===255) return;
+    f.points.push([x/state.W,y/state.H]);
     if(!f.amount) f.amount=55;
   }
-  makeupBypass=false; recordEdit(before); syncMakeup();
+  state.makeupBypass=false; recordEdit(before); syncMakeup();
 }
 
 function updateFreckles(){
-  const f=makeup.freckles;
+  const f=state.makeup.freckles;
   const key=JSON.stringify([f.seed,f.points,f.hidden,...Object.keys(FRECKLE_CONTROLS).map(k=>f[k])]);
-  if(detailTiles.freckleKey===key) return;
-  const {x,y,width,height,canvas,g}=detailTiles;
+  if(state.detailTiles.freckleKey===key) return;
+  const {x,y,width,height,canvas,g}=state.detailTiles;
   g.clearRect(0,0,canvas.width,canvas.height);
   g.save(); g.scale(canvas.width/width,canvas.height/height); g.translate(-x,-y);
   const stop=.42-.004*f.soft;
@@ -380,15 +379,15 @@ function updateFreckles(){
   }
   g.restore();
   gl.texSubImage2D(gl.TEXTURE_2D,0,2*canvas.width,0,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
-  detailTiles.freckleKey=key;
+  state.detailTiles.freckleKey=key;
 }
 
 // Read the visible silhouette in eye-aligned coordinates. On three-quarter
 // portraits the far jaw landmarks can project over the mouth.
 function buildContourPaths(outline){
-  const [ox,oy]=face[468], dx=face[473][0]-ox, dy=face[473][1]-oy;
+  const [ox,oy]=state.face[468], dx=state.face[473][0]-ox, dy=state.face[473][1]-oy;
   const d2=Math.max(1,dx*dx+dy*dy);
-  const local=face.map(([x,y])=>[((x-ox)*dx+(y-oy)*dy)/d2,((y-oy)*dx-(x-ox)*dy)/d2]);
+  const local=state.face.map(([x,y])=>[((x-ox)*dx+(y-oy)*dy)/d2,((y-oy)*dx-(x-ox)*dy)/d2]);
   const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
   const paths=[], visibility=[];
   for(const side of [-1,1]){
@@ -421,17 +420,17 @@ function buildContourPaths(outline){
 // Centres follow the landmarks. Mirror horizontal shifts around the nose
 // and rotate both slider axes with the head, in source pixels before warp.
 function bindProductShapes(){
-  const dx=face[473][0]-face[468][0], dy=face[473][1]-face[468][1];
+  const dx=state.face[473][0]-state.face[468][0], dy=state.face[473][1]-state.face[468][1];
   const d=Math.max(1,Math.hypot(dx,dy)), shapes=[];
   function patch(zone,i,j,side,radius,tilt){
-    const a=face[i], b=face[j];
+    const a=state.face[i], b=state.face[j];
     const x=side*zone.x*.0022, y=zone.y*.0022;
     const angle=Math.atan2(dy,dx)-side*tilt;
     const r=d*radius*(1+zone.size*.0065);
     shapes.push((a[0]+b[0])/2+x*dx-y*dy,(a[1]+b[1])/2+x*dy+y*dx,
       Math.cos(angle)/r,Math.sin(angle)/r);
   }
-  const {blush,bronzer,highlight}=makeup;
+  const {blush,bronzer,highlight}=state.makeup;
   for(const side of [-1,1]){
     const left=side<0;
     patch(blush,left?205:425,left?50:280,side,.49,.32);
@@ -442,26 +441,26 @@ function bindProductShapes(){
   patch(highlight,6,5,0,.077,0);
   // Use each eye's own width and tilt. Positive X moves toward the temple.
   for(const [eye,side] of [[EYE.R,-1],[EYE.L,1]]){
-    const [outer,inner]=eye.c.map(i=>face[i]);
+    const [outer,inner]=eye.c.map(i=>state.face[i]);
     const u=outer[0]-inner[0], v=outer[1]-inner[1];
     function eyePatch(zone,anchor,x,y,radius){
       const along=x+zone.x*.0035, down=side*(y+zone.y*.0022);
       const scale=Math.max(1,u*u+v*v)*radius*(1+zone.size*.0065);
       shapes.push(anchor[0]+u*along-v*down,anchor[1]+v*along+u*down,u/scale,v/scale);
     }
-    eyePatch(makeup.eyeshadow,face[eye.up],.065,-.095,.68);
-    eyePatch(makeup.eyeLight,inner,-.028,-.02,.195);
+    eyePatch(state.makeup.eyeshadow,state.face[eye.up],.065,-.095,.68);
+    eyePatch(state.makeup.eyeLight,inner,-.028,-.02,.195);
   }
-  gl.uniform2f(pColor.uEyeSoft,makeup.eyeshadow.soft/100,makeup.eyeLight.soft/100);
-  gl.uniform2f(pColor.uPhotoSize,W,H);
+  gl.uniform2f(pColor.uEyeSoft,state.makeup.eyeshadow.soft/100,state.makeup.eyeLight.soft/100);
+  gl.uniform2f(pColor.uPhotoSize,state.W,state.H);
   gl.uniform4fv(pColor['uShapes[0]'],shapes);
   gl.uniform3f(pColor.uSoft,blush.soft/100,bronzer.soft/100,highlight.soft/100);
 
   // Two connected segments per side. Store endpoints separately from the
   // bend, width and feather so each side follows the projected face.
   const paths=[];
-  for(const {key,side,width,points} of contours.strokes){
-    const zone=makeup[key], travel=key==='contourNose' ? .00085 : .0018;
+  for(const {key,side,width,points} of state.contours.strokes){
+    const zone=state.makeup[key], travel=key==='contourNose' ? .00085 : .0018;
     const x=side*zone.x*travel, y=zone.y*travel;
     const [start,bend,end]=points.map(([u,v])=>[
       u+x*dx-y*dy,v+x*dy+y*dx
@@ -469,27 +468,27 @@ function bindProductShapes(){
     paths.push(...start,...end,...bend,d*width*(1+zone.size*.0065),zone.soft/100);
   }
   gl.uniform4fv(pColor['uContours[0]'],paths);
-  gl.uniform2fv(pColor.uVisibility,contours.visibility);
+  gl.uniform2fv(pColor.uVisibility,state.contours.visibility);
 }
 
 // Both liner and lashes follow the same nine landmarks from tear duct to temple.
 function lidPath(eye,side,upper){
   const start=eye.ring.indexOf(eye.c[1]), step=side*(upper?-1:1);
-  return Array.from({length:9},(_,i)=>face[eye.ring[(start+step*i+16)%16]]);
+  return Array.from({length:9},(_,i)=>state.face[eye.ring[(start+step*i+16)%16]]);
 }
 
 // Draw tapered lashes in local eye coordinates. The two dynamic tiles share
 // one scratch canvas, but each has its own cache entry in the GPU texture.
 function updateMascara(){
-  const m=makeup.mascara;
+  const m=state.makeup.mascara;
   const key=Object.keys(MASCARA_CONTROLS).map(k=>m[k]).join(',');
-  if(detailTiles.mascaraKey===key) return;
-  const {x,y,width,height,canvas,g}=detailTiles;
+  if(state.detailTiles.mascaraKey===key) return;
+  const {x,y,width,height,canvas,g}=state.detailTiles;
   g.clearRect(0,0,canvas.width,canvas.height);
   g.save(); g.scale(canvas.width/width,canvas.height/height); g.translate(-x,-y);
   g.fillStyle='#000';
   for(const [eye,side] of [[EYE.R,-1],[EYE.L,1]]){
-    const [outer,inner]=eye.c.map(i=>face[i]);
+    const [outer,inner]=eye.c.map(i=>state.face[i]);
     const dx=outer[0]-inner[0], dy=outer[1]-inner[1], span=Math.hypot(dx,dy);
     if(span<2) continue;
     for(const upper of [true,false]){
@@ -523,16 +522,16 @@ function updateMascara(){
   }
   g.restore();
   gl.texSubImage2D(gl.TEXTURE_2D,0,3*canvas.width,0,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
-  detailTiles.mascaraKey=key;
+  state.detailTiles.mascaraKey=key;
 }
 
 // Ten samples per lid, from tear duct to temple, including a tapered tail.
 function bindLiners(){
   const samples=[];
   for(const key of LINERS){
-    const upper=key==='eyeliner', zone=makeup[key];
+    const upper=key==='eyeliner', zone=state.makeup[key];
     for(const [eye,side] of [[EYE.R,-1],[EYE.L,1]]){
-      const [outer,inner]=eye.c.map(i=>face[i]);
+      const [outer,inner]=eye.c.map(i=>state.face[i]);
       const dx=outer[0]-inner[0], dy=outer[1]-inner[1];
       const width=Math.hypot(dx,dy);
       const radius=width*(upper?.031:.025)*(1+zone.size*.007);
@@ -555,28 +554,28 @@ function bindLiners(){
 }
 
 function bindMakeup(exporting){
-  const preview=!exporting && inMakeup() && faceIndex===shownFace;
-  const show=preview && makeupShow;
-  const total=preview && makeupBypass ? 0 : makeup.total/100;
-  const active=face && (show || (total && MAKEUP_ZONES.some(([key])=>makeup[key].amount)));
-  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,texMakeup);
+  const preview=!exporting && inMakeup() && faceIndex===state.shownFace;
+  const show=preview && state.makeupShow;
+  const total=preview && state.makeupBypass ? 0 : state.makeup.total/100;
+  const active=state.face && (show || (total && MAKEUP_ZONES.some(([key])=>state.makeup[key].amount)));
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,state.texMakeup);
   gl.uniform1i(pColor.uMakeup,3);
-  if(active && makeupPoints!==face){
-    makeupPoints=face; makeupBox=null;
+  if(active && state.makeupPoints!==state.face){
+    state.makeupPoints=state.face; state.makeupBox=null;
     buildMakeupAtlas();
   }
-  gl.uniform4fv(pColor.uMakeupBox,active && makeupBox?makeupBox:[0,0,0,0]);
-  if(!active || !makeupBox) return;
-  if((show && makeupZone==='freckles') || total*makeup.freckles.amount) updateFreckles();
-  if((show && makeupZone==='mascara') || total*makeup.mascara.amount) updateMascara();
+  gl.uniform4fv(pColor.uMakeupBox,active && state.makeupBox?state.makeupBox:[0,0,0,0]);
+  if(!active || !state.makeupBox) return;
+  if((show && makeupZone==='freckles') || total*state.makeup.freckles.amount) updateFreckles();
+  if((show && makeupZone==='mascara') || total*state.makeup.mascara.amount) updateMascara();
   bindProductShapes();
-  const base=makeup.base;
+  const base=state.makeup.base;
   gl.uniform3f(pColor.uFoundation,base.coverage/100,base.evenness/100,base.finish/100);
-  const brow=makeup.brows;
+  const brow=state.makeup.brows;
   if((show && makeupZone==='brows') || total*brow.amount){
     // Project from the inner end to the tail independently on each side.
     const axes=BROWS.flatMap(ids=>{
-      const mid=i=>[0,1].map(k=>(face[ids[i]][k]+face[ids[9-i]][k])/2);
+      const mid=i=>[0,1].map(k=>(state.face[ids[i]][k]+state.face[ids[9-i]][k])/2);
       const [x,y]=mid(4), [tx,ty]=mid(0);
       return [x,y,tx-x,ty-y];
     });
@@ -584,12 +583,12 @@ function bindMakeup(exporting){
     gl.uniform4f(pColor.uBrowStyle,brow.fill/100,brow.definition/100,brow.thickness/100,brow.soft/100);
     gl.uniform1f(pColor.uBrowGradient,brow.gradient/100);
   }
-  const {coverage,edge,finish}=makeup.lips;
+  const {coverage,edge,finish}=state.makeup.lips;
   gl.uniform3f(pColor.uLipStyle,coverage/100,edge/100,finish/100);
-  if(LINERS.some(key=>(show && makeupZone===key) || total*makeup[key].amount)) bindLiners();
+  if(LINERS.some(key=>(show && makeupZone===key) || total*state.makeup[key].amount)) bindLiners();
   const pigments=[];
   for(const [key] of MAKEUP_ZONES){
-    const {hex,amount}=makeup[key];
+    const {hex,amount}=state.makeup[key];
     const rgb=hex.slice(1).match(/../g).map(v=>parseInt(v,16));
     pigments.push(...lab(...rgb),total*amount/100);
   }

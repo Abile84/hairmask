@@ -4,30 +4,30 @@ const BATCH_PHOTO=/\.(jpe?g|png|webp|avif|bmp|gif|hei[cf])$/i;
 let batchRunning=false, batchStop=null;
 
 // Called in the hidden page.
-async function batchReady(){ while(starting) await new Promise(r=>setTimeout(r,50)); }
+async function batchReady(){ while(state.starting) await new Promise(r=>setTimeout(r,50)); }
 function batchAbort(){ photoRequests.abort(); }
 async function batchPhoto(f,text){
-  const settings=JSON.parse(text), before=img;
+  const settings=JSON.parse(text), before=state.img;
   selectPrecision(settings.precise);
   await openFile(f);
-  if(img===before) throw new Error($('err').textContent||'Cannot read the photo.');
+  if(state.img===before) throw new Error($('err').textContent||'Cannot read the photo.');
   await photoReady;
-  if(!layers.hair) throw new Error($('err').textContent||'Processing failed. Check the HairMask console.');
+  if(!state.layers.hair) throw new Error($('err').textContent||'Processing failed. Check the HairMask console.');
   if(colorErr) throw new Error(colorErr);
-  restoreHair(settings.hair); Object.assign(sk,settings.skin);
-  fv=settings.fv; mouth=settings.mouth; makeup=makeupSettings(settings.makeup);
-  const note=(settings.usesFace && faceErr) || (settings.usesSkin && skinErr) || '';
+  restoreHair(settings.hair); Object.assign(state.sk,settings.skin);
+  state.fv=settings.fv; state.mouth=settings.mouth; state.makeup=makeupSettings(settings.makeup);
+  const note=(settings.usesFace && state.faceErr) || (settings.usesSkin && state.skinErr) || '';
   return {edit:await editedBlob(settings.export),mask:await maskPNG(),note};
 }
 
 // Everything that can move to another photo: no strokes, Liquify, beauty marks or iris outlines.
 function batchSettings(){
-  const usesMakeup=!!makeup.total && MAKEUP_ZONES.some(([key])=>makeup[key].amount);
-  return {precise,hair:hairState(),skin:{...sk,moles:[]},fv,mouth,makeup:portableMakeup(makeup),
+  const usesMakeup=!!state.makeup.total && MAKEUP_ZONES.some(([key])=>state.makeup[key].amount);
+  return {precise:state.precise,hair:hairState(),skin:{...state.sk,moles:[]},fv:state.fv,mouth:state.mouth,makeup:portableMakeup(state.makeup),
     export:{...exportOptions,compare:false},
-    usesFace:usesMakeup || !!(mouth.amount || mouth.gloss || mouth.teeth || fv.irisAmt || sk.circles) ||
-      Object.values(FACE_DEF).some(g=>g.ctl.some(([k,,lo])=>lo===undefined && (SIDED.has(k)?fv[k+'L']||fv[k+'R']:fv[k]))),
-    usesSkin:usesMakeup || SKIN_DEF.some(([k])=>sk[k])};
+    usesFace:usesMakeup || !!(state.mouth.amount || state.mouth.gloss || state.mouth.teeth || state.fv.irisAmt || state.sk.circles) ||
+      Object.values(FACE_DEF).some(g=>g.ctl.some(([k,,lo])=>lo===undefined && (SIDED.has(k)?state.fv[k+'L']||state.fv[k+'R']:state.fv[k]))),
+    usesSkin:usesMakeup || SKIN_DEF.some(([k])=>state.sk[k])};
 }
 async function outputFolder(dir){   // always a new one: nothing is overwritten
   for(let n=1;;n++){

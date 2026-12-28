@@ -2,33 +2,33 @@
    Named copies of the adjustments on the same photo. They share masks, painted highlights and
    Liquify. The list is replaced, never changed, so the history can keep the previous one. */
 const MAX_LOOKS=24, THUMB_SIDE=132;
-let looks=[], looksOpen=false, looksSeen='';
+let looksOpen=false, looksSeen='';
 function lookState(){ const {faces,sk,hair}=editState(); return {faces,sk,hair}; }
 function lookThumb(){
-  const prev=warpOn; warpOn=true; colorDirty=true;
-  const shown=renderColor(true), scale=Math.min(1,THUMB_SIDE/Math.max(W,H));
+  const prev=state.warpOn; state.warpOn=true; state.colorDirty=true;
+  const shown=renderColor(true), scale=Math.min(1,THUMB_SIDE/Math.max(state.W,state.H));
   const c=document.createElement('canvas');
-  c.width=Math.max(1,Math.round(W*scale)); c.height=Math.max(1,Math.round(H*scale));
+  c.width=Math.max(1,Math.round(state.W*scale)); c.height=Math.max(1,Math.round(state.H*scale));
   const g=c.getContext('2d');
   g.fillStyle='#141414'; g.fillRect(0,0,c.width,c.height);
-  g.imageSmoothingQuality='high'; g.drawImage(shown?glC:img,0,0,c.width,c.height);
-  warpOn=prev; colorDirty=true;
+  g.imageSmoothingQuality='high'; g.drawImage(shown?glC:state.img,0,0,c.width,c.height);
+  state.warpOn=prev; state.colorDirty=true;
   return c.toDataURL('image/jpeg',.8);
 }
 function setLooks(list){
-  pushUndo({kind:'looks',looks});
-  looks=list; touch(); buildLooks(); draw();
+  pushUndo({kind:'looks',looks:state.looks});
+  state.looks=list; touch(); buildLooks(); draw();
 }
 function addLook(){
-  if(!img || busy || looks.length>=MAX_LOOKS) return;
-  if(stroke || irisDrag) endStroke();
-  let n=looks.length+1;
-  while(looks.some(l=>l.name==='Look '+n)) n++;
-  setLooks([...looks,{name:'Look '+n,thumb:lookThumb(),state:lookState()}]);
+  if(!state.img || state.busy || state.looks.length>=MAX_LOOKS) return;
+  if(state.stroke || state.irisDrag) endStroke();
+  let n=state.looks.length+1;
+  while(state.looks.some(l=>l.name==='Look '+n)) n++;
+  setLooks([...state.looks,{name:'Look '+n,thumb:lookThumb(),state:lookState()}]);
 }
 function applyLook(look){
-  if(busy) return;
-  if(stroke || irisDrag) endStroke();
+  if(state.busy) return;
+  if(state.stroke || state.irisDrag) endStroke();
   if(JSON.stringify(look.state)===JSON.stringify(lookState())) return;
   const before=editState();
   applyState({...structuredClone(look.state),face:faceIndex});
@@ -41,7 +41,7 @@ function toggleLooks(){
   buildLooks();
 }
 function buildLooks(){
-  $('lookList').replaceChildren(...looks.map(look=>{
+  $('lookList').replaceChildren(...state.looks.map(look=>{
     const row=document.createElement('div'); row.className='look';
     const apply=document.createElement('button'), image=document.createElement('img');
     image.src=look.thumb; image.alt='';
@@ -51,28 +51,28 @@ function buildLooks(){
     name.value=look.name; name.maxLength=60; name.setAttribute('aria-label','Look name'); name.spellcheck=false;
     name.onchange=()=>{
       const text=name.value.trim();
-      if(text && text!==look.name) setLooks(looks.map(l=>l===look?{...l,name:text}:l)); else name.value=look.name;
+      if(text && text!==look.name) setLooks(state.looks.map(l=>l===look?{...l,name:text}:l)); else name.value=look.name;
     };
     name.onkeydown=e=>{ e.stopPropagation(); if(e.key==='Escape') name.value=look.name; if(e.key==='Enter'||e.key==='Escape') name.blur(); };
     const remove=document.createElement('button');
     remove.className='ic'; remove.title='Delete look'; remove.setAttribute('aria-label','Delete look');
     remove.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-    remove.onclick=()=>setLooks(looks.filter(l=>l!==look));
+    remove.onclick=()=>setLooks(state.looks.filter(l=>l!==look));
     row.append(apply,name,remove); return row;
   }));
   looksSeen=''; syncLooks();
 }
 function syncLooks(){   // mark the look in use
   if(!looksOpen) return;
-  $('lookAdd').disabled=!img || busy || !!colorErr || looks.length>=MAX_LOOKS;
-  const key=revision+'|'+looks.length;
+  $('lookAdd').disabled=!state.img || state.busy || !!colorErr || state.looks.length>=MAX_LOOKS;
+  const key=revision+'|'+state.looks.length;
   if(key===looksSeen) return;
   looksSeen=key;
-  const now=img?JSON.stringify(lookState()):'';
-  [...$('lookList').children].forEach((row,i)=>row.firstChild.setAttribute('aria-pressed',JSON.stringify(looks[i].state)===now));
+  const now=state.img?JSON.stringify(lookState()):'';
+  [...$('lookList').children].forEach((row,i)=>row.firstChild.setAttribute('aria-pressed',JSON.stringify(state.looks[i].state)===now));
 }
 function savedLooks(){
-  return looks.map(({name,thumb,state:{faces,sk,hair}})=>({name,thumb,hair,skin:sk,
+  return state.looks.map(({name,thumb,state:{faces,sk,hair}})=>({name,thumb,hair,skin:sk,
     faces:faces.map(({fv,...rest})=>({values:fv,...rest}))}));
 }
 function readLooks(list=[]){

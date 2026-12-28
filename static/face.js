@@ -2,7 +2,6 @@
    Landmarks from /face (MediaPipe Face Landmarker, 478 points). Every control becomes local
    affine warps in the face frame: u = right-eye -> left-eye axis, v = u turned 90° (down),
    d = distance between the iris centers. Side s = -1 image-left eye, +1 image-right. */
-let face=null, faceErr='';
 const FACE_DEF={
   eyes:{label:'Eyes',ctl:[['eyeSize','Size'],['eyeOpen','Opening'],['eyeWidth','Width'],['eyeInner','Inner corner'],['eyeOuter','Outer corner'],['eyeTilt','Tilt'],['eyeY','Height'],['eyeDist','Spacing'],['browY','Brows'],['browTilt','Brow arch']]},
   iris:{label:'Irises',ctl:[['irisSize','Size'],['irisHue','Hue',0,359],['irisAmt','Intensity',0,100]]},
@@ -38,21 +37,21 @@ function faceValuesV1(vals){  // v1 project slider values -> same deformation on
 const RAND_SIGMA=8, RAND_MAX=20, RAND_P=0.6, RAND_ASYM=0.25;
 function gauss(){ let u=0; while(!u) u=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random()); }
 function randomFace(add){
-  if(!face) return;
+  if(!state.face) return;
   const before=editState();
   const r=()=>Math.random()<RAND_P ? gauss()*RAND_SIGMA : 0;
   const lim=v=>Math.round(Math.max(-RAND_MAX,Math.min(RAND_MAX,v)));
   for(const g of Object.values(FACE_DEF)) for(const [k,,lo] of g.ctl){
     if(lo!==undefined) continue;
-    if(SIDED.has(k)){ const b=r(); for(const S of ['L','R']) fv[k+S]=lim((add?fv[k+S]:0)+b+(b?gauss()*RAND_ASYM*RAND_SIGMA:0)); }
-    else fv[k]=lim((add?fv[k]:0)+r());
+    if(SIDED.has(k)){ const b=r(); for(const S of ['L','R']) state.fv[k+S]=lim((add?state.fv[k+S]:0)+b+(b?gauss()*RAND_ASYM*RAND_SIGMA:0)); }
+    else state.fv[k]=lim((add?state.fv[k]:0)+r());
   }
-  recordEdit(before); buildFacePanel(); colorDirty=true; draw();
+  recordEdit(before); buildFacePanel(); state.colorDirty=true; draw();
 }
-let fv={}, fTab='eyes', fSide='both';
+let fTab='eyes', fSide='both';
 const defaultIrisHue=200;
 function faceDefaults(){ const fv={irisHue:defaultIrisHue,irisAmt:0,protect:true,roundIris:true}; for(const g of Object.values(FACE_DEF)) for(const [k,,lo] of g.ctl) if(lo===undefined){ if(SIDED.has(k)){ fv[k+'L']=0; fv[k+'R']=0; } else fv[k]=0; } return fv; }
-function resetFace(){ fv=faceDefaults(); }
+function resetFace(){ state.fv=faceDefaults(); }
 resetFace();
 const EYE={ R:{c:[33,133],up:159,lo:145,iris:468,ring:[33,7,163,144,145,153,154,155,133,173,157,158,159,160,161,246],brow:[70,63,105,66,107]},
             L:{c:[263,362],up:386,lo:374,iris:473,ring:[362,382,381,380,374,373,390,249,263,466,388,387,386,385,384,398],brow:[300,293,334,296,336]} };
@@ -61,9 +60,8 @@ const EYE={ R:{c:[33,133],up:159,lo:145,iris:468,ring:[33,7,163,144,145,153,154,
 const GUARD_SIZE=256;
 const BROWS=[[70,63,105,66,107,55,65,52,53,46],[300,293,334,296,336,285,295,282,283,276]];
 const NOSE=[168,193,122,196,3,49,129,64,98,97,2,326,327,294,358,279,248,419,351,417];
-let guardCache=null,texGuard;
 function faceGuard(P,d){
-  if(guardCache?.points===P) return guardCache;
+  if(state.guardCache?.points===P) return state.guardCache;
   const groups=[[EYE.R.ring,EYE.L.ring],BROWS,[NOSE],[LIPS]];
   const points=groups.flat(2).map(i=>P[i]);
   const xs=points.map(p=>p[0]), ys=points.map(p=>p[1]);
@@ -108,7 +106,7 @@ function faceGuard(P,d){
     const t=Math.max(0,Math.min(1,(reach[c]-own)/(reach[c]-.035),(other-.02)/gap));
     data[4*k+c]=Math.round(255*t*t*(3-2*t));
   }
-  return guardCache={points:P,x,y,span,data,pending:true};
+  return state.guardCache={points:P,x,y,span,data,pending:true};
 }
 function guardWeights(g,q){
   const n=GUARD_SIZE, coord=a=>Math.max(0,Math.min(n-1,a*n/g.span-.5));
@@ -119,14 +117,14 @@ function guardWeights(g,q){
   return [1,...w,1-Math.max(...w)];
 }
 function warpPrims(){
-  const P=face, pt=i=>P[i], mid=(...ix)=>{ let x=0,y=0; for(const i of ix){ x+=P[i][0]; y+=P[i][1]; } return [x/ix.length,y/ix.length]; };
+  const P=state.face, pt=i=>P[i], mid=(...ix)=>{ let x=0,y=0; for(const i of ix){ x+=P[i][0]; y+=P[i][1]; } return [x/ix.length,y/ix.length]; };
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   const eR=pt(468), eL=pt(473), d=dist(eR,eL), u=[(eL[0]-eR[0])/d,(eL[1]-eR[1])/d], v=[-u[1],u[0]];
   const C=[], A=[], T=[];
   let group=0;
   let bx0=1e9, by0=1e9, bx1=-1e9, by1=-1e9;
   const add=(c,r,m,t)=>{ if(C.length/4>=NW) return;
-    C.push(c[0],c[1],1/(r*r),fv.protect?group:group>5?-group:0); A.push(m[0],m[1],m[2],m[3]); T.push(t[0],t[1]);
+    C.push(c[0],c[1],1/(r*r),state.fv.protect?group:group>5?-group:0); A.push(m[0],m[1],m[2],m[3]); T.push(t[0],t[1]);
     bx0=Math.min(bx0,c[0]-r); by0=Math.min(by0,c[1]-r); bx1=Math.max(bx1,c[0]+r); by1=Math.max(by1,c[1]+r); };
   // local frame helpers: scale (su, sv) along u/v, rotation, translation (du, dv) in units of d
   const scale=(c,r,su,sv)=>{ if(su===1&&sv===1) return; const a=su-1, b=sv-1;
@@ -135,17 +133,17 @@ function warpPrims(){
   const move=(c,r,du,dv)=>{ if(!du&&!dv) return; add(c,r,[0,0,0,0],[(du*u[0]+dv*v[0])*d,(du*u[1]+dv*v[1])*d]); };
   // Several extreme adjustments can fold the narrow transition to a fixed
   // neighbour. Limit their combined magnitude per feature, never across sides.
-  const limit=(controls,side='')=>fv.protect
-    ? Math.max(100,Math.hypot(...controls.map(([k])=>!SIDED.has(k) ? fv[k]||0 : side ? fv[k+side]||0 :
-      Math.max(Math.abs(fv[k+'L']||0),Math.abs(fv[k+'R']||0))))) : 100;
+  const limit=(controls,side='')=>state.fv.protect
+    ? Math.max(100,Math.hypot(...controls.map(([k])=>!SIDED.has(k) ? state.fv[k]||0 : side ? state.fv[k+side]||0 :
+      Math.max(Math.abs(state.fv[k+'L']||0),Math.abs(state.fv[k+'R']||0))))) : 100;
   let range=100;
-  const x=(k,b=k)=>(fv[k]||0)/range*FACE_GAIN[b];
+  const x=(k,b=k)=>(state.fv[k]||0)/range*FACE_GAIN[b];
   for(const [S,s] of [['R',-1],['L',1]]){
     const E=EYE[S], ec=mid(...E.c,E.up,E.lo), ew=dist(pt(E.c[0]),pt(E.c[1])), k=n=>x(n+S,n);
     group=1;
     range=limit(FACE_DEF.eyes.ctl.filter(([key])=>key.startsWith('eye')),S);
     scale(ec,1.5*ew,1+k('eyeSize'),1+k('eyeSize'));
-    if(fv.roundIris) group=s<0?6:7;
+    if(state.fv.roundIris) group=s<0?6:7;
     scale(ec,1.4*ew,1,1+k('eyeOpen'));
     scale(ec,1.5*ew,1+k('eyeWidth'),1);
     group=1;
@@ -214,7 +212,7 @@ function warpPrims(){
   group=0; // whole-face scaling intentionally moves every feature
   scale(fc,1.1*fsz,1+x('faceSize')+x('faceScaleX'),1+x('faceSize')+x('faceHeight'));
   const n=C.length/4;
-  const pad=0.15*d, guard=n && fv.protect ? faceGuard(P,d) : null;
+  const pad=0.15*d, guard=n && state.fv.protect ? faceGuard(P,d) : null;
   // Move and scale each iris as its centre would, keeping its proportions and area.
   const round=[], roundMove=[];
   for(const [S,id] of [['R',6],['L',7]]){
@@ -228,12 +226,12 @@ function warpPrims(){
     round.push(c[0],c[1],1/Math.max(1,dist(c,pt(EYE[S].iris+1))),Math.sqrt(a*f-b*e)-1);
     roundMove.push(dx,dy,0,0);
   }
-  return {n, guard, texture:texGuard, round:new Float32Array(round), roundMove:new Float32Array(roundMove), C:new Float32Array(C), A:new Float32Array(A), T:new Float32Array(T),
+  return {n, guard, texture:state.texGuard, round:new Float32Array(round), roundMove:new Float32Array(roundMove), C:new Float32Array(C), A:new Float32Array(A), T:new Float32Array(T),
           box:new Float32Array([bx0-pad,by0-pad,bx1+pad,by1+pad])};
 }
 // One warp for each adjusted face, in a fixed order. The last also applies Liquify.
 function warpPasses(){
-  if(!warpOn || !face) return [null];
+  if(!state.warpOn || !state.face) return [null];
   const list=[];
   eachFace(i=>{ list[i]=warpPrims(); });
   return [...list.slice(1).filter(w=>w.n),list[0]];
@@ -245,10 +243,10 @@ function warpPasses(){
    left/right asymmetry to correct centre. */
 function measureIris(c,r0,ux){
   const R=Math.ceil(r0*2), x0=Math.max(0,Math.floor(c[0]-R)), y0=Math.max(0,Math.floor(c[1]-R));
-  const w=Math.min(W,Math.ceil(c[0]+R))-x0, h=Math.min(H,Math.ceil(c[1]+R))-y0;
+  const w=Math.min(state.W,Math.ceil(c[0]+R))-x0, h=Math.min(state.H,Math.ceil(c[1]+R))-y0;
   if(w<4||h<4) return {c,r:r0*0.9};
   const t=document.createElement('canvas'); t.width=w; t.height=h;
-  const g=t.getContext('2d',{willReadFrequently:true}); g.drawImage(img,x0,y0,w,h,0,0,w,h);
+  const g=t.getContext('2d',{willReadFrequently:true}); g.drawImage(state.img,x0,y0,w,h,0,0,w,h);
   const d=g.getImageData(0,0,w,h).data, L=new Float32Array(w*h);
   for(let i=0;i<w*h;i++) L[i]=0.299*d[4*i]+0.587*d[4*i+1]+0.114*d[4*i+2];
   const at=(x,y)=>{ x-=x0; y-=y0; if(x<0||y<0||x>=w-1||y>=h-1) return NaN;
@@ -286,25 +284,24 @@ function measureIris(c,r0,ux){
    The pixels and the eyelid opening are read once per eye (irisData); the mask is repainted
    from the geometry: inside the ellipse and the eyelids; near the rim the pixels clearly
    brighter than the iris (white of the eye) are left out; the pupil ellipse is left out. */
-let irisData=null, irisGeom=null, irisAng=0;
 const ssf=(e0,e1,x)=>{ const t=Math.max(0,Math.min(1,(x-e0)/(e1-e0))); return t*t*(3-2*t); };
 function readEye(E,c,r){
   const R=Math.ceil(r*2.6)+2, x0=Math.max(0,Math.floor(c[0]-R)), y0=Math.max(0,Math.floor(c[1]-R));
-  const w=Math.min(W,Math.ceil(c[0]+R))-x0, h=Math.min(H,Math.ceil(c[1]+R))-y0;
+  const w=Math.min(state.W,Math.ceil(c[0]+R))-x0, h=Math.min(state.H,Math.ceil(c[1]+R))-y0;
   if(w<2||h<2) return null;
   const t=document.createElement('canvas'); t.width=w; t.height=h;
   const tg=t.getContext('2d',{willReadFrequently:true});
-  tg.drawImage(img,x0,y0,w,h,0,0,w,h);
+  tg.drawImage(state.img,x0,y0,w,h,0,0,w,h);
   const px=tg.getImageData(0,0,w,h).data;
   tg.clearRect(0,0,w,h); tg.fillStyle=tg.strokeStyle='#fff'; tg.beginPath();
-  E.ring.forEach((i,j)=>{ const x=face[i][0]-x0, y=face[i][1]-y0; j?tg.lineTo(x,y):tg.moveTo(x,y); }); tg.closePath(); tg.fill();
+  E.ring.forEach((i,j)=>{ const x=state.face[i][0]-x0, y=state.face[i][1]-y0; j?tg.lineTo(x,y):tg.moveTo(x,y); }); tg.closePath(); tg.fill();
   tg.lineJoin='round'; tg.lineWidth=Math.max(1.5,0.4*r); tg.stroke();   // landmark lids sit a bit inside
   const ld=tg.getImageData(0,0,w,h).data, n=w*h, L=new Float32Array(n), lid=new Float32Array(n);
   for(let i=0;i<n;i++){ L[i]=0.299*px[4*i]+0.587*px[4*i+1]+0.114*px[4*i+2]; lid[i]=ld[4*i+3]/255; }
   return {x0,y0,w,h,L,lid};
 }
 const quant=(a,f)=>{ if(!a.length) return NaN; a.sort((x,y)=>x-y); return a[Math.min(a.length-1,Math.floor(a.length*f))]; };
-function eyeDist(D,c,rx,ry,angle=irisAng){  // normalized elliptical distance of every pixel of the eye region
+function eyeDist(D,c,rx,ry,angle=state.irisAng){  // normalized elliptical distance of every pixel of the eye region
   const {x0,y0,w,h}=D, n=w*h, out=new Float32Array(n), cs=Math.cos(angle), sn=Math.sin(angle);
   for(let i=0;i<n;i++){
     const x=i%w+x0+0.5-c[0], y=(i/w|0)+y0+0.5-c[1];
@@ -335,20 +332,20 @@ function autoPupil(D,G,d){  // where luminance climbs halfway from the darkest t
 function irisPatch(x,y,w,h){
   const c=document.createElement('canvas'); c.width=w; c.height=h;
   const ctx=c.getContext('2d',{willReadFrequently:true});
-  if(irisFix) ctx.drawImage(irisFix.c,irisFix.x-x,irisFix.y-y);
+  if(state.irisFix) ctx.drawImage(state.irisFix.c,state.irisFix.x-x,state.irisFix.y-y);
   return {x,y,c,ctx};
 }
 function growIrisFix(x,y,w,h){
-  const left=Math.min(x,irisFix?.x??x), top=Math.min(y,irisFix?.y??y);
-  const right=Math.max(x+w,irisFix ? irisFix.x+irisFix.c.width : 0);
-  const bottom=Math.max(y+h,irisFix ? irisFix.y+irisFix.c.height : 0);
-  if(!irisFix || left!==irisFix.x || top!==irisFix.y || right-left!==irisFix.c.width || bottom-top!==irisFix.c.height)
-    irisFix=irisPatch(left,top,right-left,bottom-top);
+  const left=Math.min(x,state.irisFix?.x??x), top=Math.min(y,state.irisFix?.y??y);
+  const right=Math.max(x+w,state.irisFix ? state.irisFix.x+state.irisFix.c.width : 0);
+  const bottom=Math.max(y+h,state.irisFix ? state.irisFix.y+state.irisFix.c.height : 0);
+  if(!state.irisFix || left!==state.irisFix.x || top!==state.irisFix.y || right-left!==state.irisFix.c.width || bottom-top!==state.irisFix.c.height)
+    state.irisFix=irisPatch(left,top,right-left,bottom-top);
 }
 function commitIrisStroke(x,y,w,h,mode){
   growIrisFix(x,y,w,h);
-  const {x:left,y:top,ctx:g}=irisFix, before=g.getImageData(x-left,y-top,w,h);
-  const next=g.createImageData(w,h), coverage=sctx.getImageData(x,y,w,h).data;
+  const {x:left,y:top,ctx:g}=state.irisFix, before=g.getImageData(x-left,y-top,w,h);
+  const next=g.createImageData(w,h), coverage=state.sctx.getImageData(x,y,w,h).data;
   for(let i=0;i<coverage.length;i+=4){
     const v=coverage[i], keep=(255-v)/255;
     next.data[i]=before.data[i]*keep+(mode==='add'?v:0);
@@ -360,7 +357,7 @@ function commitIrisStroke(x,y,w,h,mode){
   return before;
 }
 function applyIrisFix(g){
-  const {x,y,c,ctx}=irisFix;
+  const {x,y,c,ctx}=state.irisFix;
   const weights=ctx.getImageData(0,0,c.width,c.height).data;
   const im=g.getImageData(x,y,c.width,c.height), p=im.data;
   for(let i=0;i<p.length;i+=4){
@@ -374,13 +371,13 @@ function applyIrisFix(g){
 // Eyes of all the faces: they share the layer.
 function allEyes(){
   return faces.flatMap((f,i)=>{
-    const {irisData:data,irisGeom:geom,irisAng:angle}=i===faceIndex?{irisData,irisGeom,irisAng}:f;
+    const {irisData:data,irisGeom:geom,irisAng:angle}=i===faceIndex?{irisData:state.irisData,irisGeom:state.irisGeom,irisAng:state.irisAng}:f;
     return data ? ['R','L'].filter(S=>data[S]).map(S=>({D:data[S],G:geom[S],angle})) : [];
   });
 }
 function paintIris(){
-  const g=layers.iris.ctx;
-  g.clearRect(0,0,W,H);
+  const g=state.layers.iris.ctx;
+  g.clearRect(0,0,state.W,state.H);
   for(const {D,G,angle} of allEyes()){
     const d=eyeDist(D,G.c,G.rx,G.ry,angle), n=d.length, iris=[], scl=[];
     const hasP=G.prx>=1 && G.pry>=1, dp=hasP ? eyeDist(D,G.pc,G.prx,G.pry,angle) : null;
@@ -405,40 +402,40 @@ function paintIris(){
     const t=document.createElement('canvas'); t.width=D.w; t.height=D.h; t.getContext('2d').putImageData(im,0,0);
     g.drawImage(t,D.x0,D.y0);   // drawImage, not putImageData: the two eye regions may overlap
   }
-  if(irisFix) applyIrisFix(g);
+  if(state.irisFix) applyIrisFix(g);
   // Only the two eye regions and the correction patch can contain nonzero alpha.
-  if(layers.iris.A) readIrisAlpha();
-  irisTexDirty=colorDirty=true;
+  if(state.layers.iris.A) readIrisAlpha();
+  state.irisTexDirty=state.colorDirty=true;
 }
 function readIrisAlpha(){
-  for(const {D} of allEyes()) readAlpha(layers.iris,D.x0,D.y0,D.w,D.h);
-  if(irisFix) readAlpha(layers.iris,irisFix.x,irisFix.y,irisFix.c.width,irisFix.c.height);
+  for(const {D} of allEyes()) readAlpha(state.layers.iris,D.x0,D.y0,D.w,D.h);
+  if(state.irisFix) readAlpha(state.layers.iris,state.irisFix.x,state.irisFix.y,state.irisFix.c.width,state.irisFix.c.height);
 }
 function measureEyes(){
-  irisAng=Math.atan2(face[473][1]-face[468][1],face[473][0]-face[468][0]);
-  irisData={}; irisGeom={};
+  state.irisAng=Math.atan2(state.face[473][1]-state.face[468][1],state.face[473][0]-state.face[468][0]);
+  state.irisData={}; state.irisGeom={};
   for(const [S,E] of Object.entries(EYE)){
-    const c0=face[E.iris];
-    let r0=0; for(let i=1;i<=4;i++) r0+=Math.hypot(face[E.iris+i][0]-c0[0],face[E.iris+i][1]-c0[1]); r0/=4;
-    const {c,r}=measureIris(c0,r0,irisAng);
-    const D=readEye(E,c,r); irisData[S]=D;
+    const c0=state.face[E.iris];
+    let r0=0; for(let i=1;i<=4;i++) r0+=Math.hypot(state.face[E.iris+i][0]-c0[0],state.face[E.iris+i][1]-c0[1]); r0/=4;
+    const {c,r}=measureIris(c0,r0,state.irisAng);
+    const D=readEye(E,c,r); state.irisData[S]=D;
     const pr=D ? autoPupil(D,{c,rx:r,ry:r},eyeDist(D,c,r,r)) : 0;
     const G={c,rx:r,ry:r,pc:[...c],prx:pr*r,pry:pr*r};
-    irisGeom[S]={...G,auto:{...G,c:[...c],pc:[...c]}};
+    state.irisGeom[S]={...G,auto:{...G,c:[...c],pc:[...c]}};
   }
 }
 function setIrisGeom(iris){
   if(iris) for(const S of ['R','L']) if(iris[S]){ const g=iris[S];
-    Object.assign(irisGeom[S],{c:[...g.c],rx:g.rx,ry:g.ry,pc:[...g.pc],prx:g.prx,pry:g.pry}); }
+    Object.assign(state.irisGeom[S],{c:[...g.c],rx:g.rx,ry:g.ry,pc:[...g.pc],prx:g.prx,pry:g.pry}); }
 }
 function resetIrisGeom(S){
-  for(const k of S?[S]:['R','L']){ const a=irisGeom[k].auto; Object.assign(irisGeom[k],{c:[...a.c],rx:a.rx,ry:a.ry,pc:[...a.pc],prx:a.prx,pry:a.pry}); }
+  for(const k of S?[S]:['R','L']){ const a=state.irisGeom[k].auto; Object.assign(state.irisGeom[k],{c:[...a.c],rx:a.rx,ry:a.ry,pc:[...a.pc],prx:a.prx,pry:a.pry}); }
   paintIris();
 }
 
 /* handles: drawn and grabbed on the liquified image, so map with the same warp */
 function warpFns(){
-  const passes=warpPasses(), free=warpOn && (fieldBox || fTab==='free');
+  const passes=warpPasses(), free=state.warpOn && (state.fieldBox || fTab==='free');
   const steps=passes.map((w,i)=>warpStep(w,free && i===passes.length-1));
   return {fwd:p=>steps.reduce((q,step)=>step.fwd(q),p), inv:p=>steps.reduceRight((q,step)=>step.inv(q),p),
     last:steps.at(-1)};   // Liquify offsets are stored between the other warps and the last one
@@ -461,24 +458,24 @@ function warpStep(w,free){
 /* Iris: blue handles on its rim set width/height, dragging inside the ring moves it (and the pupil).
    Pupil: white handles on its rim, dragging inside it moves only the pupil. */
 function irisHandles(){  // [{S,kind,p}] in original image coordinates
-  const out=[], cs=Math.cos(irisAng), sn=Math.sin(irisAng), U=[cs,sn], V=[-sn,cs];
+  const out=[], cs=Math.cos(state.irisAng), sn=Math.sin(state.irisAng), U=[cs,sn], V=[-sn,cs];
   for(const S of ['R','L']){
-    const G=irisGeom[S], at=(c,a,b)=>[c[0]+U[0]*a+V[0]*b, c[1]+U[1]*a+V[1]*b];
+    const G=state.irisGeom[S], at=(c,a,b)=>[c[0]+U[0]*a+V[0]*b, c[1]+U[1]*a+V[1]*b];
     for(const sg of [1,-1]) out.push({S,kind:'u',p:at(G.c,sg*G.rx,0)},{S,kind:'v',p:at(G.c,0,sg*G.ry)});
     for(const sg of [1,-1]) out.push({S,kind:'pu',p:at(G.pc,sg*G.prx,0)},{S,kind:'pv',p:at(G.pc,0,sg*G.pry)});
   }
   return out;
 }
-function ellD(p,c,rx,ry){ const cs=Math.cos(irisAng), sn=Math.sin(irisAng), x=p[0]-c[0], y=p[1]-c[1];
+function ellD(p,c,rx,ry){ const cs=Math.cos(state.irisAng), sn=Math.sin(state.irisAng), x=p[0]-c[0], y=p[1]-c[1];
   return Math.hypot((x*cs+y*sn)/Math.max(rx,1e-3),(-x*sn+y*cs)/Math.max(ry,1e-3)); }
-let irisHandlesOn=true, irisShow=false;
-function showIrisEdit(){ return view==='face' && fTab==='iris' && irisHandlesOn && irisGeom && !busy && !showOrig; }
-function toggleIrisHandles(){ irisHandlesOn=!irisHandlesOn; const b=$('fHandles'); if(b) b.classList.toggle('on',irisHandlesOn); cv.style.cursor=''; colorDirty=true; draw(); }
+let irisHandlesOn=true;
+function showIrisEdit(){ return state.view==='face' && fTab==='iris' && irisHandlesOn && state.irisGeom && !state.busy && !state.showOrig; }
+function toggleIrisHandles(){ irisHandlesOn=!irisHandlesOn; const b=$('fHandles'); if(b) b.classList.toggle('on',irisHandlesOn); cv.style.cursor=''; state.colorDirty=true; draw(); }
 function drawIrisEdit(){
-  const {fwd}=warpFns(), cs=Math.cos(irisAng), sn=Math.sin(irisAng), sc=p=>{ const q=fwd(p); return [ox+q[0]*s, oy+q[1]*s]; };
+  const {fwd}=warpFns(), cs=Math.cos(state.irisAng), sn=Math.sin(state.irisAng), sc=p=>{ const q=fwd(p); return [state.ox+q[0]*state.s, state.oy+q[1]*state.s]; };
   ctx.save();
   for(const S of ['R','L']){
-    const G=irisGeom[S];
+    const G=state.irisGeom[S];
     for(const [c,rx,ry,dash] of [[G.c,G.rx,G.ry,[]],[G.pc,G.prx,G.pry,[4,3]]]){
       if(rx<1||ry<1) continue;
       ctx.beginPath();
@@ -498,21 +495,20 @@ function drawIrisEdit(){
 function hitIris(px,py){  // rim handles first, then inside the pupil, then inside the iris
   if(!showIrisEdit()) return null;
   const {fwd,inv}=warpFns(); let best=null, bd=10;
-  for(const h of irisHandles()){ const q=fwd(h.p), d=Math.hypot(ox+q[0]*s-px, oy+q[1]*s-py); if(d<bd){ bd=d; best=h; } }
+  for(const h of irisHandles()){ const q=fwd(h.p), d=Math.hypot(state.ox+q[0]*state.s-px, state.oy+q[1]*state.s-py); if(d<bd){ bd=d; best=h; } }
   if(best) return best;
-  const m=inv([(px-ox)/s,(py-oy)/s]);
-  for(const S of ['R','L']){ const G=irisGeom[S]; if(G.prx*s>=3 && G.pry*s>=3 && ellD(m,G.pc,G.prx,G.pry)<1) return {S,kind:'pmove'}; }
-  for(const S of ['R','L']){ const G=irisGeom[S]; if(ellD(m,G.c,G.rx,G.ry)<1) return {S,kind:'move'}; }
+  const m=inv([(px-state.ox)/state.s,(py-state.oy)/state.s]);
+  for(const S of ['R','L']){ const G=state.irisGeom[S]; if(G.prx*state.s>=3 && G.pry*state.s>=3 && ellD(m,G.pc,G.prx,G.pry)<1) return {S,kind:'pmove'}; }
+  for(const S of ['R','L']){ const G=state.irisGeom[S]; if(ellD(m,G.c,G.rx,G.ry)<1) return {S,kind:'move'}; }
   return null;
 }
-let irisDrag=null, lastCentre=null;
 function dragIris(px,py,shift){
-  const {inv}=warpFns(), m=inv([(px-ox)/s,(py-oy)/s]), G=irisGeom[irisDrag.S], k=irisDrag.kind;
-  const cs=Math.cos(irisAng), sn=Math.sin(irisAng);
+  const {inv}=warpFns(), m=inv([(px-state.ox)/state.s,(py-state.oy)/state.s]), G=state.irisGeom[state.irisDrag.S], k=state.irisDrag.kind;
+  const cs=Math.cos(state.irisAng), sn=Math.sin(state.irisAng);
   const proj=c=>{ const dx=m[0]-c[0], dy=m[1]-c[1]; return [Math.abs(dx*cs+dy*sn), Math.abs(-dx*sn+dy*cs)]; };
-  const dx=m[0]-irisDrag.m0[0], dy=m[1]-irisDrag.m0[1];
-  if(k==='move'){ G.c=[irisDrag.c0[0]+dx,irisDrag.c0[1]+dy]; G.pc=[irisDrag.pc0[0]+dx,irisDrag.pc0[1]+dy]; }
-  else if(k==='pmove') G.pc=[irisDrag.pc0[0]+dx,irisDrag.pc0[1]+dy];
+  const dx=m[0]-state.irisDrag.m0[0], dy=m[1]-state.irisDrag.m0[1];
+  if(k==='move'){ G.c=[state.irisDrag.c0[0]+dx,state.irisDrag.c0[1]+dy]; G.pc=[state.irisDrag.pc0[0]+dx,state.irisDrag.pc0[1]+dy]; }
+  else if(k==='pmove') G.pc=[state.irisDrag.pc0[0]+dx,state.irisDrag.pc0[1]+dy];
   else if(k==='u'){ const r=Math.max(2,proj(G.c)[0]); if(shift) G.ry*=r/G.rx; G.rx=r; }
   else if(k==='v'){ const r=Math.max(2,proj(G.c)[1]); if(shift) G.rx*=r/G.ry; G.ry=r; }
   else if(k==='pu'){ const r=proj(G.pc)[0]; if(shift&&G.prx>0) G.pry*=r/G.prx; G.prx=r; }
@@ -530,16 +526,16 @@ async function modelRequest(url,options){
   return r;
 }
 async function runFace(){
-  const f=file; clearFaces(); face=null; delete layers.iris; irisGeom=null; irisData=null; faceErr=''; irisTexDirty=colorDirty=true; buildFacePanel();
+  const f=state.file; clearFaces(); state.face=null; delete state.layers.iris; state.irisGeom=null; state.irisData=null; state.faceErr=''; state.irisTexDirty=state.colorDirty=true; buildFacePanel();
   try{
     const r=await modelRequest('/face',{method:'POST',body:f,signal:photoRequests.signal});
-    if(f!==file) return;
+    if(f!==state.file) return;
     const j=await r.json();
-    if(f!==file) return;
-    if(j.w!==W || j.h!==H) throw new Error('Face landmarks do not match the image.');
+    if(f!==state.file) return;
+    if(j.w!==state.W || j.h!==state.H) throw new Error('Face landmarks do not match the image.');
     useFaces(j.faces.map(points=>({points})));
-  }catch(e){ if(f===file) faceErr=e.message||'Error'; }
-  if(f===file){ buildFacePanel(); buildSkin(); if((inMakeup()||view==='face'||(view==='color'&&cTab==='mouth'))&&faceErr) setErr(faceErr); if(view==='face'&&face&&faces.length<2) fitFace(); draw(); updButtons(); }
+  }catch(e){ if(f===state.file) state.faceErr=e.message||'Error'; }
+  if(f===state.file){ buildFacePanel(); buildSkin(); if((inMakeup()||state.view==='face'||(state.view==='color'&&cTab==='mouth'))&&state.faceErr) setErr(state.faceErr); if(state.view==='face'&&state.face&&faces.length<2) fitFace(); draw(); updButtons(); }
 }
 function sideKeys(k){ return !SIDED.has(k) ? [k] : fSide==='both' ? [k+'L',k+'R'] : [k+(fSide==='left'?'R':'L')]; }
 const freeTools={
@@ -549,42 +545,42 @@ const freeTools={
   restore:['Restore (U)','M3 8q3-6 6 0t6 0 6 0M3 17h18']
 };
 function selectFree(tool){
-  if(stroke) endStroke();
-  freeTool=tool; fTab='free'; buildFacePanel(); colorDirty=true; draw();
+  if(state.stroke) endStroke();
+  state.freeTool=tool; fTab='free'; buildFacePanel(); state.colorDirty=true; draw();
 }
 function toggleProtection(){
-  if(stroke || irisDrag || fTab==='free') return;
+  if(state.stroke || state.irisDrag || fTab==='free') return;
   const before=editState();
-  fv.protect=!fv.protect;
-  recordEdit(before); buildFacePanel(); colorDirty=true; draw();
+  state.fv.protect=!state.fv.protect;
+  recordEdit(before); buildFacePanel(); state.colorDirty=true; draw();
 }
 function toggleRoundIris(){
-  if(stroke || irisDrag) return;
+  if(state.stroke || state.irisDrag) return;
   const before=editState();
-  fv.roundIris=!fv.roundIris;
-  recordEdit(before); buildFacePanel(); colorDirty=true; draw();
+  state.fv.roundIris=!state.fv.roundIris;
+  recordEdit(before); buildFacePanel(); state.colorDirty=true; draw();
 }
 function buildFacePanel(){
   const p=$('fpanel'), g=FACE_DEF[fTab];
   let h='<div class="frow"><span class="seg">'+Object.entries(FACE_DEF).map(([k,t])=>`<button data-tab="${k}" class="${k===fTab?'sel':''}">${t.label}</button>`).join('')+
     '</span><span style="display:flex;gap:3px">'+
-    (fTab==='free'?'':`<button class="ic${fv.protect?' on':''}" id="fProtect" title="Protect nearby features (D)"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6"/></svg></button>`)+
-    `<button class="ic" id="fRand" title="Random face (R) · Shift to vary current face"${face?'':' disabled'}><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" stroke-width="3"/></svg></button>`+
+    (fTab==='free'?'':`<button class="ic${state.fv.protect?' on':''}" id="fProtect" title="Protect nearby features (D)"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6"/></svg></button>`)+
+    `<button class="ic" id="fRand" title="Random face (R) · Shift to vary current face"${state.face?'':' disabled'}><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" stroke-width="3"/></svg></button>`+
     '<button class="ic" id="fReset" title="Reset all"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8"/><path d="M8 1v6h6" transform="translate(-2 0)"/></svg></button></span></div>';
   if(fTab==='free') h+='<div style="display:flex;gap:6px">'+Object.entries(freeTools).map(([k,[title,path]])=>
-    `<button class="ic${freeTool===k?' on':''}" data-free="${k}" title="${title}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`).join('')+'</div>';
+    `<button class="ic${state.freeTool===k?' on':''}" data-free="${k}" title="${title}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`).join('')+'</div>';
   if(fTab==='iris') h+=`<div class="frow"><button class="ic${irisHandlesOn?' on':''}" id="fHandles" title="Iris handles / brush (H)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`;
-  if(g.ctl.some(([k])=>SIDED.has(k))) h+='<div class="frow"><span class="seg">'+[['both','Both'],['left','Left'],['right','Right']].map(([k,t])=>`<button data-side="${k}" class="${k===fSide?'sel':''}">${t}</button>`).join('')+`</span>${fTab==='eyes'?`<button class="ic${fv.roundIris?' on':''}" id="fRound" title="Keep irises round" aria-pressed="${fv.roundIris}"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="4.5"/></svg></button>`:''}</div>`;
+  if(g.ctl.some(([k])=>SIDED.has(k))) h+='<div class="frow"><span class="seg">'+[['both','Both'],['left','Left'],['right','Right']].map(([k,t])=>`<button data-side="${k}" class="${k===fSide?'sel':''}">${t}</button>`).join('')+`</span>${fTab==='eyes'?`<button class="ic${state.fv.roundIris?' on':''}" id="fRound" title="Keep irises round" aria-pressed="${state.fv.roundIris}"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="4.5"/></svg></button>`:''}</div>`;
   for(const [k,t,lo,hi] of g.ctl){
     h+=`<label class="fctl" title="Double-click to reset">${t}<input type="range" data-k="${k}" min="${lo??-100}" max="${hi??100}"${k==='irisHue'?' id="ihue"':''}><span class="val"></span></label>`;
   }
-  if(faceErr) h+='<div class="ferr"></div>';
-  else if(!face) h+='<div class="ferr"><span class="mini"></span></div>';
+  if(state.faceErr) h+='<div class="ferr"></div>';
+  else if(!state.face) h+='<div class="ferr"><span class="mini"></span></div>';
   p.innerHTML=h;
-  if(faceErr) p.querySelector('.ferr').textContent=faceErr;
-  $('fProtect')?.setAttribute('aria-pressed',String(fv.protect));
+  if(state.faceErr) p.querySelector('.ferr').textContent=state.faceErr;
+  $('fProtect')?.setAttribute('aria-pressed',String(state.fv.protect));
   p.querySelectorAll('[data-free]').forEach(b=>b.onclick=()=>selectFree(b.dataset.free));
-  p.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ fTab=b.dataset.tab; buildFacePanel(); colorDirty=true; draw(); });
+  p.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ fTab=b.dataset.tab; buildFacePanel(); state.colorDirty=true; draw(); });
   p.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{ fSide=b.dataset.side; buildFacePanel(); });
   if($('fHandles')) $('fHandles').onclick=toggleIrisHandles;
   if($('fProtect')) $('fProtect').onclick=toggleProtection;
@@ -593,51 +589,51 @@ function buildFacePanel(){
   $('fReset').title=fTab==='free'?'Reset liquify':'Reset face and iris adjustments';
   $('fReset').onclick=()=>{
     if(fTab==='free'){
-      if(!fieldBox) return;
-      pushUndo({kind:'free',box:fieldBox,patches:[fieldPatch(fieldBox)]});
-      initField(); colorDirty=true; touch(); draw(); return;
+      if(!state.fieldBox) return;
+      pushUndo({kind:'free',box:state.fieldBox,patches:[fieldPatch(state.fieldBox)]});
+      initField(); state.colorDirty=true; touch(); draw(); return;
     }
-    const before=editState(); resetFace(); if(irisGeom) resetIrisGeom(); recordEdit(before); buildFacePanel(); colorDirty=true; draw(); };
+    const before=editState(); resetFace(); if(state.irisGeom) resetIrisGeom(); recordEdit(before); buildFacePanel(); state.colorDirty=true; draw(); };
   p.querySelectorAll('input[data-k]').forEach(el=>{
     const k=el.dataset.k, sv=el.nextElementSibling, unit=k==='irisHue'?'°':k==='irisAmt'?'%':'';
-    el.value=fv[sideKeys(k)[0]];
+    el.value=state.fv[sideKeys(k)[0]];
     sv.textContent=el.value+unit;
-    bindSlider(el,v=>{ for(const key of sideKeys(k)) fv[key]=v; sv.textContent=v+unit; colorDirty=true; draw(); if(k==='irisHue') tintHue(); },k==='irisHue'?defaultIrisHue:0);
+    bindSlider(el,v=>{ for(const key of sideKeys(k)) state.fv[key]=v; sv.textContent=v+unit; state.colorDirty=true; draw(); if(k==='irisHue') tintHue(); },k==='irisHue'?defaultIrisHue:0);
   });
   syncFreeControls(); tintHue();
 }
 function syncFreeControls(){
-  const free=view==='face' && fTab==='free';
+  const free=state.view==='face' && fTab==='free';
   $('penOpacity').title=free?'Pressure controls strength':'Pressure controls opacity';
   $('mAdd').disabled=$('mSub').disabled=free;
 }
-function tintHue(){ const e=$('ihue'); if(!e) return; const [r,g,b]=hsv(fv.irisHue,0.9).map(c=>Math.round(c*255)); e.style.setProperty('--c',`rgb(${r},${g},${b})`); }
+function tintHue(){ const e=$('ihue'); if(!e) return; const [r,g,b]=hsv(state.fv.irisHue,0.9).map(c=>Math.round(c*255)); e.style.setProperty('--c',`rgb(${r},${g},${b})`); }
 
 /* Mouth texture cropped to the lips. R = lip coverage, G = teeth, B = local highlights. */
 const LIPS=[61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146];
 const INNER_LIPS=[78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,191];
 const MOUTH_DEF=[['hue','Hue',0,359],['amount','Intensity',0,100],['gloss','Gloss',0,100],['teeth','Teeth',0,100]];
 const emptyMouth=()=>({hue:0,amount:0,gloss:0,teeth:0});
-let mouth=emptyMouth(), mouthBox=null;
+state.mouth=emptyMouth();
 function buildMouth(){
-  mouthBox=null;
-  if(!face || !gl || colorErr) return;
-  const distance=(i,j)=>Math.hypot(face[i][0]-face[j][0],face[i][1]-face[j][1]);
+  state.mouthBox=null;
+  if(!state.face || !gl || colorErr) return;
+  const distance=(i,j)=>Math.hypot(state.face[i][0]-state.face[j][0],state.face[i][1]-state.face[j][1]);
   const iod=distance(473,468), feather=Math.max(0.6,iod*0.009), pad=Math.ceil(4*feather);
-  const xs=LIPS.map(i=>face[i][0]), ys=LIPS.map(i=>face[i][1]);
+  const xs=LIPS.map(i=>state.face[i][0]), ys=LIPS.map(i=>state.face[i][1]);
   const x=Math.max(0,Math.floor(Math.min(...xs))-pad), y=Math.max(0,Math.floor(Math.min(...ys))-pad);
-  const w=Math.min(W,Math.ceil(Math.max(...xs))+pad)-x, h=Math.min(H,Math.ceil(Math.max(...ys))+pad)-y;
+  const w=Math.min(state.W,Math.ceil(Math.max(...xs))+pad)-x, h=Math.min(state.H,Math.ceil(Math.max(...ys))+pad)-y;
   if(w<=0 || h<=0) return;
   const canvas=()=>{
     const c=document.createElement('canvas'); c.width=w; c.height=h;
     return c.getContext('2d',{willReadFrequently:true});
   };
   const g=canvas(), mean=canvas();
-  g.drawImage(img,-x,-y);
+  g.drawImage(state.img,-x,-y);
   const out=g.getImageData(0,0,w,h), pixels=out.data;
   const path=ring=>{
     const p=new Path2D();
-    for(const i of ring) p.lineTo(face[i][0]-x,face[i][1]-y);
+    for(const i of ring) p.lineTo(state.face[i][0]-x,state.face[i][1]-y);
     p.closePath(); return p;
   };
   const inner=path(INNER_LIPS), lips=path(LIPS);
@@ -666,6 +662,6 @@ function buildMouth(){
     pixels[i+2]=pixels[i]*ramp(light[i/4]-local[i]/255,0.015,0.18);
     pixels[i+3]=255;
   }
-  upload(5,texMouth,out);
-  mouthBox=[x/W,y/H,w/W,h/H]; colorDirty=true;
+  upload(5,state.texMouth,out);
+  state.mouthBox=[x/state.W,y/state.H,w/state.W,h/state.H]; state.colorDirty=true;
 }

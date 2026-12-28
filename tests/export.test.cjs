@@ -14,7 +14,7 @@ async function openWide(t) {
     window.maskOf = async (body, make = real) => { const bm = await createImageBitmap(body), c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height;
       return new Response(await new Promise(r => c.toBlob(r))); };
     window.fetch = (url, o) => /^\/(mask|skin)/.test(url) ? maskOf(o.body) : real(url, o);
-    window.settle = async () => { while (busy || !layers.hair) await new Promise(r => setTimeout(r, 10)); };
+    window.settle = async () => { while (state.busy || !state.layers.hair) await new Promise(r => setTimeout(r, 10)); };
     window.catchDownload = () => { window.got = null; HTMLAnchorElement.prototype.click = function () { const name = this.download; got = real(this.href).then(async r => ({name, blob: await r.blob()})); }; };
     URL.createObjectURL = (make => b => { window.lastBlob = b; return make(b); })(URL.createObjectURL.bind(URL));
     HTMLAnchorElement.prototype.click = function () { window.lastName = this.download; };
@@ -26,7 +26,7 @@ test('format, size, extension and before/after follow the options', async t => {
   const {page, errors} = await openWide(t);
   const r = await page.evaluate(async () => {
     await openFile(await picture(300, 200, 'wide.png')); await settle();
-    sk.lum = 0; roots.amt = 0;
+    state.sk.lum = 0; state.roots.amt = 0;
     const run = async change => {
       setExport({...defaultExport, ...change}); await saveColor();
       const bm = await createImageBitmap(lastBlob), c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height;
@@ -44,7 +44,7 @@ test('format, size, extension and before/after follow the options', async t => {
     // Losing the graphics context blocks every format.
     const extension = gl.getExtension('WEBGL_lose_context'); lastBlob = null;
     extension.loseContext(); await new Promise(r => setTimeout(r, 100));
-    setExport({format: 'jpeg'}); await saveColor(); out.lost = [lastBlob, $('err').textContent, busy];
+    setExport({format: 'jpeg'}); await saveColor(); out.lost = [lastBlob, $('err').textContent, state.busy];
     return out;
   });
   assert.deepEqual([r.png.name, r.png.type, r.png.size, r.png.right[3]], ['wide_edit.png', 'image/png', [300, 200], 0]);
@@ -67,7 +67,7 @@ test('opening another photo drops the requests of the previous one', async t => 
       return n <= 3 ? new Promise((_, no) => o.signal.addEventListener('abort', () => no(o.signal.reason))) : /mask|skin/.test(url) ? maskOf(o.body) : Promise.resolve(new Response('No face detected.', {status: 404})); };
     await openFile(await picture(40, 40, 'one.png')); const first = photoReady;
     await openFile(await picture(60, 60, 'two.png')); await first; await photoReady; await settle();
-    return [signals.map(s => s.aborted), W, $('err').textContent, busy];
+    return [signals.map(s => s.aborted), state.W, $('err').textContent, state.busy];
   });
   assert.deepEqual(r, [[true, true, true, false, false, false], 60, '', false]);
   assert.deepEqual(errors, []);
@@ -80,10 +80,10 @@ test('HEIC photos are converted once and the project keeps the copy', async t =>
     window.fetch = (url, o) => { if (url !== '/convert') return plain(url, o); converted++;
       return Promise.resolve(o.body.size > 3 ? new Response(png) : new Response('Invalid image', {status: 400})); };
     await openAny(new File(['heic data'], 'IMG_1.HEIC')); await settle();
-    const out = [baseName, W, H, file.type, converted];
+    const out = [state.baseName, state.W, state.H, state.file.type, converted];
     const project = await projectBlob();
-    await openAny(new File(['bad'], 'bad.heif')); out.push($('err').textContent, baseName, $('spin').classList.contains('on'));
-    await openProject(new File([project], 'p.hairmask')); await settle(); out.push(baseName, converted, $('err').textContent);
+    await openAny(new File(['bad'], 'bad.heif')); out.push($('err').textContent, state.baseName, $('spin').classList.contains('on'));
+    await openProject(new File([project], 'p.hairmask')); await settle(); out.push(state.baseName, converted, $('err').textContent);
     return out;
   });
   assert.deepEqual(r, ['IMG_1', 50, 30, 'image/png', 1, 'Invalid image', 'IMG_1', false, 'IMG_1', 2, '']);
@@ -102,8 +102,8 @@ test('a folder is processed without touching the open photo or the originals', a
   });
   const r = await page.evaluate(async () => {
     await openFile(await picture(80, 80, 'mine.png')); await settle();
-    const b = editState(); pickHair(roots, '', '#2040c0'); roots.amt = 100; mouth.amount = 30; sk.moles = [[1, 2, 3]]; recordEdit(b);
-    const mine = [img, undo.length, JSON.stringify(editState())];
+    const b = editState(); pickHair(state.roots, '', '#2040c0'); state.roots.amt = 100; state.mouth.amount = 30; state.sk.moles = [[1, 2, 3]]; recordEdit(b);
+    const mine = [state.img, state.undo.length, JSON.stringify(editState())];
     const root = await navigator.storage.getDirectory(), dir = await root.getDirectoryHandle('photos', {create: true});
     const put = async (name, blob) => { const w = await (await dir.getFileHandle(name, {create: true})).createWritable(); await w.write(blob); await w.close(); };
     await put('a.png', await picture(120, 60, 'a')); await put('b.png', await picture(50, 90, 'b')); await put('B.webp', await picture(30, 30, 'c'));
@@ -118,7 +118,7 @@ test('a folder is processed without touching the open photo or the originals', a
     out.files = await files(made); out.originals = await files(dir);
     const size = async name => { const bm = await createImageBitmap(await (await made.getFileHandle(name)).getFile()); const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; const g = c.getContext('2d'); g.drawImage(bm, 0, 0); return [bm.width, bm.height, [...g.getImageData(5, 5, 1, 1).data]]; };
     out.edit = await size('a_edit.png'); out.mask = await size('a_mask.png');
-    out.mine = [img === mine[0], undo.length === mine[1], JSON.stringify(editState()) === mine[2], $('err').textContent];
+    out.mine = [state.img === mine[0], state.undo.length === mine[1], JSON.stringify(editState()) === mine[2], $('err').textContent];
     // Stop during a photo.
     const pending = startBatch(); while ($('batchList').rows.length < 1 || !$('batchPage')) await new Promise(r => setTimeout(r, 10));
     $('batchStop').click(); await pending; out.stopped = [$('batchList').rows.length < 4, batchRunning];

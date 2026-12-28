@@ -22,12 +22,12 @@ test('a browser crash restores photo, masks and adjustments', async t => {
   await openPhoto(first.page, first.png, 'portrait.png');
   await first.page.evaluate(() => {
     // Retouch both masks and warp the photo.
-    const layer = layers.hair, d = layer.ctx.getImageData(0, 0, W, H);
-    for (let i = 0; i < W * H; i++) { d.data[4*i] = d.data[4*i+1] = d.data[4*i+2] = 255; d.data[4*i+3] = layer.A[i] = i % 256; }
+    const layer = state.layers.hair, d = layer.ctx.getImageData(0, 0, state.W, state.H);
+    for (let i = 0; i < state.W * state.H; i++) { d.data[4*i] = d.data[4*i+1] = d.data[4*i+2] = 255; d.data[4*i+3] = layer.A[i] = i % 256; }
     layer.ctx.putImageData(d, 0, 0); layer.modified = true; touch(true);
-    layers.skin.ctx.fillStyle = '#fff'; layers.skin.ctx.fillRect(10, 10, 20, 20); layers.skin.modified = true;
+    state.layers.skin.ctx.fillStyle = '#fff'; state.layers.skin.ctx.fillRect(10, 10, 20, 20); state.layers.skin.modified = true;
     restoreField({x0:2, y0:3, x1:4, y1:5, data:new Float32Array(8).fill(1.5)});
-    sk.lum = 37; roots.amt = 61; touch();
+    state.sk.lum = 37; state.roots.amt = 61; touch();
   });
   await stored(first.page);
   const closed = new Promise(resolve => ctx.once('close', resolve));
@@ -41,11 +41,11 @@ test('a browser crash restores photo, masks and adjustments', async t => {
   await page.click('#recoverYes');
   await ready(page);
   const result = await page.evaluate(async () => ({
-    settings: [file.name, baseName, sk.lum, roots.amt, edited, $('err').textContent],
-    mask: layers.hair.A.every((v, i) => v === i % 256),
-    skin: [[15,15],[60,60]].map(([x, y]) => layers.skin.ctx.getImageData(x, y, 1, 1).data[3]),
-    field: [fieldBox, field[2*(3*fw+2)]],
-    photo: [...new Uint8Array(await file.arrayBuffer())]
+    settings: [state.file.name, state.baseName, state.sk.lum, state.roots.amt, state.edited, $('err').textContent],
+    mask: state.layers.hair.A.every((v, i) => v === i % 256),
+    skin: [[15,15],[60,60]].map(([x, y]) => state.layers.skin.ctx.getImageData(x, y, 1, 1).data[3]),
+    field: [state.fieldBox, field[2*(3*fw+2)]],
+    photo: [...new Uint8Array(await state.file.arrayBuffer())]
   }));
   assert.deepEqual(result.settings, ['portrait.png', 'portrait', 37, 61, true, '']);
   assert.equal(result.mask, true);
@@ -58,7 +58,7 @@ test('a browser crash restores photo, masks and adjustments', async t => {
     let saved;
     window.showSaveFilePicker = async () => ({createWritable: async () => ({write: async b => { saved = b; }, close: async () => {}})});
     await saveProject();
-    return [edited, dirty, saved.size > file.size];
+    return [state.edited, state.dirty, saved.size > state.file.size];
   });
   assert.deepEqual(size, [false, false, true]);
   assert.deepEqual(await drafts(page), {names:[], photos:0});
@@ -72,18 +72,18 @@ test('edits during an autosave stay unsaved and get copied next', async t => {
   const {page, png, errors} = await load(await (await context(t)).newPage());
   await openPhoto(page, png);
   const result = await page.evaluate(async () => {
-    sk.lum = 10; touch();
+    state.sk.lum = 10; touch();
     const pending = writeDraft();
-    sk.lum = 20; touch();
+    state.sk.lum = 20; touch();
     await pending;
     const read = async () => {
       const [d] = await draftTx(await openDrafts(), 'readonly', s => s.getAll());
       const n = new DataView(await d.head.slice(8, 12).arrayBuffer()).getUint32(0, true);
       return JSON.parse(await d.head.slice(12, 12 + n).text()).skin.lum;
     };
-    const first = [await read(), edited, draftRevision === revision];
+    const first = [await read(), state.edited, draftRevision === revision];
     while (draftRevision !== revision) await new Promise(r => setTimeout(r, 50));
-    return [...first, await read(), edited];
+    return [...first, await read(), state.edited];
   });
   assert.deepEqual(result, [10, true, false, 20, true]);
   // An edit made during a project save keeps its copy.
@@ -91,10 +91,10 @@ test('edits during an autosave stay unsaved and get copied next', async t => {
     let release;
     window.showSaveFilePicker = () => new Promise(resolve => release = resolve);
     const pending = saveProject();
-    sk.lum = 30; touch();
+    state.sk.lum = 30; touch();
     release({createWritable: async () => ({write: async () => {}, close: async () => {}})});
     await pending;
-    return edited;
+    return state.edited;
   });
   assert.equal(during, true);
   await stored(page);
@@ -111,10 +111,10 @@ test('brush strokes and undo refresh the masks reused by the next copy', async t
     const [d] = await draftTx(await openDrafts(), 'readonly', s => s.getAll());
     const n = new DataView(await d.head.slice(8, 12).arrayBuffer()).getUint32(0, true);
     const {parts} = JSON.parse(await d.head.slice(12, 12 + n).text());
-    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const c = document.createElement('canvas'); c.width = state.W; c.height = state.H;
     const g = c.getContext('2d'); g.drawImage(await createImageBitmap(d.tail.slice(0, parts[1][1])), 0, 0);
-    const p = g.getImageData(0, 0, W, H).data;
-    return [layers.hair.A.every((v, i) => p[4*i] === v), layers.hair.A.reduce((n, v) => n + (v > 0), 0)];
+    const p = g.getImageData(0, 0, state.W, state.H).data;
+    return [state.layers.hair.A.every((v, i) => p[4*i] === v), state.layers.hair.A.reduce((n, v) => n + (v > 0), 0)];
   });
   const [same, before] = await matches();
   assert.equal(same, true);
@@ -147,10 +147,10 @@ test('replacing the photo removes its copy, a failed opening does not', async t 
   assert.deepEqual(await drafts(page), {names:['one.png'], photos:1});
   // Replace it while a copy is being written.
   await page.evaluate(bytes => {
-    sk.lum = 11; touch(); writeDraft();
+    state.sk.lum = 11; touch(); writeDraft();
     return openFile(new File([new Uint8Array(bytes)], 'two.png'));
   }, [...png]);
-  await page.waitForFunction(() => !busy && layers.hair && !draftWriting);
+  await page.waitForFunction(() => !state.busy && state.layers.hair && !draftWriting);
   assert.deepEqual(await drafts(page), {names:[], photos:0});
   await edit(page, 12);
   await stored(page);

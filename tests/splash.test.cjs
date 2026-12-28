@@ -16,7 +16,7 @@ test('startup delay, animated logo, queued photo and reduced motion', async t =>
     const route = await pending;
     return async () => {
       await route.fulfill({json:{}});
-      await page.waitForFunction(() => !starting);
+      await page.waitForFunction(() => !state.starting);
     };
   }
 
@@ -43,7 +43,7 @@ test('startup delay, animated logo, queued photo and reduced motion', async t =>
   assert.equal(await page.evaluate(() => splash.className), 'play');
   await page.clock.runFor(200);
   assert.equal(await page.locator('#splash').count(), 0);
-  await page.waitForFunction(() => file?.name==='drop.png' && layers.hair && !busy);
+  await page.waitForFunction(() => state.file?.name==='drop.png' && state.layers.hair && !state.busy);
 
   await page.emulateMedia({reducedMotion:'reduce'});
   const reduced = await launch();
@@ -62,10 +62,10 @@ test('startup reports missing files and masks HTML server errors', async t=>{
   const {page,png}=await editor(t);
   await page.route('**/info',route=>route.fulfill({json:{missing:['hair_segmenter.tflite']}}));
   await page.reload();
-  await page.waitForFunction(()=>!starting);
+  await page.waitForFunction(()=>!state.starting);
   assert.match(await page.locator('#err').textContent(),/hair_segmenter.tflite/);
   await page.route('**/mask?*',route=>route.fulfill({status:500,body:'<html>Internal error</html>'}));
   await page.evaluate(bytes=>openFile(new File([new Uint8Array(bytes)],'photo.png')),[...png]);
-  await page.waitForFunction(()=>!busy);
+  await page.waitForFunction(()=>!state.busy);
   assert.match(await page.locator('#err').textContent(),/^Processing failed/);
 });

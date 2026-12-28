@@ -1,29 +1,29 @@
 // Run the actual colour pass on strips with known lightness and mask edges.
 async function testHair(){
   const check=(ok,label)=>{ if(!ok) throw Error(label+' '+colorErr); };
-  while(starting) await new Promise(resolve=>setTimeout(resolve,50));
-  W=128; H=64;
+  while(state.starting) await new Promise(resolve=>setTimeout(resolve,50));
+  state.W=128; state.H=64;
   const photo=document.createElement('canvas'), mask=document.createElement('canvas');
-  photo.width=mask.width=W; photo.height=mask.height=H;
+  photo.width=mask.width=state.W; photo.height=mask.height=state.H;
   const g=photo.getContext('2d'), m=mask.getContext('2d',{willReadFrequently:true});
-  for(let col=0;col<W;col++){
+  for(let col=0;col<state.W;col++){
     const v=col<16?255:col<44?42:col<84?(col%2?122:102):col<112?170:215;
-    g.fillStyle='rgb('+v+','+v+','+v+')'; g.fillRect(col,0,1,H);
+    g.fillStyle='rgb('+v+','+v+','+v+')'; g.fillRect(col,0,1,state.H);
   }
-  g.fillStyle='#eee'; g.fillRect(102,0,1,H);
-  m.fillStyle='#fff'; m.fillRect(16,0,W-16,H);
-  img=await createImageBitmap(photo);
-  const layer=makeLayer('hair',mask,new Uint8Array(W*H));
-  readAlpha(layer,0,0,W,H);
+  g.fillStyle='#eee'; g.fillRect(102,0,1,state.H);
+  m.fillStyle='#fff'; m.fillRect(16,0,state.W-16,state.H);
+  state.img=await createImageBitmap(photo);
+  const layer=makeLayer('hair',mask,new Uint8Array(state.W*state.H));
+  readAlpha(layer,0,0,state.W,state.H);
   initColor();
-  roots={...defaultRoots,adaptive:true};
-  pickHair(roots,'','#865636');
+  state.roots={...defaultRoots,adaptive:true};
+  pickHair(state.roots,'','#865636');
   function row(changes={}){
-    Object.assign(roots,hairFinishDefaults(''),changes);
-    colorDirty=true;
+    Object.assign(state.roots,hairFinishDefaults(''),changes);
+    state.colorDirty=true;
     check(renderColor(),'render');
-    const data=new Uint8Array(4*W);
-    gl.readPixels(0,H/2,W,1,gl.RGBA,gl.UNSIGNED_BYTE,data);
+    const data=new Uint8Array(4*state.W);
+    gl.readPixels(0,state.H/2,state.W,1,gl.RGBA,gl.UNSIGNED_BYTE,data);
     check(gl.getError()===gl.NO_ERROR,'WebGL');
     return x=>data[x*4+1];
   }
@@ -36,17 +36,17 @@ async function testHair(){
   const contrast=v=>v(61)-v(60);
   check(contrast(soft)<contrast(base) && contrast(base)<contrast(sharp),'strand contrast');
   check(sharp(16)===base(16) && soft(16)===base(16) && sharp(15)===255,'no background bleed');
-  tips={...defaultTips,enabled:true,adaptive:true,amt2:100,transition:100,feather:0};
+  state.tips={...defaultTips,enabled:true,adaptive:true,amt2:100,transition:100,feather:0};
   const onlyRoots=row({highlights:100});
-  tips.strand2=80;
+  state.tips.strand2=80;
   check(row({highlights:100})(102)===onlyRoots(102),'root lights independent of tip detail');
-  tips.strand2=0; tips.transition=0;
+  state.tips.strand2=0; state.tips.transition=0;
   const tipsBase=row();
-  tips.shadows2=80;
+  state.tips.shadows2=80;
   check(row()(30)>tipsBase(30),'tips alone');
-  roots.adaptive=false;
+  state.roots.adaptive=false;
   check(row()(30)>tipsBase(30),'adaptive tips with free roots');
-  tips.enabled=false;
+  state.tips.enabled=false;
   const free=row();
   check(row({shadows:90,shine:80,strand:85})(30)===free(30),'free colour unchanged');
   let previous=-1;
@@ -70,22 +70,22 @@ async function testHair(){
         check(Math.abs(secondary[1][k]-ash[1][k]-.5*(primary[1][k]-base[1][k]))<1e-8,'secondary weight');
     }
   }
-  const sparse=new Uint8Array(W*H);
-  sparse.fill(255,10*W,40*W);
+  const sparse=new Uint8Array(state.W*state.H);
+  sparse.fill(255,10*state.W,40*state.W);
   const bounds=hairAxis({A:sparse},null,true);
-  sparse[W*H-1]=255;
+  sparse[state.W*state.H-1]=255;
   check(hairAxis({A:sparse},null,true).every((v,i)=>v===bounds[i]),'ignore isolated alpha');
   const modes=[{adaptive:false},{adaptive:true},{adaptive:true,professional:true}];
   for(const a of modes) for(const b of modes){
-    roots={...defaultRoots,...a,level:2,amt:100,hue:225};
-    tips={...defaultTips,...b,level:9,amt2:100,enabled:true,feather:0,transition:100};
+    state.roots={...defaultRoots,...a,level:2,amt:100,hue:225};
+    state.tips={...defaultTips,...b,level:9,amt2:100,enabled:true,feather:0,transition:100};
     const dark=row()(61);
-    tips.transition=0;
+    state.tips.transition=0;
     const light=row()(61);
-    tips.feather=80; tips.transition=50;
+    state.tips.feather=80; state.tips.transition=50;
     const middle=row()(61);
     check(dark<middle && middle<light,'mixed engines '+JSON.stringify([a,b]));
-    tips.enabled=false;
+    state.tips.enabled=false;
     check(row()(61)===dark,'roots endpoint');
   }
   for(const profile of [[.02,.04,.08,.14,.26],[.55,.76,.88,.94,.98]]){

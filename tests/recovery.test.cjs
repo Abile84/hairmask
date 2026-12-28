@@ -37,11 +37,11 @@ test('a file dropped while work is offered waits for the choice', async t => {
   const {page, png} = await load(await ctx.newPage());
   await offered(page);
   await page.evaluate(bytes => openAny(new File([new Uint8Array(bytes)], 'new.png')), [...png]);
-  assert.equal(await page.evaluate(() => img), null);
+  assert.equal(await page.evaluate(() => state.img), null);
   page.once('dialog', d => d.dismiss());   // keep the restored work
   await page.click('#recoverYes');
   await ready(page);
-  assert.deepEqual(await page.evaluate(() => [file.name, sk.lum]), ['one.png', 9]);
+  assert.deepEqual(await page.evaluate(() => [state.file.name, state.sk.lum]), ['one.png', 9]);
 });
 
 test('full storage keeps the previous copy and warns', async t => {
@@ -56,7 +56,7 @@ test('full storage keeps the previous copy and warns', async t => {
   await edit(page, 20);
   await page.waitForFunction(() => draftFailed, null, { timeout: 8000 });
   assert.match(await page.locator('#err').textContent(), /storage is full/);
-  assert.deepEqual(await page.evaluate(() => [edited, busy]), [true, false]);
+  assert.deepEqual(await page.evaluate(() => [state.edited, state.busy]), [true, false]);
   assert.deepEqual(await drafts(page), {names:['one.png'], photos:1});
   await page.evaluate(() => { IDBObjectStore.prototype.put = realPut; });
   await edit(page, 30);
@@ -92,7 +92,7 @@ test('a slow database offers the work late, before any photo is opened', async t
   const ctx = await context(t);
   const empty = await slowTab(ctx);
   await empty.answer();
-  assert.deepEqual(await empty.page.evaluate(() => [recoverDialog.open, starting, $('err').textContent]), [false, false, '']);
+  assert.deepEqual(await empty.page.evaluate(() => [recoverDialog.open, state.starting, $('err').textContent]), [false, false, '']);
   await openPhoto(empty.page, empty.png, 'one.png'); await edit(empty.page, 37); await stored(empty.page);
   await empty.page.close();
 
@@ -101,11 +101,11 @@ test('a slow database offers the work late, before any photo is opened', async t
   assert.equal(await page.locator('#recoverName').textContent(), 'one.png');
   // A file dropped during the choice waits.
   await page.evaluate(bytes => openAny(new File([new Uint8Array(bytes)], 'new.png')), [...png]);
-  assert.equal(await page.evaluate(() => img), null);
+  assert.equal(await page.evaluate(() => state.img), null);
   page.once('dialog', d => d.dismiss());
   await page.click('#recoverYes');
   await ready(page);
-  assert.deepEqual(await page.evaluate(() => [file.name, sk.lum, edited]), ['one.png', 37, true]);
+  assert.deepEqual(await page.evaluate(() => [state.file.name, state.sk.lum, state.edited]), ['one.png', 37, true]);
   assert.deepEqual(errors, []);
 });
 
@@ -118,7 +118,7 @@ test('a slow database does not interrupt a photo opened meanwhile', async t => {
   const {page, png, errors, answer} = await slowTab(ctx);
   await openPhoto(page, png, 'two.png'); await edit(page, 5); await stored(page);
   await answer();
-  assert.deepEqual(await page.evaluate(() => [recoverDialog.open, starting, file.name, sk.lum, $('err').textContent]),
+  assert.deepEqual(await page.evaluate(() => [recoverDialog.open, state.starting, state.file.name, state.sk.lum, $('err').textContent]),
     [false, false, 'two.png', 5, 'Unsaved work found. Reload the page to recover it.']);
   assert.deepEqual(await drafts(page), {names:['one.png','two.png'], photos:2});
   await page.close();
