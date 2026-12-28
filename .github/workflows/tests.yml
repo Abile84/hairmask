@@ -27,6 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: npx --yes prettier@3.10.3 --check "static/*.js" "tests/*.{js,cjs}"
       - run: npm install --no-save --ignore-scripts playwright@1.61.1
       - run: npx playwright install chromium
       - run: node --test tests/*.test.cjs
