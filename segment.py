@@ -43,21 +43,37 @@ _cfg = None
 _jobs = queue.Queue()
 _worker = None
 _worker_lock = threading.Lock()
+_abandoned = None  # tells whether anyone still waits for the running job
+
+
+class Cancelled(Exception):
+    """The page that asked for this job has moved on to another photo or was closed."""
+
+
+def _checkpoint():
+    """Stop here if the job is no longer needed. One model run cannot be interrupted midway."""
+    if _abandoned is not None and _abandoned():
+        raise Cancelled
 
 
 def _work():
+    global _abandoned
     while True:
-        fn, args, kwargs, fut = _jobs.get()
+        fn, args, kwargs, abandoned, fut = _jobs.get()
         if fut.set_running_or_notify_cancel():
+            _abandoned = abandoned
             try:
+                _checkpoint()  # skip jobs given up while they were queued
                 fut.set_result(fn(*args, **kwargs))
             except BaseException as e:
                 fut.set_exception(e)
+            finally:
+                _abandoned = None
 
 
 def _on_worker(fn):
     @functools.wraps(fn)
-    def wrapper(*args, **kwargs):
+    def wrapper(*args, abandoned=None, **kwargs):
         global _worker
         me = threading.current_thread()
         if me is threading.main_thread() or me is _worker:
@@ -67,7 +83,7 @@ def _on_worker(fn):
                 _worker = threading.Thread(target=_work, name="model-worker", daemon=True)
                 _worker.start()
         fut = Future()
-        _jobs.put((fn, args, kwargs, fut))
+        _jobs.put((fn, args, kwargs, abandoned, fut))
         return fut.result()
 
     return wrapper
@@ -387,6 +403,7 @@ def _fast(rgb: np.ndarray, small: np.ndarray, work_size: int = 2048, *, multivie
     box = _square_box(*head, 0.4, sw, sh) if head else (0, 0, sw, sh)
 
     for attempt in range(3):
+        _checkpoint()
         X0, Y0, X1, Y1 = (round(v * k) for v in box)
         X1, Y1 = min(X1, w), min(Y1, h)
         crop = rgb[Y0:Y1, X0:X1]
@@ -407,6 +424,7 @@ def _fast(rgb: np.ndarray, small: np.ndarray, work_size: int = 2048, *, multivie
 
     veto = None
     if multiview:
+        _checkpoint()
         p, split = _consensus(view, p, face, small, box)
         if ultra:
             _fuse_face(view, p, split, classes, person)
@@ -539,8 +557,10 @@ def _strand_gain(old, detail, seeds, axis):
 
 def _predict(rgb, *, precise, multiview, ultra):
     base, person, veto, box = _fast(rgb, _resize_long(rgb, 1024), multiview=multiview, ultra=ultra)
+    _checkpoint()
     alpha = _precise(rgb, person, base) if precise else base
     if ultra:
+        _checkpoint()
         faces = _detect_faces(rgb, box)
         if faces:
             points = max(faces, key=lambda f: np.ptp(f[:, 0]) * np.ptp(f[:, 1]))
@@ -669,6 +689,7 @@ def skin_mask(rgb: np.ndarray) -> np.ndarray:
         head = _bbox((sel[..., 1] + sel[..., 3]) > 0.5)
         alpha = cv2.resize(_refine(rgb, p), (w, h), interpolation=cv2.INTER_LINEAR)
         if head:
+            _checkpoint()
             box = _square_box(*head, 0.5, sw, sh)
             k = w / sw
             X0, Y0, X1, Y1 = (round(v * k) for v in box)
@@ -690,13 +711,14 @@ def skin_mask(rgb: np.ndarray) -> np.ndarray:
 
 
 FACE_MODEL = MODELS / "face_landmarker.task"
+MAX_FACES = 10  # editor.js accepts as many in a project
 
 
 def _landmarker():
     if "face" not in _cache:
         options = vision.FaceLandmarkerOptions(
             base_options=mp_python.BaseOptions(model_asset_path=str(FACE_MODEL)),
-            num_faces=4,
+            num_faces=MAX_FACES,
             min_face_detection_confidence=0.3,
             min_face_presence_confidence=0.3,
         )
@@ -718,41 +740,49 @@ def _detect_faces(rgb: np.ndarray, box) -> list[np.ndarray]:
     return out
 
 
-@_on_worker
-def face_landmarks(rgb: np.ndarray):
-    """478 face landmarks (468 mesh + 10 iris) of the largest face, in image pixels, or None.
+def _size(points):
+    return np.ptp(points[:, 0]) * np.ptp(points[:, 1])
 
-    Like the hair: the model sees a small input, so the face found on the whole
+
+@_on_worker
+def face_landmarks(rgb: np.ndarray) -> list:
+    """478 landmarks (468 mesh + 10 iris) in image pixels of every face, largest first.
+
+    Like the hair: the model sees a small input, so each face found on the whole
     photo (or the head found by Selfie Multiclass) is refined on a crop around it."""
     with _lock:
         h, w = rgb.shape[:2]
-        faces = _detect_faces(rgb, (0, 0, w, h))
-        if faces:
-            pts = max(faces, key=lambda f: np.ptp(f[:, 0]) * np.ptp(f[:, 1]))
-            fb = (*pts.min(0), *pts.max(0))
-        else:
+        faces = sorted(_detect_faces(rgb, (0, 0, w, h)), key=_size, reverse=True)
+        bounds = [(*f.min(0), *f.max(0)) for f in faces]
+        if not bounds:
             small = _resize_long(rgb, 1024)
             sh, sw = small.shape[:2]
             sel = _confidences(SELFIE_MODEL, small, (sw, sh))
             hb = _bbox((sel[..., 1] + sel[..., 3]) > 0.5)
             if hb is None:
-                return None
+                return []
             k = w / sw
-            fb = tuple(v * k for v in hb)
-        bx = _square_box(*fb, 0.6, w, h)
-        faces = _detect_faces(rgb, bx)
-        if not faces:
-            return None
-        cx, cy = (fb[0] + fb[2]) / 2, (fb[1] + fb[3]) / 2
-        pts = min(faces, key=lambda f: np.hypot(*(f.mean(0) - (cx, cy))))
-        return pts.round(2).tolist()
+            bounds = [tuple(v * k for v in hb)]
+        found = []
+        for fb in bounds:
+            _checkpoint()
+            near = _detect_faces(rgb, _square_box(*fb, 0.6, w, h))
+            if not near:
+                continue
+            centre = np.array([(fb[0] + fb[2]) / 2, (fb[1] + fb[3]) / 2])
+            pts = min(near, key=lambda f: np.hypot(*(f.mean(0) - centre)))
+            # Two detections of one face lead to the same refined points.
+            if all(np.hypot(*(pts.mean(0) - f.mean(0))) > .25 * np.ptp(f[:, 0]) for f in found):
+                found.append(pts)
+        found.sort(key=_size, reverse=True)
+        return [pts.round(2).tolist() for pts in found]
 
 
 MAX_PIXELS = 16384 ** 2
 
 
-def load_rgb(data: bytes) -> np.ndarray:
-    """Decode an image (EXIF rotation applied, as photo editors show it) to RGB uint8."""
+def _open_image(data: bytes):
+    """Check the size, then decode with the EXIF rotation applied."""
     import io
 
     from PIL import Image, ImageOps
@@ -766,7 +796,20 @@ def load_rgb(data: bytes) -> np.ndarray:
     if size > MAX_PIXELS:
         raise ValueError(f"The photo is too large. The limit is {MAX_PIXELS // 10**6} megapixels.")
     try:
-        im = ImageOps.exif_transpose(im)
+        im.load()
+        return ImageOps.exif_transpose(im)
+    except MemoryError:
+        raise
+    except Exception as e:
+        raise ValueError("Invalid image") from e
+
+
+def load_rgb(data: bytes) -> np.ndarray:
+    """Decode an image, as photo editors show it, to RGB uint8."""
+    from PIL import Image
+
+    im = _open_image(data)
+    try:
         if im.mode == "I" or im.mode.startswith("I;16"):
             # Pillow clips 16-bit grayscale at 255 instead of scaling it.
             gray = np.clip(np.asarray(im), 0, 65535).astype(np.uint32)
@@ -781,6 +824,30 @@ def load_rgb(data: bytes) -> np.ndarray:
         raise
     except Exception as e:
         raise ValueError("Invalid image") from e
+
+
+def heic_to_png(data: bytes) -> bytes:
+    """Upright sRGB copy of a HEIC photo, which browsers and models can read."""
+    import io
+
+    from PIL import ImageCms
+    from pillow_heif import register_heif_opener
+
+    register_heif_opener()
+    im = _open_image(data)
+    im = im.convert("RGBA" if im.has_transparency_data else "RGB")
+    profile = im.info.get("icc_profile")
+    if profile:  # iPhones use Display P3
+        try:
+            source = ImageCms.ImageCmsProfile(io.BytesIO(profile))
+            im = ImageCms.profileToProfile(im, source, ImageCms.createProfile("sRGB"),
+                                           renderingIntent=ImageCms.Intent.RELATIVE_COLORIMETRIC,
+                                           flags=ImageCms.Flags.BLACKPOINTCOMPENSATION)
+        except ImageCms.PyCMSError:
+            pass  # unreadable profile: keep the values, as browsers do
+    out = io.BytesIO()
+    im.save(out, "PNG", compress_level=3, icc_profile=None, exif=b"")
+    return out.getvalue()
 
 
 if __name__ == "__main__":

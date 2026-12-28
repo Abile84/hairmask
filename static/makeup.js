@@ -106,26 +106,8 @@ function readMakeupPreset(text){
   return settings;
 }
 
-async function saveMakeupPreset(){
-  if(!img){ setErr('Open a photo first.'); return; }
-  const data={format:'HairMask.Makeup',version:1,makeup:portableMakeup(makeup)};
-  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
-  const name=baseName+'.hmlook';
-  setErr('');
-  try{
-    if(window.showSaveFilePicker){
-      const handle=await window.showSaveFilePicker({suggestedName:name,
-        types:[{description:'HairMask makeup preset',accept:{'application/json':['.hmlook']}}]});
-      const stream=await handle.createWritable();
-      await stream.write(blob); await stream.close();
-    }else{
-      const link=document.createElement('a');
-      link.href=URL.createObjectURL(blob); link.download=name; link.click();
-      setTimeout(()=>URL.revokeObjectURL(link.href),5000);
-    }
-  }catch(e){
-    if(e.name!=='AbortError') setErr('Could not save the preset.');
-  }
+function saveMakeupPreset(){
+  return savePreset('.hmlook','HairMask makeup preset',{format:'HairMask.Makeup',version:1,makeup:portableMakeup(makeup)});
 }
 
 async function openMakeupPreset(f){
@@ -573,7 +555,7 @@ function bindLiners(){
 }
 
 function bindMakeup(exporting){
-  const preview=!exporting && inMakeup();
+  const preview=!exporting && inMakeup() && faceIndex===shownFace;
   const show=preview && makeupShow;
   const total=preview && makeupBypass ? 0 : makeup.total/100;
   const active=face && (show || (total && MAKEUP_ZONES.some(([key])=>makeup[key].amount)));

@@ -3,7 +3,8 @@
    with its id: the browser frees the lock when the tab closes or crashes, so an unlocked draft is
    lost work that another tab can offer. The photo is stored apart to write it only once. */
 const DRAFT_PAUSE=2000, DRAFT_MAX_WAIT=30000;
-const draftsOn=!!(window.indexedDB && navigator.locks && crypto.randomUUID);
+// The hidden page of a folder in progress has nothing to recover.
+const draftsOn=!(window!==parent && location.hash==='#batch') && !!(window.indexedDB && navigator.locks && crypto.randomUUID);
 let draftId=draftsOn?crypto.randomUUID():'', draftUnlock=null, draftDb=null;
 let draftPhoto=null;        // image whose photo is already stored under draftId
 let draftRevision=0;        // last revision stored, or that needs no copy

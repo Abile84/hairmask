@@ -1,156 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>HairMask</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="/favicon.ico">
-<style>
-  *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:#141414;color:#ddd;font:13px system-ui,sans-serif;overflow:hidden;user-select:none}
-  #cv{position:fixed;left:0;top:0;right:0;bottom:52px;width:100%;height:calc(100% - 52px);display:block;touch-action:none}
-  #cv.brush{cursor:none}
-  #cv.pan{cursor:grab}
-  #drop{position:fixed;inset:16px 16px 68px;border:2px dashed #444;border-radius:12px;display:flex;
-        align-items:center;justify-content:center;cursor:pointer;transition:.15s}
-  #drop.over{border-color:#8ab4f8;background:#8ab4f810}
-  #drop svg{width:56px;height:56px;stroke:#666}
-  #drop.hidden{display:none}
-  #splash{position:fixed;inset:0 0 52px;display:grid;place-items:center;background:#141414;
-          pointer-events:none;opacity:0;transition:opacity 180ms ease-out}
-  #splash.visible{opacity:1;transition:none}
-  #splash svg{width:min(1200px,94vw,calc(141vh - 74px));height:auto;display:block}
-  #splash .draw{stroke-dasharray:1 1.1;stroke-dashoffset:1.02}
-  #splash .show{opacity:0}
-  #splash .shine{stroke-dasharray:.24 1.3;stroke-dashoffset:.25;opacity:.5}
-  #splash.play svg{animation:splashGrow 2.8s cubic-bezier(.4,0,.2,1) both}
-  #splash.play .draw{animation:splashDraw var(--t) cubic-bezier(.45,0,.25,1) var(--d) forwards}
-  #splash.play .show{animation:splashShow .5s ease-out var(--d) forwards}
-  #splash.play .shine{animation:splashShine 3.2s ease-in-out var(--d) infinite}
-  @keyframes splashGrow{from{transform:scale(.84)}}
-  @keyframes splashDraw{to{stroke-dashoffset:0}}
-  @keyframes splashShow{to{opacity:1}}
-  @keyframes splashShine{0%{stroke-dashoffset:.25}60%,100%{stroke-dashoffset:-1.02}}
-  @media (prefers-reduced-motion:reduce){
-    #splash{transition:none}
-    #splash.play .draw,#splash.play .show{animation:none;stroke-dashoffset:0;opacity:1}
-    #splash.play svg{animation:none}
-    #splash.play .shine{animation:none;opacity:0}
-  }
-  body.dragging #cv{outline:2px dashed #8ab4f8;outline-offset:-8px}
-  #bar{position:fixed;left:0;right:0;bottom:0;height:52px;display:flex;align-items:center;gap:6px;padding:0 10px;
-       background:#1c1c1c;border-top:1px solid #2c2c2c}
-  .sep{width:1px;height:26px;background:#333;margin:0 6px}
-  button{background:#2a2a2a;color:#eee;border:1px solid #3c3c3c;border-radius:7px;height:32px;padding:0 12px;font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
-  #bar button{white-space:nowrap;flex-shrink:0}
-  #bar label{flex-shrink:0}
-  #bar .penControls{display:none}
-  #bar.hasPen .penControls{display:inline-flex}
-  #bar.hasPen{gap:4px}
-  #bar.hasPen input[type=range]{width:60px}
-  #info{overflow:hidden;text-overflow:ellipsis;min-width:0}
-  button.ic{width:34px;padding:0}
-  button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-  button.on{background:#8ab4f8;color:#111;border-color:#8ab4f8}
-  button.primary{background:#8ab4f8;color:#111;border-color:#8ab4f8;font-weight:600}
-  button:disabled{opacity:.4;cursor:default}
-  .seg{display:inline-flex}
-  .seg button{border-radius:0}
-  .seg button:first-child{border-radius:7px 0 0 7px}
-  .seg button:last-child{border-radius:0 7px 7px 0;margin-left:-1px}
-  .seg button.sel{background:#444;color:#fff}
-  #bar .seg:has(#ultra:not(.hide)) button[data-p]{padding:0 6px;font-size:12px}
-  #bar button[data-p="1"]:has(+ .hide){border-radius:0 7px 7px 0}
-  label{display:inline-flex;align-items:center;gap:6px;color:#999}
-  input[type=range]{width:72px;accent-color:#8ab4f8}
-  .val{color:#ddd;font-variant-numeric:tabular-nums;min-width:44px}
-  #dev{color:#888;white-space:nowrap;padding:0 4px}
-  #dev.gpu{color:#81c995}
-  #info{color:#888;font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
-  #err{color:#f28b82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30vw}
-  #spin{position:fixed;left:50%;top:calc(50% - 26px);width:36px;height:36px;margin:-18px;border:3px solid #444;
-        border-top-color:#8ab4f8;border-radius:50%;animation:s .8s linear infinite;display:none;pointer-events:none}
-  #spin.on{display:block}
-  @keyframes s{to{transform:rotate(360deg)}}
-  #help{padding:0;border:0;color:inherit;background:transparent}
-  #help::backdrop{background:#000a}
-  #help table{background:#1e1e1e;border:1px solid #333;border-radius:10px;padding:14px 18px;border-spacing:14px 5px}
-  #help td:first-child{color:#8ab4f8;text-align:right;white-space:nowrap}
-  #cpanel{position:fixed;left:10px;bottom:62px;display:none;flex-direction:column;gap:6px;padding:8px 12px;width:400px;
-          background:#1c1c1ce8;border:1px solid #2c2c2c;border-radius:9px}
-  #cpanel.on{display:flex;max-height:calc(100vh - 72px);overflow-y:auto}
-  #cpanel .frow{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  #cpanel .seg button{padding:0 9px}
-  .hairChart{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;padding:3px}
-  .hairChart button{padding:0;height:38px;display:grid;place-items:end center;font-size:11px;
-    color:white;text-shadow:0 1px 3px black;border:1px solid #ffffff36}
-  .hairChart button[aria-pressed=true]{outline:2px solid #8ab4f8;outline-offset:1px}
-  .hairChart button:hover,.hairChart button:focus-visible{border-color:white}
-  #chair,#roots,#ends,#tips,#cskin,#cmouth,#cmakeup{display:flex;flex-direction:column;gap:6px}
-  #makeupZone,.hairReflex{flex:1;min-width:0;background:#292929;color:#eee;font:inherit;border:1px solid #444;border-radius:6px;height:32px;padding:0 6px}
-  canvas.freckles{cursor:crosshair}
-  .hide{display:none!important}
-  #fpanel{position:fixed;left:10px;bottom:62px;display:none;flex-direction:column;gap:6px;padding:10px 12px;width:400px;
-          background:#1c1c1ce8;border:1px solid #2c2c2c;border-radius:9px}
-  #fpanel.on{display:flex;max-height:calc(100vh - 72px);overflow-y:auto}
-  #fpanel .frow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
-  #fpanel [data-tab]{padding:0 3px}
-  #fpanel [data-side]{padding:0 9px}
-  .fctl{display:grid;grid-template-columns:104px 1fr 46px;gap:8px}
-  .fctl input[type=range]{width:100%}
-  .fctl .val{min-width:0;text-align:right}
-  .ferr{color:#f28b82;padding:4px 0}
-  .mini{display:inline-block;width:16px;height:16px;border:2px solid #444;border-top-color:#8ab4f8;border-radius:50%;animation:s .8s linear infinite}
-  #ihue,#mhue{height:14px;-webkit-appearance:none;appearance:none;border-radius:7px;outline:none;
-        background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
-  #ihue::-webkit-slider-thumb,#mhue::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff;box-shadow:0 0 0 1px #0008}
-  #hue,#hue2{height:14px;-webkit-appearance:none;appearance:none;border-radius:7px;outline:none;
-       background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
-  #hue::-webkit-slider-thumb,#hue2::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff;box-shadow:0 0 0 1px #0008}
-  #hue::-moz-range-thumb,#hue2::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--c,#f00);border:2px solid #fff}
-  #browPalette{display:flex;gap:5px;margin-left:112px}
-  #browPalette button{flex:1;height:21px;border:1px solid #777;border-radius:5px;cursor:pointer}
-  #browPalette button[aria-pressed=true]{outline:1px solid white}
-  #paintFreckles[aria-pressed=true]{background:#365274}
-  .swatch{display:flex;align-items:center;gap:8px}
-  .swatch label{width:104px}
-  .swatch input{height:25px;border:1px solid #555;border-radius:5px;background:#222;color:#eee}
-  .swatch input[type=color]{flex:1;padding:1px 3px;cursor:pointer}
-  .swatch input[type=text]{width:78px;text-align:center;font:13px monospace}
-  #bar{overflow-x:auto;scrollbar-width:thin}
-  #dev{overflow:hidden;text-overflow:ellipsis;min-width:0}
-  #bar .primary{flex:none}
-  @media(max-width:1720px){
-    #bar,#bar.hasPen{gap:4px;padding:0 6px}
-    #bar .sep{margin:0 2px}
-    #bar input[type=range]{width:60px}
-    #bar label{gap:4px}
-    #bar .val{min-width:38px}
-    #bar .primary{padding:0 8px}
-    #bar [data-p]{padding:0 6px}
-  }
-  @media(max-width:1520px){
-    #bar,#bar.hasPen{gap:3px;font-size:12px}
-    #bar button.ic{width:30px}
-    #bar .sep{display:none}
-    #bar input[type=range],#bar.hasPen input[type=range]{width:50px}
-    #dev:empty{display:none}
-  }
-  @media(max-width:1350px){
-    #bar button.ic{width:28px}
-    #bar .primary{padding:0 5px}
-    #dev,#info{display:none}
-    #save{margin-left:auto}
-  }
-  @media(max-width:1290px){
-    #saveAs{display:none}   /* still available with Ctrl+Alt+Shift+S */
-    #bar input[type=range],#bar.hasPen input[type=range]{width:38px}
-  }
-  #help{overflow:auto}
-  #recover{width:320px;padding:16px 18px;background:#1e1e1e;color:inherit;border:1px solid #333;border-radius:10px}
-  #recover::backdrop{background:#000a}
-  #recover h2{margin:0 0 10px;font-size:15px}
-  #recoverName{overflow-wrap:anywhere}
-  #recoverTime{color:#999;margin-top:2px}
-  #recover .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
-</style></head><body>
+<link rel="stylesheet" href="/static/style.css"></head><body>
 <canvas id="cv"></canvas>
 <div id="drop" title="Open image (Ctrl+O)">
   <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
@@ -373,13 +225,15 @@
   </svg>
 </div>
 <div id="spin"></div>
-<input id="file" type="file" accept="image/*,.hairmask,.hmlook" hidden>
+<input id="file" type="file" accept="image/*,.heic,.heif,.hairmask,.hmlook,.hmhair" hidden>
 <input id="presetFile" type="file" accept=".hmlook" hidden>
+<input type="file" id="hairFile" accept=".hmhair" hidden>
 
 <div id="bar">
   <button class="ic" id="open" title="Open (Ctrl+O)"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
   <button class="ic" id="saveP" disabled title="Save project (Ctrl+Alt+S)"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v12a1 1 0 01-1 1H6a1 1 0 01-1-1z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg></button>
   <button class="ic" id="saveAs" disabled title="Save project as (Ctrl+Alt+Shift+S)"><svg viewBox="0 0 24 24"><path d="M11 20H6a1 1 0 01-1-1V5a1 1 0 011-1h10l3 3v4"/><path d="M8 4v5h7V4M17 14v7M13.5 17.5h7"/></svg></button>
+  <button class="ic" id="batchB" title="Edit a folder of photos" aria-label="Edit a folder of photos"><svg viewBox="0 0 24 24"><path d="M7 7V5a1 1 0 011-1h3l2 2h7a1 1 0 011 1v8a1 1 0 01-1 1h-2"/><path d="M3 9a1 1 0 011-1h3l2 2h7a1 1 0 011 1v8a1 1 0 01-1 1H4a1 1 0 01-1-1z"/></svg></button>
   <span class="seg">
     <button data-p="0" title="MediaPipe">Fast</button><button data-p="1" class="sel" title="MediaPipe + ViTMatte">Precise</button><button id="ultra" class="hide" data-p="2" title="Non-commercial research and education only (SegFormer)">Ultra</button>
   </span>
@@ -399,6 +253,7 @@
   <button class="ic" id="vSplit" title="Before / after (Y) · hold \ for original"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M12 3v18"/><path d="M3.5 19L12 10.5V19z" fill="currentColor" stroke="none"/></svg></button>
   <label title="Overlay opacity (1–9, 0)">Opacity <input type="range" id="opac" min="0" max="100"><span class="val" id="opacV"></span></label>
   <div class="sep"></div>
+  <button class="ic" id="looksB" title="Looks (L)" aria-label="Looks" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="7" rx="1"/><rect x="13" y="4" width="8" height="7" rx="1"/><rect x="3" y="13" width="8" height="7" rx="1"/><path d="M17 13v7M13.5 16.5h7"/></svg></button>
   <button class="ic" id="undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
   <button class="ic" id="redo" disabled title="Redo (Ctrl+Y, Ctrl+Shift+Z)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
   <button class="ic" id="zOut" title="Zoom out (−, wheel)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6"/></svg></button>
@@ -411,12 +266,17 @@
   <span id="dev" title="Loading models"><span class="mini"></span></span>
   <button id="save" class="primary" disabled title="Ctrl+S">Save mask</button>
   <button id="saveC" class="primary" disabled title="Color and face (Ctrl+Shift+S)">Save image</button>
+  <button class="ic" id="exportB" title="Image format" aria-label="Image format"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="8" cy="17" r="2" fill="currentColor"/></svg></button>
 </div>
 
 <div id="fpanel"></div>
+<div id="looks"><div id="lookList"></div><button class="ic" id="lookAdd" title="Add look" aria-label="Add look"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
 <div id="cpanel">
   <div class="frow"><span class="seg"><button data-ctab="hair" class="sel">Hair</button><button data-ctab="skin">Skin</button><button data-ctab="mouth">Mouth</button><button data-ctab="makeup" title="Makeup (T)">Makeup</button></span>
     <button class="ic" id="twoTone" title="Two tones (roots and ends)" aria-label="Two tones" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 2C10 6 4 11 4 14a8 8 0 0 0 16 0c0-3-6-8-8-12Z"/><path fill="currentColor" d="M4 14a8 8 0 0 0 16 0Z"/></svg></button>
+    <button class="ic" id="lightsB" title="Highlights" aria-label="Highlights" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 3c4 5-2 10 1 18M12 3c4 5-2 10 1 18M18 3c4 5-2 10 1 18"/></svg></button>
+    <button class="ic" id="hairOpen" title="Apply hair preset (I)" aria-label="Apply hair preset"><svg viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v3M3 19h15l4-8H7z"/></svg></button>
+    <button class="ic" id="hairSave" title="Save hair preset (O)" aria-label="Save hair preset"><svg viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-8h9v8"/></svg></button>
     <button class="ic hide" id="skinShow" title="Show area (A)"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <div id="chair">
     <div id="roots"></div>
@@ -425,6 +285,10 @@
     <label class="fctl" title="Double-click to reset">Transition <input type="range" id="transition" min="0" max="100"><span class="val"></span></label>
     <label class="fctl" title="Double-click to reset">Feather <input type="range" id="feather" min="0" max="100"><span class="val"></span></label>
   </div>
+    <div id="lights" class="hide">
+      <div class="frow"><span>Highlights</span><button class="ic" id="lightsBrush" title="Paint highlights" aria-label="Paint highlights" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-8 8H6v-6zM4 21h16"/></svg></button></div>
+      <div id="streaks"></div>
+    </div>
   </div>
   <div id="cskin" class="hide"></div>
   <div id="cmouth" class="hide"></div>
@@ -461,9 +325,11 @@
   <tr><td>F</td><td>Fit</td></tr>
   <tr><td>M</td><td>Overlay / Mask</td></tr>
   <tr><td>C / V / T</td><td>Color / Face / Makeup</td></tr>
-  <tr><td>I / O in Makeup</td><td>Apply / save preset</td></tr>
+  <tr><td>I / O in Hair or Makeup</td><td>Apply / save preset</td></tr>
   <tr><td>A</td><td>Show skin, iris or makeup area</td></tr>
   <tr><td>Y</td><td>Before / after split</td></tr>
+  <tr><td>L</td><td>Looks</td></tr>
+  <tr><td>Click in Face, Mouth or Makeup</td><td>Select another face</td></tr>
   <tr><td>Hold \</td><td>Original</td></tr>
   <tr><td>Double-click a slider</td><td>Reset</td></tr>
   <tr><td>Irises · blue / white handles</td><td>Iris / pupil outline</td></tr>
@@ -486,14 +352,44 @@
   <tr><th colspan="2"><button id="closeHelp" autofocus>Close</button></th></tr>
 </table></dialog>
 
-<dialog id="recover" aria-labelledby="recoverTitle">
+<dialog id="recover" class="box" aria-labelledby="recoverTitle">
   <h2 id="recoverTitle">Unsaved work</h2>
   <div id="recoverName"></div>
   <div id="recoverTime"></div>
   <div class="acts"><button id="recoverNo">Discard</button><button id="recoverYes" class="primary" autofocus>Restore</button></div>
 </dialog>
 
+<dialog id="batchDialog" class="box" aria-labelledby="batchTitle">
+  <h2 id="batchTitle">Folder</h2>
+  <div class="frow"><span id="batchFolder"></span><span id="batchCount"></span></div>
+  <progress id="batchProgress" aria-labelledby="batchTitle"></progress>
+  <div id="batchScroll"><table><tbody id="batchList"></tbody></table></div>
+  <div class="acts"><button id="batchStop">Stop</button><button id="batchClose" class="primary">Close</button></div>
+</dialog>
+
+<dialog id="exportDialog" class="box" aria-labelledby="exportTitle">
+  <h2 id="exportTitle">Image format</h2>
+  <label class="fctl">Format<select id="exportFormat"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="webp">WebP</option></select></label>
+  <label class="fctl">Quality<input type="range" id="exportQuality" min="1" max="100"><span class="val"></span></label>
+  <label class="fctl" title="Long side of the file. Leave empty for full size">Max side<input type="number" id="exportMax" min="1" step="1"><span class="val">px</span></label>
+  <label class="fctl">Before / after<input type="checkbox" id="exportCompare"></label>
+  <div class="acts"><button id="exportCancel">Cancel</button><button id="exportSave" class="primary">Save image</button></div>
+</dialog>
+
 <script src="/static/hair.js"></script>
 <script src="/static/makeup.js"></script>
 <script src="/static/autosave.js"></script>
+<script src="/static/state.js"></script>
+<script src="/static/view.js"></script>
+<script src="/static/webgl.js"></script>
+<script src="/static/face.js"></script>
+<script src="/static/skin.js"></script>
+<script src="/static/faces.js"></script>
+<script src="/static/brush.js"></script>
+<script src="/static/undo.js"></script>
+<script src="/static/project.js"></script>
+<script src="/static/presets.js"></script>
+<script src="/static/looks.js"></script>
+<script src="/static/export.js"></script>
+<script src="/static/batch.js"></script>
 <script src="/static/editor.js"></script></body></html>

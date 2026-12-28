@@ -1,5 +1,6 @@
 const path = require('node:path');
 const version = require('node:fs').readFileSync(path.join(__dirname, '../VERSION'),'utf8').trim();
+const { after } = require('node:test');
 const { chromium } = require('playwright');
 
 // Opens the editor with simulated models. Resolves when it is ready or offers unsaved work.
@@ -29,8 +30,16 @@ exports.load = async function load(page) {
   }), 'base64');
   return {page,png,errors};
 };
-exports.editor = async function editor(t) {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
-  t.after(() => browser.close());
-  return exports.load(await browser.newPage());
+// One browser per test file: compiling the shaders again for every test takes most of the time.
+let shared;
+// tests/run.cjs goes further and shares one browser among all the files.
+const browser = () => shared ??= process.env.BROWSER_WS ? chromium.connect(process.env.BROWSER_WS)
+  : chromium.launch({ executablePath: process.env.CHROME_PATH });
+after(async () => { if (shared) await (await shared).close(); });
+// Each test gets its own context, with separate storage.
+exports.context = async t => {
+  const context = await (await browser()).newContext();
+  t.after(() => context.close());
+  return context;
 };
+exports.editor = async t => exports.load(await (await exports.context(t)).newPage());

@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+Group portraits, folders of photos, painted highlights, looks and more file formats. To update, extract the new **HairMask.zip** and run **setup.bat** in its folder. Setup installs the library that opens HEIC photos.
+
+**Before you update**
+
+- Existing projects open with the same settings. A group portrait saved with an earlier version keeps only the face it was saved with. Open the original photo to edit the others.
+- HairMask 0.2.0 and earlier cannot open projects that use **Highlights**. They open projects with several faces or looks, but show only the largest face and lose the others and the looks when you save.
+
+**Photos and export**
+
+- Open HEIC and HEIF photos (#38).
+- Edit a folder of photos with the current settings in Chrome and Edge. Images and masks go to a new folder and the originals do not change (#26).
+- Save images as PNG, JPEG or WebP, limit their size, or place the original beside the result (#36).
+- Stop processing the previous photo when you open another (#16).
+
+**Color**
+
+- Paint highlights and balayage with a third shade (#37).
+- Save hair settings as a `.hmhair` preset and apply them to other portraits (#27).
+- Keep several looks for the same photo and switch between them (#35).
+
+**Face**
+
+- Edit up to 10 faces in the same photo, each with its own shape, irises, mouth and makeup (#25).
+
+**Maintenance**
+
+- Split the editor code into smaller files (#20).
+
 ## 0.2.0
 
 Recovery after a crash, redo, direct project saving and more precise face adjustments. To update, extract the new **HairMask.zip** and run **setup.bat** in its folder.
