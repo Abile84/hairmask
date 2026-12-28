@@ -1,10 +1,15 @@
-/* ---------- face warps ---------- */
-const NW=64;
+import {state} from './state.js';
+import {BROWS,EYE,FACE_DEF,FACE_GAIN,LIPS,NOSE,SIDED} from './settings.js';
+import {eachFace} from './faces.js';
+import {field,fieldAt} from './liquify.js';
 
-const ROUND_END='2.2';   // end of the blend around the iris, in iris radii
+/* ---------- face warps ---------- */
+export const NW=64;
+
+export const ROUND_END='2.2';   // end of the blend around the iris, in iris radii
 // RGBA = eyelids, brows, nose, lips. Compute once per landmark set in photo
 // coordinates so the protection follows head tilt, perspective and face size.
-const GUARD_SIZE=256;
+export const GUARD_SIZE=256;
 function faceGuard(P,d){
   if(state.guardCache?.points===P) return state.guardCache;
   const groups=[[EYE.R.ring,EYE.L.ring],BROWS,[NOSE],[LIPS]];
@@ -175,16 +180,16 @@ function warpPrims(){
           box:new Float32Array([bx0-pad,by0-pad,bx1+pad,by1+pad])};
 }
 // One warp for each adjusted face, in a fixed order. The last also applies Liquify.
-function warpPasses(){
+export function warpPasses(){
   if(!state.warpOn || !state.face) return [null];
   const list=[];
   eachFace(i=>{ list[i]=warpPrims(); });
   return [...list.slice(1).filter(w=>w.n),list[0]];
 }
-const ssf=(e0,e1,x)=>{ const t=Math.max(0,Math.min(1,(x-e0)/(e1-e0))); return t*t*(3-2*t); };
+export const ssf=(e0,e1,x)=>{ const t=Math.max(0,Math.min(1,(x-e0)/(e1-e0))); return t*t*(3-2*t); };
 
 /* handles: drawn and grabbed on the liquified image, so map with the same warp */
-function warpFns(){
+export function warpFns(){
   const passes=warpPasses(), free=state.warpOn && (state.fieldBox || state.fTab==='free');
   const steps=passes.map((w,i)=>warpStep(w,free && i===passes.length-1));
   return {fwd:p=>steps.reduce((q,step)=>step.fwd(q),p), inv:p=>steps.reduceRight((q,step)=>step.inv(q),p),

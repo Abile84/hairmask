@@ -1,10 +1,18 @@
+import {hsv} from './color.js';
+import {$,draw,state,touch} from './state.js';
+import {FACE_DEF,SIDED,defaultIrisHue,resetFace} from './settings.js';
+import {bindSlider,editState,pushUndo,recordEdit} from './history.js';
+import {fieldPatch,initField} from './liquify.js';
+import {resetIrisGeom,toggleIrisHandles} from './iris.js';
+import {endStroke} from './stroke.js';
+
 /* ---------- Face panel ---------- */
 /* random face: slight changes of the liquify sliders (iris colour and ellipses untouched).
    Click: new face from zero; Shift: varies the current one. Sided controls share a base value
    plus a small natural asymmetry. */
 const RAND_SIGMA=8, RAND_MAX=20, RAND_P=0.6, RAND_ASYM=0.25;
 function gauss(){ let u=0; while(!u) u=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random()); }
-function randomFace(add){
+export function randomFace(add){
   if(!state.face) return;
   const before=editState();
   const r=()=>Math.random()<RAND_P ? gauss()*RAND_SIGMA : 0;
@@ -24,11 +32,11 @@ const freeTools={
   deflate:['Pucker (S)','M4 4l6 6m-6 0h6V4m10 16-6-6m6 0h-6v6M20 4l-6 6m6 0h-6V4M4 20l6-6m-6 0h6v6'],
   restore:['Restore (U)','M3 8q3-6 6 0t6 0 6 0M3 17h18']
 };
-function selectFree(tool){
+export function selectFree(tool){
   if(state.stroke) endStroke();
   state.freeTool=tool; state.fTab='free'; buildFacePanel(); state.colorDirty=true; draw();
 }
-function toggleProtection(){
+export function toggleProtection(){
   if(state.stroke || state.irisDrag || state.fTab==='free') return;
   const before=editState();
   state.fv.protect=!state.fv.protect;
@@ -40,7 +48,7 @@ function toggleRoundIris(){
   state.fv.roundIris=!state.fv.roundIris;
   recordEdit(before); buildFacePanel(); state.colorDirty=true; draw();
 }
-function buildFacePanel(){
+export function buildFacePanel(){
   const p=$('fpanel'), g=FACE_DEF[state.fTab];
   let h='<div class="frow"><span class="seg">'+Object.entries(FACE_DEF).map(([k,t])=>`<button data-tab="${k}" class="${k===state.fTab?'sel':''}">${t.label}</button>`).join('')+
     '</span><span style="display:flex;gap:3px">'+
@@ -82,7 +90,7 @@ function buildFacePanel(){
   });
   syncFreeControls(); tintHue();
 }
-function syncFreeControls(){
+export function syncFreeControls(){
   const free=state.view==='face' && state.fTab==='free';
   $('penOpacity').title=free?'Pressure controls strength':'Pressure controls opacity';
   $('mAdd').disabled=$('mSub').disabled=free;

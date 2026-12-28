@@ -1,10 +1,17 @@
+import {hsv,lab} from './color.js';
+import {$,draw,inMakeup,state} from './state.js';
+import {gl,pColor,upload} from './gl.js';
+import {EYE,INNER_LIPS,LIPS,MOUTH_DEF,SKIN_DEF,emptyMouth,resetSkin} from './settings.js';
+import {setCursor,setErr,setMode,setSize} from './ui.js';
+import {bindSlider,editState,recordEdit} from './history.js';
+
 /* ---------- skin ----------
    Mask from /skin (Selfie Multiclass body + face skin); eyes, brows and lips cut out with the
    face landmarks; hair taken out in the shader with the edited hair mask. */
 let skinMean=[0.03,0.03], skinShow=false;
 // Immutable point lists are shared by undo snapshots. Cache only the occupied patch.
 let moleBox, savedBrushSize, savedBrushMode;
-function toggleMoles(){
+export function toggleMoles(){
   state.moleTool=!state.moleTool;
   if(state.moleTool){
     savedBrushSize=state.size; savedBrushMode=state.mode; setMode('add');
@@ -14,7 +21,7 @@ function toggleMoles(){
   $('moleTool').classList.toggle('on',state.moleTool);
   $('moleTool').setAttribute('aria-pressed',state.moleTool);
 }
-function placeMole(x,y,remove){
+export function placeMole(x,y,remove){
   const before=editState();
   if(remove){
     let best=-1, nearest=Infinity;
@@ -61,7 +68,7 @@ function bindMoles(){
   gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D,state.texMoles);
   gl.uniform1i(pColor.uMoles,6); gl.uniform4fv(pColor.uMoleBox,moleBox);
 }
-function skinStats(){  // mean skin colour (Oklab a, b), hair left out, on a 512 px copy
+export function skinStats(){  // mean skin colour (Oklab a, b), hair left out, on a 512 px copy
   if(!state.layers.skin || !state.img) return;
   const k=Math.min(1,512/Math.max(state.W,state.H)), w=Math.max(1,Math.round(state.W*k)), h=Math.max(1,Math.round(state.H*k));
   const t=document.createElement('canvas'); t.width=w; t.height=h; const g=t.getContext('2d',{willReadFrequently:true});
@@ -81,7 +88,7 @@ function skinStats(){  // mean skin colour (Oklab a, b), hair left out, on a 512
   return '#'+[red,green,blue].map(sum=>Math.round(sum/sw).toString(16).padStart(2,'0')).join('');
 }
 function skinActive(){ return skinShow || SKIN_DEF.some(([k])=>state.sk[k]); }
-function skinUniforms(exporting,bands){
+export function skinUniforms(exporting,bands){
   bindMoles();
   const x=k=>state.sk[k]/100, t=x('tan');
   gl.uniform1i(pColor.uBands,bands?7:0);
@@ -104,8 +111,8 @@ function skinUniforms(exporting,bands){
   gl.uniform2f(pColor.uSkAB, 0.014*x('tint')+0.003*x('temp')+0.006*t, 0.017*x('temp')+0.014*t);
   gl.uniform2f(pColor.uSkMean, skinMean[0], skinMean[1]);
 }
-function toggleSkinShow(){ skinShow=!skinShow; $('skinShow').classList.toggle('on',skinShow); state.colorDirty=true; draw(); }
-function setCTab(t){
+export function toggleSkinShow(){ skinShow=!skinShow; $('skinShow').classList.toggle('on',skinShow); state.colorDirty=true; draw(); }
+export function setCTab(t){
   if(state.moleTool && t!=='skin') toggleMoles();
   state.cTab=t; document.querySelectorAll('[data-ctab]').forEach(b=>b.classList.toggle('sel',b.dataset.ctab===t));
   for(const id of ['twoTone','lightsB','hairOpen','hairSave']) $(id).classList.toggle('hide',t!=='hair');
@@ -115,7 +122,7 @@ function setCTab(t){
   $('cmouth').classList.toggle('hide',t!=='mouth'); setCursor();
   setErr(t==='skin'?state.skinErr:t==='mouth'?state.faceErr:t==='makeup'?state.faceErr||state.skinErr:''); state.colorDirty=true; draw();
 }
-function buildColorPanels(){
+export function buildColorPanels(){
   buildColorPanel('cskin',SKIN_DEF,state.sk,'skReset',resetSkin);
   $('skReset').insertAdjacentHTML('beforebegin',`<button class="ic${state.moleTool?' on':''}" id="moleTool" aria-pressed="${state.moleTool}" title="Beauty marks (click to add, right-click to remove)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="14" cy="10" r="2.5" fill="currentColor"/></svg></button>`);
   $('moleTool').onclick=toggleMoles;
@@ -141,7 +148,7 @@ function buildColorPanel(id,defs,values,resetId,reset){
 document.querySelectorAll('[data-ctab]').forEach(b=>b.onclick=()=>setCTab(b.dataset.ctab));
 $('skinShow').onclick=toggleSkinShow;
 /* Mouth texture cropped to the lips. R = lip coverage, G = teeth, B = local highlights. */
-function buildMouth(){
+export function buildMouth(){
   state.mouthBox=null;
   if(!state.face || !gl || state.colorErr) return;
   const distance=(i,j)=>Math.hypot(state.face[i][0]-state.face[j][0],state.face[i][1]-state.face[j][1]);

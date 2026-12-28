@@ -1,3 +1,7 @@
+import {hairRGB,lab} from './color.js';
+import {HAIR_FINISH,state} from './state.js';
+import {gl,pColor} from './gl.js';
+
 /* ---------- hair colour: shades and shader ---------- */
 function hairFinish(t,s){
   return HAIR_FINISH.map(([k])=>{
@@ -7,7 +11,7 @@ function hairFinish(t,s){
 }
 
 // Natural series. Illustrative sRGB anchors pending calibration on real swatches.
-const HAIR_CHART=[
+export const HAIR_CHART=[
   ['Black',                 '#09090c','#19181b','#514e51'],
   ['Darkest brown',                '#110e0e','#281f1e','#635551'],
   ['Deep brown',        '#1c1411','#392923','#786259'],
@@ -20,21 +24,21 @@ const HAIR_CHART=[
   ['Platinum blonde',       '#a18e78','#e9dac4','#fff8ef']
 ].map(([name,dark,mid,light],i)=>({level:i+1,name,dark,mid,light}));
 
-function hairShade(t){
+export function hairShade(t){
   return t.professional && HAIR_CHART.find(c=>c.level===t.level);
 }
 
 // Index = digit in the shade code. Offsets affect Oklab a/b only.
-const HAIR_REFLEXES=[
+export const HAIR_REFLEXES=[
   ['None',0,0], ['Ash',-.018,-.055], ['Pearl',.024,-.065],
   ['Gold',.002,.058], ['Copper',.065,.047], ['Mahogany',.073,-.015],
   ['Red',.095,.015]
 ];
-function reflexCode(t){
+export function reflexCode(t){
   const valid=n=>Number.isInteger(n) && n>0 && n<HAIR_REFLEXES.length;
   return valid(t.primary)?String(t.primary)+(valid(t.secondary)?t.secondary:''):'0';
 }
-function shadeAnchors(shade,code){
+export function shadeAnchors(shade,code){
   const [,a,b]=HAIR_REFLEXES[code[0]], [,a2,b2]=HAIR_REFLEXES[code[1]||0];
   return [shade.dark,shade.mid,shade.light].map((hex,i)=>{
     const [l,u,v]=lab(...hex.slice(1).match(/../g).map(pair=>parseInt(pair,16)));
@@ -44,7 +48,7 @@ function shadeAnchors(shade,code){
   });
 }
 
-function dyeCurve(profile,t,s){
+export function dyeCurve(profile,t,s){
   const shade=hairShade(t);
   if(!shade) return balanceHairCurve(hairCurve(profile,hairRGB(t,s)));
   const anchors=shadeAnchors(shade,reflexCode(t));
@@ -133,7 +137,7 @@ function hairCurve(profile,rgb){
   return out;
 }
 
-function bindHairCurves(){
+export function bindHairCurves(){
   const layer=state.layers.hair;
   const first=!!layer && state.roots.adaptive===true && state.roots.amt>0;
   const second=!!layer && state.tips.enabled && state.tips.adaptive===true && state.tips.amt2>0;
@@ -158,7 +162,7 @@ function bindHairCurves(){
 
 // Fixed loop bounds and direct uniform indexing keep this WebGL 1 compatible.
 // Keep both dyes in Oklab through the transition and mask interpolation.
-const HAIR_SHADER=`
+export const HAIR_SHADER=`
 uniform vec2 uAdaptive;
 uniform vec4 uRootsCurve[7], uEndsCurve[7];
 uniform vec4 uRootFinish, uTipFinish;

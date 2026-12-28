@@ -1,8 +1,15 @@
+import {hairRGB} from './color.js';
+import {$,HAIR_FINISH,defaultLights,defaultRoots,defaultTips,draw,state,touch} from './state.js';
+import {hairControls} from './settings.js';
+import {ensureLights} from './masks.js';
+import {bindSlider,bindSwatch,editState,recordEdit} from './history.js';
+import {HAIR_CHART,HAIR_REFLEXES,hairShade,reflexCode,shadeAnchors} from './hair.js';
+
 /* ---------- Hair tab ---------- */
-function hairHex(t,s){
+export function hairHex(t,s){
   return '#'+hairRGB(t,s).map(c=>Math.round(255*c).toString(16).padStart(2,'0')).join('');
 }
-function pickHair(t,s,hex){
+export function pickHair(t,s,hex){
   const [r,g,b]=hex.slice(1).match(/../g).map(v=>parseInt(v,16)/255);
   const hi=Math.max(r,g,b), lo=Math.min(r,g,b), d=hi-lo, l=(hi+lo)/2;
   if(d){
@@ -16,7 +23,7 @@ function pickHair(t,s,hex){
 }
 const hairTone=s=>s==='3'?state.lights:s?state.tips:state.roots;
 const toneOf=el=>el.closest('#lights')?state.lights:el.closest('#tips')?state.tips:state.roots;
-function restoreHair({tips:ends,lights:streaks,...base}){
+export function restoreHair({tips:ends,lights:streaks,...base}){
   state.roots={...defaultRoots,...base};
   state.tips={...defaultTips,...ends};
   state.lights={...defaultLights,...streaks};
@@ -31,7 +38,7 @@ function restoreHair({tips:ends,lights:streaks,...base}){
   }
   syncHair();
 }
-function syncHair(){
+export function syncHair(){
   $('twoTone').classList.toggle('on',state.tips.enabled);
   $('twoTone').setAttribute('aria-pressed',String(state.tips.enabled));
   $('tips').classList.toggle('hide',!state.tips.enabled);

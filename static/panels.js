@@ -1,9 +1,22 @@
+import {$,activeLayer,ctx,draw,editingFreckles,freeLayer,inMakeup,state,touch} from './state.js';
+import {setCursor,setErr} from './ui.js';
+import {animateView,cssSize,fitFace} from './view.js';
+import {eachFace,faceCircle,faceOutline,pointsOf,switchFace} from './faces.js';
+import {irisValues} from './history.js';
+import {warpFns} from './warp.js';
+import {paintIris,setIrisGeom} from './iris.js';
+import {buildColorPanels,toggleMoles} from './skin.js';
+import {syncMakeup} from './makeup.js';
+import {endStroke} from './stroke.js';
+import {restoreHair} from './hairpanel.js';
+import {buildFacePanel,syncFreeControls} from './face.js';
+
 /* ---------- changing view, face or adjustments ---------- */
 function canPickFace(){
   return state.img && state.faces.length>1 && !state.busy && !state.showOrig && !activeLayer() && !editingFreckles() &&
     (state.view==='face' || inMakeup() || (state.view==='color' && state.cTab==='mouth'));
 }
-function faceAt(ix,iy){
+export function faceAt(ix,iy){
   if(!canPickFace()) return -1;
   const [x,y]=warpFns().inv([ix,iy]);
   let found=-1, best=Infinity;
@@ -20,14 +33,14 @@ function faceAt(ix,iy){
   }
   return found;
 }
-function selectFace(i){
+export function selectFace(i){
   if(state.stroke || state.irisDrag) endStroke();
   switchFace(i); state.hoverFace=-1;
   buildFacePanel(); buildColorPanels(); syncMakeup();
   if(state.view==='face') fitFace();
   state.colorDirty=true; draw();
 }
-function drawFaceOutlines(){
+export function drawFaceOutlines(){
   if(state.hoverFace<0 || state.hoverFace===state.faceIndex || !canPickFace()) return;
   const {fwd}=warpFns();
   for(const [i,colour] of [[state.faceIndex,'#8ab4f8'],[state.hoverFace,'#fff']]){
@@ -39,7 +52,7 @@ function drawFaceOutlines(){
   }
 }
 // Takes ownership of the state. Faces it does not know keep their adjustments.
-function applyState(saved){
+export function applyState(saved){
   state.sk=saved.sk; restoreHair(saved.hair);
   let moved=false;
   eachFace(i=>{
@@ -52,7 +65,7 @@ function applyState(saved){
   if(saved.face<state.faces.length) switchFace(saved.face);   // show where the change is
   syncMakeup(); buildFacePanel(); buildColorPanels(); touch();
 }
-function setView(v){
+export function setView(v){
   const wasFace=state.view==='face';
   if(state.moleTool && v!=='color') toggleMoles();
   if(state.stroke?.layer===freeLayer) endStroke();

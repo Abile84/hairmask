@@ -1,5 +1,15 @@
+import {lab} from './color.js';
+import {$,draw,editingFreckles,inMakeup,state,touch} from './state.js';
+import {gl,pColor} from './gl.js';
+import {BROWS,CONTOURS,EYE,EYE_PRODUCTS,FRECKLE_CONTROLS,LINERS,LINE_CONTROLS,MAKEUP_ZONES,MASCARA_CONTROLS,
+  NOSE,ZONE_CONTROLS,controlMin,makeupSettings} from './settings.js';
+import {setCursor,setErr} from './ui.js';
+import {visibleOutline} from './faces.js';
+import {bindSlider,bindSwatch,editState,recordEdit} from './history.js';
+import {skinStats} from './skin.js';
+
 /* ---------- makeup: controls, masks and shader ---------- */
-function syncMakeup(){
+export function syncMakeup(){
   const zone=state.makeup[state.makeupZone];
   $('makeupZone').value=state.makeupZone;
   $('makeupPick').value=zone.hex;
@@ -30,7 +40,7 @@ function syncMakeup(){
   }
   state.colorDirty=true; draw();
 }
-function initMakeupControls(){
+export function initMakeupControls(){
   const select=$('makeupZone');
   const contourGroup=document.createElement('optgroup');
   contourGroup.label='Contouring';
@@ -197,7 +207,7 @@ function freckleDots(f){
   return dots;
 }
 
-function placeFreckle([x,y],remove){
+export function placeFreckle([x,y],remove){
   if(!state.face || !state.layers.skin || x<0 || y<0 || x>=state.W || y>=state.H) return;
   const before=editState(), f=state.makeup.freckles;
   if(remove){
@@ -409,7 +419,7 @@ function bindLiners(){
   gl.uniform4fv(pColor['uLines[0]'],samples);
 }
 
-function bindMakeup(exporting){
+export function bindMakeup(exporting){
   const preview=!exporting && inMakeup() && state.faceIndex===state.shownFace;
   const show=preview && state.makeupShow;
   const total=preview && state.makeupBypass ? 0 : state.makeup.total/100;
@@ -452,7 +462,7 @@ function bindMakeup(exporting){
   gl.uniform1i(pColor.uPreviewZone,show?MAKEUP_ZONES.findIndex(([key])=>key===state.makeupZone):-1);
 }
 
-const MAKEUP_SHADER=`
+export const MAKEUP_SHADER=`
 uniform sampler2D uMakeup;
 uniform vec4 uMakeupBox, uPigments[21], uShapes[13], uContours[12], uLines[40];
 uniform vec3 uSoft, uLipStyle, uFoundation;

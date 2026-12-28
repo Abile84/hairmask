@@ -1,9 +1,17 @@
 /* ---------- folder of photos ----------
    The photos open in a hidden copy of this page, so the current one keeps its edits and history. */
-const BATCH_PHOTO=/\.(jpe?g|png|webp|avif|bmp|gif|hei[cf])$/i;
-let batchRunning=false, batchStop=null;
+import {$,batchPage,state} from './state.js';
+import {FACE_DEF,MAKEUP_ZONES,SIDED,SKIN_DEF,makeupSettings,portableMakeup} from './settings.js';
+import {selectPrecision,setErr} from './ui.js';
+import {hairState} from './history.js';
+import {restoreHair} from './hairpanel.js';
+import {maskPNG} from './project.js';
+import {openFile,photoReady} from './files.js';
+import {EXPORT_TYPES,editedBlob,exportOptions} from './export.js';
 
-// Called in the hidden page.
+const BATCH_PHOTO=/\.(jpe?g|png|webp|avif|bmp|gif|hei[cf])$/i;
+export let batchRunning=false, batchStop=null;
+
 async function batchReady(){ while(state.starting) await new Promise(r=>setTimeout(r,50)); }
 function batchAbort(){ state.photoRequests.abort(); }
 async function batchPhoto(f,text){
@@ -19,6 +27,9 @@ async function batchPhoto(f,text){
   const note=(settings.usesFace && state.faceErr) || (settings.usesSkin && state.skinErr) || '';
   return {edit:await editedBlob(settings.export),mask:await maskPNG(),note};
 }
+
+// The page that opened this one calls them.
+if(batchPage) Object.assign(window,{batchReady,batchAbort,batchPhoto});
 
 // Everything that can move to another photo: no strokes, Liquify, beauty marks or iris outlines.
 function batchSettings(){
@@ -52,14 +63,14 @@ async function openBatchPage(){
   await frame.contentWindow.batchReady();
   return frame;
 }
-const batchDialog=$('batchDialog');
+export const batchDialog=$('batchDialog');
 function batchRow(name){
   const row=document.createElement('tr');
   for(const text of [name,'']) row.append(Object.assign(document.createElement('td'),{textContent:text}));
   $('batchList').append(row);
   return (text,failed=false)=>{ row.lastChild.textContent=text; row.lastChild.classList.toggle('failed',failed); row.scrollIntoView({block:'nearest'}); };
 }
-async function startBatch(){
+export async function startBatch(){
   let dir;
   try{ dir=await showDirectoryPicker({id:'hairmask-batch',mode:'readwrite'}); }
   catch(e){ if(e.name!=='AbortError') setErr(e.message||'Cannot open the folder.'); return; }

@@ -1,7 +1,15 @@
+import {$,defaultLights,defaultRoots,defaultTips,draw,state,touch} from './state.js';
+import {glC} from './gl.js';
+import {emptyMouth,faceDefaults,makeupSettings,skinDefaults} from './settings.js';
+import {editState,pushUndo,recordEdit} from './history.js';
+import {endStroke} from './stroke.js';
+import {renderColor} from './webgl.js';
+import {applyState} from './panels.js';
+
 /* ---------- looks ----------
    Named copies of the adjustments on the same photo. They share masks, painted highlights and
    Liquify. The list is replaced, never changed, so the history can keep the previous one. */
-const MAX_LOOKS=24, THUMB_SIDE=132;
+export const MAX_LOOKS=24, THUMB_SIDE=132;
 let looksOpen=false, looksSeen='';
 function lookState(){ const {faces,sk,hair}=editState(); return {faces,sk,hair}; }
 function lookThumb(){
@@ -34,13 +42,13 @@ function applyLook(look){
   applyState({...structuredClone(look.state),face:state.faceIndex});
   recordEdit(before); draw();
 }
-function toggleLooks(){
+export function toggleLooks(){
   looksOpen=!looksOpen;
   $('looks').classList.toggle('on',looksOpen); $('looksB').classList.toggle('on',looksOpen);
   $('looksB').setAttribute('aria-pressed',looksOpen);
   buildLooks();
 }
-function buildLooks(){
+export function buildLooks(){
   $('lookList').replaceChildren(...state.looks.map(look=>{
     const row=document.createElement('div'); row.className='look';
     const apply=document.createElement('button'), image=document.createElement('img');
@@ -62,7 +70,7 @@ function buildLooks(){
   }));
   looksSeen=''; syncLooks();
 }
-function syncLooks(){   // mark the look in use
+export function syncLooks(){   // mark the look in use
   if(!looksOpen) return;
   $('lookAdd').disabled=!state.img || state.busy || !!state.colorErr || state.looks.length>=MAX_LOOKS;
   const key=state.revision+'|'+state.looks.length;
@@ -71,11 +79,11 @@ function syncLooks(){   // mark the look in use
   const now=state.img?JSON.stringify(lookState()):'';
   [...$('lookList').children].forEach((row,i)=>row.firstChild.setAttribute('aria-pressed',JSON.stringify(state.looks[i].state)===now));
 }
-function savedLooks(){
+export function savedLooks(){
   return state.looks.map(({name,thumb,state:{faces,sk,hair}})=>({name,thumb,hair,skin:sk,
     faces:faces.map(({fv,...rest})=>({values:fv,...rest}))}));
 }
-function readLooks(list=[]){
+export function readLooks(list=[]){
   return list.map(({name,thumb,hair,skin,faces})=>({name,thumb,state:{
     faces:faces.map(({values,mouth,makeup,iris})=>({fv:{...faceDefaults(),...values},mouth:{...emptyMouth(),...mouth},makeup:makeupSettings(makeup),iris:iris??null})),
     sk:{...skinDefaults(),...skin},

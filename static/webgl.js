@@ -1,3 +1,14 @@
+import {dyeColor,hairRGB,hairStrength,hsv,lab} from './color.js';
+import {draw,state} from './state.js';
+import {faceTextures,gl,glC,newProgram,newTexture,openContext,pColor,setColorProgram,upload} from './gl.js';
+import {setErr,updButtons} from './ui.js';
+import {eachFace,faceBounds,faceCircle,faceEntry,hasFaceColour,switchFace} from './faces.js';
+import {bindField,fieldDirty,floatField,initFieldTexture} from './liquify.js';
+import {GUARD_SIZE,NW,ROUND_END,warpPasses} from './warp.js';
+import {HAIR_SHADER,bindHairCurves} from './hair.js';
+import {buildMouth,skinUniforms} from './skin.js';
+import {MAKEUP_SHADER,bindMakeup} from './makeup.js';
+
 /* ---------- hair color, iris color, face liquify (WebGL, full resolution) ----------
    Pass 1 (color): dye model in linear light. The hair keeps only its luminance (bleached
    base with all the strand texture), lifted on request, multiplied by the dye transmission
@@ -272,8 +283,8 @@ const VS_FBO=`attribute vec2 p; varying vec2 vUv; void main(){ vUv=vec2(p.x+1.0,
 let pWarp=null, texImg=null, texMask=null, texIris=null, texSkin=null, texMid=null, fbo=null;
 let texSteps=null, stepFbo=null, stepSize='';   // photo between the warps of two faces
 let blurX, blurY, blurFbo, texTmp, texBands, bandsSize='';
-const contextError='Graphics context lost. Save your project or wait for graphics to recover.';
-let contextGeneration=0;
+export const contextError='Graphics context lost. Save your project or wait for graphics to recover.';
+export let contextGeneration=0;
 function loseGraphics(event){
   event.preventDefault();
   contextGeneration++;
@@ -316,7 +327,7 @@ void main(){ gl_FragColor=vec4(texture2D(uLights,vUv).a,0.0,0.0,texture2D(uHair,
   gl.uniform1i(pPack.uHair,6); gl.uniform1i(pPack.uLights,3);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
 }
-function initColor(restoring=false){
+export function initColor(restoring=false){
   if(gl?.isContextLost()){ state.colorErr=contextError; setErr(state.colorErr); return; }
   state.colorErr=''; state.bandsDirty=state.colorDirty=state.maskTexDirty=state.irisTexDirty=state.skinTexDirty=true;
   if(!glC){ openContext(loseGraphics,restoreGraphics); restoring=true; }
@@ -350,7 +361,7 @@ function initColor(restoring=false){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
 }
 // Project along the face vertical. Preserve the original bounds for free dye.
-function hairAxis(layer,points,robust=false){
+export function hairAxis(layer,points,robust=false){
   const {W,H}=state;
   if(layer.axis && layer.axisFace===points && layer.robustAxis===robust) return layer.axis;
   let vx=0, vy=1;
@@ -460,7 +471,7 @@ function foundationBands(){
   eachFace(()=>{ used||=!!(state.face && state.makeup.total && state.makeup.base.amount && (state.makeup.base.evenness || state.makeup.base.finish)); });
   return used;
 }
-function renderColor(exporting=false){
+export function renderColor(exporting=false){
   if(!gl || state.colorErr || gl.isContextLost()) return false;
   if(state.maskTexDirty || state.skinTexDirty) state.bandsDirty=true;
   if(state.maskTexDirty){ if(state.layers.lights) packMask(); else upload(1,texMask,state.layers.hair?.c); state.maskTexDirty=false; }

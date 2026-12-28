@@ -44,6 +44,12 @@ class HairMaskTests(unittest.TestCase):
         client.open = partial(client.open, base_url=f"http://127.0.0.1:{app.PORT}")
         return client
 
+    def test_javascript_type(self):
+        import app
+        # Browsers refuse modules with another type.
+        with self.client(app).get("/static/editor.js") as response:
+            self.assertEqual(response.mimetype, "text/javascript")
+
     def test_only_local_requests(self):
         import app
         client = self.client(app)

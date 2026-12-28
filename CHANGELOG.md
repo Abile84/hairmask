@@ -28,7 +28,7 @@ Group portraits, folders of photos, painted highlights, looks and more file form
 
 **Maintenance**
 
-- Split the editor code into smaller files (#20).
+- Split the editor code into ES modules (#20).
 
 ## 0.2.0
 

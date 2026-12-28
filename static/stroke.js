@@ -1,3 +1,11 @@
+import {draw,freeLayer,state,touch} from './state.js';
+import {alphaCopy,maskChanged,readAlpha} from './masks.js';
+import {brushScale,grow,penOpacity,setCursor,updButtons} from './ui.js';
+import {pushUndo,recordEdit} from './history.js';
+import {freeDab} from './liquify.js';
+import {commitIrisStroke,resetIrisGeom} from './iris.js';
+import {skinStats} from './skin.js';
+
 /* ---------- brush ----------
    Dabs go into a grayscale stroke buffer with 'lighten' (max), not on top of each other:
    stacked semi-transparent dabs would add up to a hard edge whatever the hardness. */
@@ -19,7 +27,7 @@ function getStamp(){
   }
   stamp=c; stampKey=key; return c;
 }
-function dab(x,y,p){
+export function dab(x,y,p){
   if(state.stroke.layer===freeLayer) return freeDab(state.stroke,x,y,p);
   const opacity=penOpacity()?Math.round(255*p):255;
   if(!opacity) return;
@@ -40,7 +48,7 @@ function dab(x,y,p){
   grow(state.stroke.dirty,x-o,y-o,x+o,y+o);
 }
 // mask = stroke-start mask combined with the stroke coverage, over the area touched since the last flush
-function flush(){
+export function flush(){
   const b=state.stroke&&state.stroke.dirty; if(!b) return;
   state.stroke.dirty=null;
   const x0=Math.max(0,Math.floor(b.x0)), y0=Math.max(0,Math.floor(b.y0));
@@ -59,7 +67,7 @@ function flush(){
   layer.ctx.putImageData(out,x0,y0);
   maskChanged(layer.name);
 }
-function strokeTo(x,y,p){
+export function strokeTo(x,y,p){
   const st=state.stroke, dx=x-st.x, dy=y-st.y, dist=Math.hypot(dx,dy);
   const step=v=>Math.max(0.5,state.size*brushScale(v)*0.08);
   let t=-st.rem, sp=step(st.p);
@@ -73,8 +81,8 @@ function strokeTo(x,y,p){
   if(p!==st.p && t<dist){ dab(x,y,p); t=dist; }
   st.rem=dist-t; st.x=x; st.y=y; st.p=p;
 }
-function curMode(inv){ return inv ? (state.mode==='add'?'sub':'add') : state.mode; }
-function endStroke(e){
+export function curMode(inv){ return inv ? (state.mode==='add'?'sub':'add') : state.mode; }
+export function endStroke(e){
   if(e && state.stroke && state.stroke.id!==e.pointerId) return;
   if(state.pan){ state.pan=null; setCursor(); }
   state.splitDrag=false;

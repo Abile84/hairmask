@@ -1,3 +1,13 @@
+import {$,COLOR,activeLayer,ctx,cv,draw,freeLayer,hooks,state,tctx,tmp} from './state.js';
+import {glC} from './gl.js';
+import {brushScale,penSize,setCursor} from './ui.js';
+import {cssSize,nearSplit,splitOn} from './view.js';
+import {drawIrisEdit,showIrisEdit} from './iris.js';
+import {curMode} from './stroke.js';
+import {renderColor} from './webgl.js';
+import {drawFaceOutlines} from './panels.js';
+import {syncLooks} from './looks.js';
+
 /* ---------- drawing the canvas ---------- */
 function resize(){
   state.dpr=devicePixelRatio||1;

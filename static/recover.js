@@ -1,5 +1,10 @@
+import {$,state} from './state.js';
+import {setErr} from './ui.js';
+import {adoptDraft,deleteDraft,draftTx,draftsOn,lockDraft,openDrafts} from './autosave.js';
+import {fileHandles,finishStart,openProject} from './files.js';
+
 /* ---------- recovery of the drafts left by closed tabs ---------- */
-const recoverDialog=$('recover');
+export const recoverDialog=$('recover');
 function askRecover(draft){
   $('recoverName').textContent=draft.name;
   $('recoverTime').textContent=new Date(draft.time).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
@@ -11,7 +16,7 @@ function askRecover(draft){
     recoverDialog.showModal();
   });
 }
-async function recoverDrafts(){
+export async function recoverDrafts(){
   if(!draftsOn) return;
   const list=openDrafts().then(db=>draftTx(db,'readonly',drafts=>drafts.getAll()));
   try{

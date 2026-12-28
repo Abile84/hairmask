@@ -1,3 +1,8 @@
+import {$,ctx,cv,draw,state,touch} from './state.js';
+import {EYE} from './settings.js';
+import {readAlpha} from './masks.js';
+import {ssf,warpFns} from './warp.js';
+
 /* ---------- irises ---------- */
 /* The landmark iris circle is only a start: it is often 10-20% too large and a little off
    centre, which on small irises spills the color onto the white of the eye. Measure the real
@@ -91,20 +96,20 @@ function autoPupil(D,G,d){  // where luminance climbs halfway from the darkest t
 }
 // Store the two brush weights in red and green, independently of the ellipses.
 // Only the rectangle containing actual strokes is kept and saved.
-function irisPatch(x,y,w,h){
+export function irisPatch(x,y,w,h){
   const c=document.createElement('canvas'); c.width=w; c.height=h;
   const ctx=c.getContext('2d',{willReadFrequently:true});
   if(state.irisFix) ctx.drawImage(state.irisFix.c,state.irisFix.x-x,state.irisFix.y-y);
   return {x,y,c,ctx};
 }
-function growIrisFix(x,y,w,h){
+export function growIrisFix(x,y,w,h){
   const left=Math.min(x,state.irisFix?.x??x), top=Math.min(y,state.irisFix?.y??y);
   const right=Math.max(x+w,state.irisFix ? state.irisFix.x+state.irisFix.c.width : 0);
   const bottom=Math.max(y+h,state.irisFix ? state.irisFix.y+state.irisFix.c.height : 0);
   if(!state.irisFix || left!==state.irisFix.x || top!==state.irisFix.y || right-left!==state.irisFix.c.width || bottom-top!==state.irisFix.c.height)
     state.irisFix=irisPatch(left,top,right-left,bottom-top);
 }
-function commitIrisStroke(x,y,w,h,mode){
+export function commitIrisStroke(x,y,w,h,mode){
   growIrisFix(x,y,w,h);
   const {x:left,y:top,ctx:g}=state.irisFix, before=g.getImageData(x-left,y-top,w,h);
   const next=g.createImageData(w,h), coverage=state.sctx.getImageData(x,y,w,h).data;
@@ -137,7 +142,7 @@ function allEyes(){
     return data ? ['R','L'].filter(S=>data[S]).map(S=>({D:data[S],G:geom[S],angle})) : [];
   });
 }
-function paintIris(){
+export function paintIris(){
   const g=state.layers.iris.ctx;
   g.clearRect(0,0,state.W,state.H);
   for(const {D,G,angle} of allEyes()){
@@ -169,11 +174,11 @@ function paintIris(){
   if(state.layers.iris.A) readIrisAlpha();
   state.irisTexDirty=state.colorDirty=true;
 }
-function readIrisAlpha(){
+export function readIrisAlpha(){
   for(const {D} of allEyes()) readAlpha(state.layers.iris,D.x0,D.y0,D.w,D.h);
   if(state.irisFix) readAlpha(state.layers.iris,state.irisFix.x,state.irisFix.y,state.irisFix.c.width,state.irisFix.c.height);
 }
-function measureEyes(){
+export function measureEyes(){
   state.irisAng=Math.atan2(state.face[473][1]-state.face[468][1],state.face[473][0]-state.face[468][0]);
   state.irisData={}; state.irisGeom={};
   for(const [S,E] of Object.entries(EYE)){
@@ -186,11 +191,11 @@ function measureEyes(){
     state.irisGeom[S]={...G,auto:{...G,c:[...c],pc:[...c]}};
   }
 }
-function setIrisGeom(iris){
+export function setIrisGeom(iris){
   if(iris) for(const S of ['R','L']) if(iris[S]){ const g=iris[S];
     Object.assign(state.irisGeom[S],{c:[...g.c],rx:g.rx,ry:g.ry,pc:[...g.pc],prx:g.prx,pry:g.pry}); }
 }
-function resetIrisGeom(S){
+export function resetIrisGeom(S){
   for(const k of S?[S]:['R','L']){ const a=state.irisGeom[k].auto; Object.assign(state.irisGeom[k],{c:[...a.c],rx:a.rx,ry:a.ry,pc:[...a.pc],prx:a.prx,pry:a.pry}); }
   paintIris();
 }
@@ -207,9 +212,9 @@ function irisHandles(){  // [{S,kind,p}] in original image coordinates
 }
 function ellD(p,c,rx,ry){ const cs=Math.cos(state.irisAng), sn=Math.sin(state.irisAng), x=p[0]-c[0], y=p[1]-c[1];
   return Math.hypot((x*cs+y*sn)/Math.max(rx,1e-3),(-x*sn+y*cs)/Math.max(ry,1e-3)); }
-function showIrisEdit(){ return state.view==='face' && state.fTab==='iris' && state.irisHandlesOn && state.irisGeom && !state.busy && !state.showOrig; }
-function toggleIrisHandles(){ state.irisHandlesOn=!state.irisHandlesOn; const b=$('fHandles'); if(b) b.classList.toggle('on',state.irisHandlesOn); cv.style.cursor=''; state.colorDirty=true; draw(); }
-function drawIrisEdit(){
+export function showIrisEdit(){ return state.view==='face' && state.fTab==='iris' && state.irisHandlesOn && state.irisGeom && !state.busy && !state.showOrig; }
+export function toggleIrisHandles(){ state.irisHandlesOn=!state.irisHandlesOn; const b=$('fHandles'); if(b) b.classList.toggle('on',state.irisHandlesOn); cv.style.cursor=''; state.colorDirty=true; draw(); }
+export function drawIrisEdit(){
   const {fwd}=warpFns(), cs=Math.cos(state.irisAng), sn=Math.sin(state.irisAng), sc=p=>{ const q=fwd(p); return [state.ox+q[0]*state.s, state.oy+q[1]*state.s]; };
   ctx.save();
   for(const S of ['R','L']){
@@ -230,7 +235,7 @@ function drawIrisEdit(){
   }
   ctx.restore();
 }
-function hitIris(px,py){  // rim handles first, then inside the pupil, then inside the iris
+export function hitIris(px,py){  // rim handles first, then inside the pupil, then inside the iris
   if(!showIrisEdit()) return null;
   const {fwd,inv}=warpFns(); let best=null, bd=10;
   for(const h of irisHandles()){ const q=fwd(h.p), d=Math.hypot(state.ox+q[0]*state.s-px, state.oy+q[1]*state.s-py); if(d<bd){ bd=d; best=h; } }
@@ -240,7 +245,7 @@ function hitIris(px,py){  // rim handles first, then inside the pupil, then insi
   for(const S of ['R','L']){ const G=state.irisGeom[S]; if(ellD(m,G.c,G.rx,G.ry)<1) return {S,kind:'move'}; }
   return null;
 }
-function dragIris(px,py,shift){
+export function dragIris(px,py,shift){
   const {inv}=warpFns(), m=inv([(px-state.ox)/state.s,(py-state.oy)/state.s]), G=state.irisGeom[state.irisDrag.S], k=state.irisDrag.kind;
   const cs=Math.cos(state.irisAng), sn=Math.sin(state.irisAng);
   const proj=c=>{ const dx=m[0]-c[0], dy=m[1]-c[1]; return [Math.abs(dx*cs+dy*sn), Math.abs(-dx*sn+dy*cs)]; };

@@ -1,6 +1,7 @@
 """Hair mask tool: drag & drop a photo, get a same-size PNG hair mask."""
 import hashlib
 import json
+import mimetypes
 import os
 import select
 import socket
@@ -22,12 +23,15 @@ PORT = int(os.environ.get("HAIRMASK_PORT", 5077))
 APP_ID = "HairMask"
 VERSION = Path(__file__).with_name("VERSION").read_text(encoding="ascii").strip()
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 512 * 2**20  # same limit as editor.js
+app.config["MAX_CONTENT_LENGTH"] = 512 * 2**20  # same limit as files.js
 HOSTS = {f"{name}:{PORT}" for name in ("127.0.0.1", "localhost")}
 if PORT == 80:  # browsers omit the default port
     HOSTS |= {"127.0.0.1", "localhost"}
 
 STATIC = Path(__file__).parent / "static"
+# Flask reads the types from the Windows registry, where another program may have changed this one.
+# Browsers refuse modules with any other type.
+mimetypes.add_type("text/javascript", ".js")
 
 
 @app.before_request

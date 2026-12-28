@@ -40,7 +40,7 @@ test('format, size, extension and before/after follow the options', async t => {
     };
     const stored = localStorage.getItem('hairmask.export');
     out.stored = readExport(stored); out.broken = [readExport('{'), readExport('{"format":"exe","quality":900,"max":-4}')];
-    exportOptions = defaultExport;
+    setExport(defaultExport);
     // Losing the graphics context blocks every format.
     const extension = gl.getExtension('WEBGL_lose_context'); lastBlob = null;
     extension.loseContext(); await new Promise(r => setTimeout(r, 100));

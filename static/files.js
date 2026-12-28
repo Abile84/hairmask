@@ -1,3 +1,24 @@
+import {$,draw,state,touch} from './state.js';
+import {emptyMouth,makeupSettings,readFaceValues,resetSkin} from './settings.js';
+import {applyLights,makeLayer,maskChanged,maskLayer} from './masks.js';
+import {selectPrecision,setBusy,setCursor,setErr,updButtons} from './ui.js';
+import {fit} from './view.js';
+import {clearFaces} from './faces.js';
+import {pushUndo} from './history.js';
+import {initField} from './liquify.js';
+import {irisPatch} from './iris.js';
+import {buildColorPanels,skinStats,toggleMoles} from './skin.js';
+import {syncMakeup} from './makeup.js';
+import {endStroke} from './stroke.js';
+import {initColor} from './webgl.js';
+import {restoreHair} from './hairpanel.js';
+import {buildFacePanel} from './face.js';
+import {modelRequest,runFace,runSkin,useFaces} from './detect.js';
+import {buildLooks,readLooks} from './looks.js';
+import {PMAGIC,maskPNG,projectBlob,validateProject} from './project.js';
+import {openHairPreset,openMakeupPreset} from './presets.js';
+import {dropDraft} from './autosave.js';
+
 /* ---------- opening and saving ---------- */
 function applySettings(m={precise:state.precise,hair:{},face:{}}){
   selectPrecision(m.precise===2 && !$('ultra').classList.contains('hide')?2:m.precise?1:0);
@@ -18,7 +39,7 @@ async function projectTarget(name,as){
   try{ return await showSaveFilePicker({suggestedName:name,types:[{description:'HairMask',accept:{'application/x-hairmask':['.hairmask']}}]}); }
   catch(e){ if(e.name==='AbortError') throw e; return null; }
 }
-async function saveProject(as=false){
+export async function saveProject(as=false){
   if(!state.layers.hair || state.busy) return;
   if(state.stroke || state.irisDrag) endStroke();
   const photo=state.img, savedRevision=state.revision, name=state.projHandle?.name||state.baseName+'.hairmask';
@@ -41,7 +62,7 @@ async function saveProject(as=false){
     else if(e.name!=='AbortError') setErr(e.message||'Error');
   }finally{ if(state.img===photo) setBusy(false); }
 }
-async function openProject(f){
+export async function openProject(f){
   const ticket=++state.opening;
   setErr('');
   try{
@@ -94,7 +115,7 @@ document.querySelectorAll('.seg button[data-p]').forEach(b=>b.onclick=()=>{
 
 ['dragenter','dragover'].forEach(t=>addEventListener(t,e=>{e.preventDefault(); $('drop').classList.add('over'); document.body.classList.add('dragging');}));
 ['dragleave','drop'].forEach(t=>addEventListener(t,e=>{e.preventDefault(); $('drop').classList.remove('over'); document.body.classList.remove('dragging');}));
-const fileHandles=new WeakMap();   // opened file -> its handle on disk, to save the project over it
+export const fileHandles=new WeakMap();   // opened file -> its handle on disk, to save the project over it
 addEventListener('drop',async e=>{
   const f=e.dataTransfer.files[0]; if(!f) return;
   if(/\.hairmask$/i.test(f.name)){
@@ -105,10 +126,10 @@ addEventListener('drop',async e=>{
   }
   openAny(f);
 });
-const PICK_TYPES=[{description:'Photos and projects',accept:{
+export const PICK_TYPES=[{description:'Photos and projects',accept:{
   'image/*':['.jpg','.jpeg','.png','.webp','.avif','.bmp','.gif','.heic','.heif'],
   'application/x-hairmask':['.hairmask'],'application/x-hmlook':['.hmlook'],'application/x-hmhair':['.hmhair']}}];
-async function pickFile(){
+export async function pickFile(){
   if(!window.showOpenFilePicker){ $('file').click(); return; }
   try{
     const [h]=await showOpenFilePicker({types:PICK_TYPES}), f=await h.getFile();
@@ -118,12 +139,12 @@ async function pickFile(){
 $('file').onchange=()=>{ const f=$('file').files[0]; $('file').value=''; if(f) openAny(f); };
 
 function confirmLoss(){ return !(state.dirty||state.edited) || confirm('Discard unsaved changes?'); }
-let pendingFile=null;
-function finishStart(){
+export let pendingFile=null;
+export function finishStart(){
   state.starting=false;
   if(pendingFile){ const f=pendingFile; pendingFile=null; openAny(f); }
 }
-function openAny(f){
+export function openAny(f){
   if(state.starting){ pendingFile=f; return; }
   if(/\.hmlook$/i.test(f.name)) return openMakeupPreset(f);
   if(/\.hmhair$/i.test(f.name)) return openHairPreset(f);
@@ -132,7 +153,7 @@ function openAny(f){
 }
 
 const MAX_FILE=512*2**20;   // same limit as app.py
-let photoReady=Promise.resolve();         // settles when they have all ended
+export let photoReady=Promise.resolve();         // settles when they have all ended
 // Browsers other than Safari cannot decode HEIC, and the models never do.
 const isHeic=f=>/\.hei[cf]$/i.test(f.name) || /^image\/hei[cf]/i.test(f.type);
 async function convertHeic(f){
@@ -142,7 +163,7 @@ async function convertHeic(f){
     return new File([await r.blob()],f.name.replace(/\.[^.]+$/,'')+'.png',{type:'image/png'});
   }finally{ $('spin').classList.toggle('on',state.busy); }
 }
-async function openFile(f,proj=null,ticket=++state.opening){
+export async function openFile(f,proj=null,ticket=++state.opening){
   setErr('');
   if(f.size>MAX_FILE){ setErr('The photo file is too large. The limit is 512 MB.'); return; }
   if(isHeic(f)){
@@ -225,7 +246,7 @@ async function runModel(previous=state.precise){
 // grayscale mask bitmap -> alpha channel of a white layer
 function applyMask(bm){ maskLayer('hair',bm); maskChanged(); skinStats(); }
 
-async function save(){
+export async function save(){
   if(!state.layers.hair || state.busy) return;
   const photo=state.img, name=state.baseName;
   setBusy(true); setErr('');
